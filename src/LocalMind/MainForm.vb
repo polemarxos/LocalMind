@@ -60,6 +60,8 @@ Public Class MainForm
         Public Text As String
         Public Base64 As String
         Public Chip As Control
+        ''' <summary>Reading a scanned document (or the text in a picture) in the background; Send waits for it.</summary>
+        Public Reading As Task
     End Class
 
     Public Sub New()
@@ -865,10 +867,27 @@ Public Class MainForm
         Dim text = txtInput.Text.Trim()
         If text.Length = 0 AndAlso _pendingAttachments.Count = 0 Then Return
 
+        ' 📄 scanned documents still being read: wait for them (the answer needs their text)
+        Dim reading = _pendingAttachments.Where(Function(a) a.Reading IsNot Nothing AndAlso Not a.Reading.IsCompleted).Select(Function(a) a.Reading).ToArray()
+        If reading.Length > 0 Then
+            btnSend.Enabled = False
+            SetStatus("Reading the scanned pages first…")
+            Try
+                Await Task.WhenAll(reading)
+            Catch
+            Finally
+                btnSend.Enabled = True
+            End Try
+        End If
+
         Dim userMsg As New ChatMessage With {.Role = "user", .Content = text}
         For Each a In _pendingAttachments
             If a.IsImage Then
                 userMsg.Images.Add(a.Base64)
+                If Not String.IsNullOrWhiteSpace(a.Text) Then
+                    userMsg.Content &= vbCrLf & vbCrLf & "[Text read from the attached picture " & Path.GetFileName(a.Path) & "]" & vbCrLf &
+                                       DocumentService.Trim(a.Text) & vbCrLf & "[End of text]"
+                End If
             ElseIf a.IsAudio Then
                 userMsg.AudioFiles.Add(a.Path)
                 userMsg.Content &= vbCrLf & vbCrLf & "[Attached voice recording: " & Path.GetFileName(a.Path).Substring(23) & "]"
@@ -1572,9 +1591,24 @@ Public Class MainForm
                 Dim content = DocumentService.ExtractAnyFile(f)
                 Select Case content.Kind
                     Case ContentKind.Image
-                        AddAttachment(New AttachmentItem With {.Path = f, .IsImage = True, .Base64 = content.Base64})
+                        Dim pic As New AttachmentItem With {.Path = f, .IsImage = True, .Base64 = content.Base64}
+                        AddAttachment(pic)
+                        ' 📄 a photo of a page, and a chat model that can't see pictures: the text in it is read instead
+                        Dim sel = AppCore.Library.FindByName(cmbModels.SelectedItem?.ToString())
+                        If sel IsNot Nothing AndAlso Not sel.IsVision AndAlso ScanReader.IsAvailable() Then pic.Reading = ReadPictureTextAsync(pic)
                     Case ContentKind.Text
-                        AddAttachment(New AttachmentItem With {.Path = f, .IsImage = False, .Text = content.Text})
+                        If content.NeedsOcr Then
+                            ' 📄 a scanned PDF: its pages are read with Windows text recognition, in the background
+                            Dim scan As New AttachmentItem With {.Path = f, .IsImage = False, .Text = ""}
+                            AddAttachment(scan)
+                            If ScanReader.IsAvailable() Then
+                                scan.Reading = ReadScanAsync(scan)
+                            Else
+                                scan.Text = "[This PDF is scanned (pictures of pages), and Windows text recognition is not available on this PC, so its text could not be read.]"
+                            End If
+                        Else
+                            AddAttachment(New AttachmentItem With {.Path = f, .IsImage = False, .Text = content.Text})
+                        End If
                     Case ContentKind.Binary
                         AddAttachment(New AttachmentItem With {.Path = f, .IsImage = False, .Text = content.Description})
                 End Select
@@ -1593,6 +1627,41 @@ Public Class MainForm
             SetStatus("Note: the selected model has no vision support — pick a 👁 model to read images")
         End If
     End Sub
+
+    ''' <summary>The chip of an attachment shows what is going on ("reading page 3/12…").</summary>
+    Private Sub ShowChipNote(item As AttachmentItem, note As String)
+        If item.Chip Is Nothing OrElse item.Chip.IsDisposed Then Return
+        item.Chip.Text = "  " & If(item.IsImage, "🖼 ", "📄 ") & Path.GetFileName(item.Path) & If(String.IsNullOrEmpty(note), "", "  · " & note) & "  ✕  "
+    End Sub
+
+    Private Async Function ReadScanAsync(item As AttachmentItem) As Task
+        Try
+            ShowChipNote(item, Localizer.T("reading the scan…"))
+            Dim text = Await ScanReader.ReadPdfAsync(item.Path,
+                Sub(i, n) Me.Post(Sub() ShowChipNote(item, String.Format(Localizer.T("reading page {0}/{1}…"), i, n))), CancellationToken.None)
+            item.Text = If(String.IsNullOrWhiteSpace(text),
+                           "[This PDF is scanned (pictures of pages) and no text could be read from them.]",
+                           "[Text read from the scanned pages]" & vbCrLf & text)
+            ShowChipNote(item, Localizer.T("scan read ✔"))
+        Catch ex As Exception
+            FailureLog.Write("(reading a scanned PDF) " & Path.GetFileName(item.Path), "", ex)
+            item.Text = "[This PDF is scanned and its text could not be read: " & ex.Message & "]"
+            ShowChipNote(item, "⚠")
+        End Try
+    End Function
+
+    Private Async Function ReadPictureTextAsync(item As AttachmentItem) As Task
+        Try
+            ShowChipNote(item, Localizer.T("reading the text…"))
+            Dim text = Await ScanReader.ReadImageAsync(item.Path, CancellationToken.None)
+            ' (a photo without real text: nothing is added)
+            item.Text = If(text.Count(Function(c) Char.IsLetter(c)) >= 40, text, "")
+            ShowChipNote(item, If(item.Text = "", "", Localizer.T("text read ✔")))
+        Catch ex As Exception
+            FailureLog.Write("(reading the text in a picture) " & Path.GetFileName(item.Path), "", ex)
+            ShowChipNote(item, "")
+        End Try
+    End Function
 
     Private Sub AddAttachment(item As AttachmentItem)
         Dim chip As New Label() With {

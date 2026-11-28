@@ -1164,7 +1164,8 @@ Public Module MediaStudio
                 .Recipe = req.Recipe.Id, .Variant = req.Variant.Label, .Task = job, .Prompt = req.Prompt, .Negative = req.Negative,
                 .Width = req.Width, .Height = req.Height, .Steps = req.Steps, .Cfg = req.Cfg, .Seed = seed, .Frames = req.Frames,
                 .Strength = req.Strength, .Fast = req.Fast, .Loras = req.Loras.Select(Function(l) $"{l.Name}:{l.Weight}").ToList(),
-                .Inputs = req.InputImages.ToList(), .Created = DateTime.Now,
+                .Inputs = req.InputImages.Concat(If(String.IsNullOrEmpty(req.InputImage) OrElse req.InputImages.Contains(req.InputImage), Array.Empty(Of String)(), {req.InputImage})).ToList(),
+                .Created = DateTime.Now,
                 .Kind = If(req.Recipe.IsVideo, "video", "picture"), .Model = req.Recipe.Name & " · " & req.Variant.Label}
             File.WriteAllText(SettingsFile(output), JsonConvert.SerializeObject(s, Formatting.Indented))
         Catch

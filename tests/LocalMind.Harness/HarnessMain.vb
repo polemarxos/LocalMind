@@ -139,8 +139,9 @@ Module HarnessMain
             Check(System.Text.RegularExpressions.Regex.Matches(songHtml, "export\?f=").Count = 1, "the old separate Export link is gone (one Save as… only)")
             Dim picHtml = MarkdownRenderer.ToHtml("![a castle](https://outputs.localmind/pic.png)")
             Check(picHtml.Contains("download?f=pic.png""") AndAlso picHtml.Contains("export?f=pic.png"), "picture: ⬇ Download and Save as…")
+            Check(picHtml.Contains("variations?f=pic.png") AndAlso picHtml.Contains("pinseed?f=pic.png"), "picture: 🔁 More like this and 📌 Keep seed")
             Dim vidHtml = MarkdownRenderer.ToHtml("[🎬 clip](https://outputs.localmind/clip.mp4)")
-            Check(vidHtml.Contains("<video") AndAlso vidHtml.Contains("download?f=clip.mp4""") AndAlso Not vidHtml.Contains("as=mp3"), "video: ⬇ Download and Save as…")
+            Check(vidHtml.Contains("<video") AndAlso vidHtml.Contains("download?f=clip.mp4""") AndAlso Not vidHtml.Contains("as=mp3") AndAlso Not vidHtml.Contains("variations"), "video: ⬇ Download and Save as…")
             Check(Not MarkdownRenderer.ToHtml("![x](https://example.com/a.png)").Contains("media-bar"), "pictures from the web get no buttons")
             ' 🆕 the update window: one short plain line per change since the version you have
             Dim clog = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "CHANGELOG.md")))
@@ -160,6 +161,11 @@ Module HarnessMain
                   "Greek answers with English names count as Greek")
             Check(SpeechText.ToSapiXml(New SpeechText.Part With {.Text = "Tom & Jerry <3", .Mood = "sad"}).Contains("Tom &amp; Jerry &lt;3") AndAlso
                   SpeechText.ToSapiXml(New SpeechText.Part With {.Text = "x", .Mood = "sad"}).Contains("rate speed=""-2"""), "sad sentence: slower and lower, text escaped")
+            ' 📄 a scanned PDF (pictures of pages) is told apart from one with real text
+            Dim filesDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "files"))
+            Dim scanPdf = DocumentService.ExtractAnyFile(Path.Combine(filesDir, "scan.pdf"))
+            Dim textPdf = DocumentService.ExtractAnyFile(Path.Combine(filesDir, "text.pdf"))
+            Check(scanPdf.NeedsOcr AndAlso Not textPdf.NeedsOcr AndAlso textPdf.Text.Contains("North region"), "scanned PDF found (read with text recognition), normal PDF read as text")
             ' a picture size the AI made up by itself is ignored; one the user asked for is kept
             Dim made = MediaSize.From(New JObject From {{"megapixels", 2}}, "generate me an image of two ultra marines")
             Check(made.Megapixels = 0, "size the AI made up is ignored", made.Megapixels.ToString())

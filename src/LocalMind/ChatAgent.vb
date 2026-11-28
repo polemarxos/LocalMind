@@ -53,6 +53,9 @@ Public Module ChatAgent
     Public Property StepCount As Integer = 1
     Public Property StepIndex As Integer
 
+    ''' <summary>📌 The seed kept from a picture (its "Keep seed" button): the next pictures use it. -1 = a new one each time.</summary>
+    Public Property PinnedSeed As Long = -1
+
     ''' <summary>Every tool the message asks for, in the order asked ("a picture … then a video of it" → image, video).</summary>
     Public Function RequestedTools(text As String, tools As JArray) As List(Of String)
         Dim result As New List(Of String)()
@@ -690,7 +693,7 @@ Public Module ChatAgent
             .InputImages = If(combine, castPics.Take(Math.Max(1, r.Refs)).ToList(), New List(Of String)()),
             .Width = wh.W, .Height = wh.H,
             .Steps = If(fast, r.Speed.Steps, r.Steps), .Cfg = If(fast, r.Speed.Cfg, r.Cfg), .Fast = fast, .Strength = 0.6,
-            .InputImage = photoFile, .Loras = loras}
+            .InputImage = photoFile, .Loras = loras, .Seed = If(PinnedSeed > 0, PinnedSeed, -1)}
         Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
         Return $"![{EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote()
     End Function

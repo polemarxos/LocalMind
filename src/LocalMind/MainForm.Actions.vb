@@ -24,6 +24,10 @@ Partial Class MainForm
                 ExportOutput(q("f"))
             Case "download"
                 DownloadOutput(q("f"), q("as"))
+            Case "variations"
+                MakeVariations(q("f"))
+            Case "pinseed"
+                PinSeed(q("f"))
         End Select
         Return True
     End Function
@@ -167,6 +171,86 @@ Partial Class MainForm
             FailureLog.Write("(export an answer)", "", ex)
             Localizer.Box(Me, ex.Message, Localizer.T("Export"), MessageBoxButtons.OK, MessageBoxIcon.Warning)
         End Try
+    End Sub
+
+    Private Function Toast(text As String, Optional warn As Boolean = False, Optional ms As Integer = -1) As Task(Of String)
+        Return Js($"toast({Newtonsoft.Json.JsonConvert.SerializeObject(text)}, {If(warn, "true", "false")}{If(ms >= 0, ", " & ms, "")});")
+    End Function
+
+    ''' <summary>
+    ''' 🔁 More like this: the same prompt, model, size, LoRAs and inputs as a picture in the chat, 4 times with new seeds.
+    ''' The pictures come as a new answer.
+    ''' </summary>
+    Private Async Sub MakeVariations(name As String)
+        Dim f = OutputFile(name)
+        Dim s = If(f Is Nothing, Nothing, MediaStudio.LoadSettingsFor(f))
+        If s Is Nothing OrElse s.Kind <> "picture" OrElse String.IsNullOrEmpty(s.Recipe) Then
+            Await Toast(Localizer.T("This picture has no saved settings, so more like it can't be made."), True)
+            Return
+        End If
+        If _isGenerating Then
+            Await Toast(Localizer.T("Wait for the current answer to finish, then try again."), True)
+            Return
+        End If
+        Dim r = MediaStudio.Recipes().FirstOrDefault(Function(x) x.Id = s.Recipe)
+        Dim v = If(r Is Nothing, Nothing, If(r.Variants.FirstOrDefault(Function(x) x.Label = s.Variant AndAlso MediaStudio.InstalledVariant(r) Is x), MediaStudio.UsableVariant(r)))
+        If r Is Nothing OrElse v Is Nothing Then
+            Await Toast(Localizer.T("The model that made this picture is no longer installed."), True)
+            Return
+        End If
+        Dim loras = s.Loras.Select(Function(x)
+                                       Dim i = x.LastIndexOf(":"c)
+                                       Dim n = If(i > 0, x.Substring(0, i), x)
+                                       Dim w As Double = 1
+                                       If i > 0 Then Double.TryParse(x.Substring(i + 1), Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, w)
+                                       Dim l = LoraLibrary.All().FirstOrDefault(Function(u) u.Name = n)
+                                       If l IsNot Nothing Then l.Weight = w
+                                       Return l
+                                   End Function).Where(Function(l) l IsNot Nothing).ToList()
+        Dim req As New MediaStudio.GenerateRequest With {
+            .Recipe = r, .Variant = v, .Prompt = s.Prompt, .Negative = s.Negative, .Width = s.Width, .Height = s.Height,
+            .Steps = s.Steps, .Cfg = s.Cfg, .Fast = s.Fast, .Strength = If(s.Strength > 0, s.Strength, 0.6), .Task = s.Task,
+            .InputImages = s.Inputs.Where(AddressOf IO.File.Exists).ToList(), .Loras = loras, .Seed = -1, .Count = 4}
+        _isGenerating = True
+        btnSend.Enabled = False
+        Try
+            Await Toast("🔁 " & Localizer.T("Making 4 more like this…"), ms:=0)
+            Await MediaStudio.GenerateAsync(req, Sub(p, t) Me.Post(Sub() Toast("🔁 " & Localizer.T(t) & If(p > 0, $" ({p}%)", ""), ms:=0)), CancellationToken.None)
+            Dim md As New Text.StringBuilder("🔁 " & Localizer.T("More like this") & vbCrLf)
+            For Each o In req.Outputs
+                md.AppendLine().AppendLine($"![{ChatAgent.EscapeAlt(s.Prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(o))})")
+            Next
+            md.AppendLine().Append($"_{r.Name} · {v.Label}_")
+            _session.Messages.Add(New ChatMessage With {.Role = "assistant", .Content = md.ToString()})
+            _session.UpdatedAt = DateTime.Now
+            AppCore.History.Save(_session)
+            Await RebuildChatDisplayAsync()
+            Await Toast("✔ " & Localizer.T("4 more pictures are at the end of the chat."))
+        Catch ex As Exception
+            FailureLog.Write("🔁 more like this: " & s.Prompt, "", ex)
+            Dim unused = Toast("⚠ " & ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(), True)
+        Finally
+            _isGenerating = False
+            btnSend.Enabled = True
+        End Try
+    End Sub
+
+    ''' <summary>📌 Keeps a picture's seed for the next pictures (same composition), or releases it when it is the kept one.</summary>
+    Private Async Sub PinSeed(name As String)
+        Dim f = OutputFile(name)
+        Dim s = If(f Is Nothing, Nothing, MediaStudio.LoadSettingsFor(f))
+        If s Is Nothing OrElse s.Seed <= 0 Then
+            Await Toast(Localizer.T("This picture has no saved seed."), True)
+            Return
+        End If
+        If ChatAgent.PinnedSeed = s.Seed Then
+            ChatAgent.PinnedSeed = -1
+            Await Toast("📌 " & Localizer.T("Seed released: new pictures get a new composition each time."))
+        Else
+            ChatAgent.PinnedSeed = s.Seed
+            Await Toast("📌 " & String.Format(Localizer.T("Seed {0} kept: the next pictures keep this composition. Change a few words and send. Press 📌 again (or Pictures menu) to release it."), s.Seed),
+                        ms:=8000)
+        End If
     End Sub
 
     ''' <summary>💾 Saves a copy of a result where the user chooses.</summary>

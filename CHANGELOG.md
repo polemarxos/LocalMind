@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.26.39
+
+### Added
+- **Scanned documents are read.** A PDF made of page pictures (a scan) is read with the text recognition built into
+  Windows, offline: the attachment shows "reading page 3/12…", and Send waits for it, so "summarize this" works on
+  scans too. Photos of pages are read the same way when the chat model can't see pictures. Greek is read when the
+  Greek language is installed in Windows.
+- **🔁 More like this** under every picture: 4 more with the same prompt, model, size and LoRAs, each with a new seed.
+- **📌 Keep seed** under every picture: the next pictures use its seed, so changing a few words keeps the same
+  composition. Press it again, or use the Pictures menu, to release it.
+
 ## 2.26.38
 
 ### Changed

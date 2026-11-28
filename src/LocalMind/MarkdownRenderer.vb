@@ -40,11 +40,11 @@ Public Module MarkdownRenderer
                                                               $"<audio src=""{m.Groups(1).Value}"" controls preload=""metadata"" style=""width:100%""></audio>") &
                                                   SaveBar(m.Groups(2).Value, Not isVideo) & "</span>"
                                        End Function)
-        Return OutputPicture.Replace(html, Function(m) m.Value & SaveBar(m.Groups(1).Value, False))
+        Return OutputPicture.Replace(html, Function(m) m.Value & SaveBar(m.Groups(1).Value, False, isPicture:=True))
     End Function
 
     ''' <summary>⬇ The buttons under a result: straight to Downloads (sound as MP3, MP4 or WAV), or 💾 Save as….</summary>
-    Private Function SaveBar(escapedName As String, isSound As Boolean) As String
+    Private Function SaveBar(escapedName As String, isSound As Boolean, Optional isPicture As Boolean = False) As String
         Dim f = escapedName   ' (already escaped in the link)
         Dim a = Function(path As String, label As String, tip As String) _
                     $"<a href=""https://action.localmind/{path}"" title=""{Net.WebUtility.HtmlEncode(tip)}"">{Net.WebUtility.HtmlEncode(label)}</a>"
@@ -57,6 +57,11 @@ Public Module MarkdownRenderer
             sb.Append(a($"download?f={f}", "⬇ " & Localizer.T("Download"), Localizer.T("Save in your Downloads folder")))
         End If
         sb.Append(a($"export?f={f}", "💾 " & Localizer.T("Save as…"), Localizer.T("Choose the folder, name and format")))
+        If isPicture Then
+            ' 🔁 the same picture again with other seeds · 📌 this seed for the next pictures (same composition)
+            sb.Append(a($"variations?f={f}", "🔁 " & Localizer.T("More like this"), Localizer.T("4 more pictures with the same prompt, model and size, each with a different seed")))
+            sb.Append(a($"pinseed?f={f}", "📌 " & Localizer.T("Keep seed"), Localizer.T("The next pictures use this picture's seed, so changing a few words keeps the same composition. Press again to release.")))
+        End If
         sb.Append("</span>")
         Return sb.ToString()
     End Function
@@ -359,10 +364,12 @@ Public Module MarkdownRenderer
   function zoom(src) { document.getElementById('lightboxImg').src = src; document.getElementById('lightbox').style.display = 'flex'; }
   // ⬇ a short note (saved to Downloads…) for a few seconds
   var toastTimer = null;
-  function toast(text, warn) {
+  function toast(text, warn, ms) {
     var t = document.getElementById('toast');
     t.textContent = text; t.className = warn ? 'warn' : ''; t.style.display = 'block';
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = 'none'; }, warn ? 7000 : 4000);
+    clearTimeout(toastTimer);
+    // (ms = 0: stays until the next note, for work in progress)
+    if (ms !== 0) toastTimer = setTimeout(function () { t.style.display = 'none'; }, ms || (warn ? 7000 : 4000));
   }
 
   function userNode(text, imgs, ui) {

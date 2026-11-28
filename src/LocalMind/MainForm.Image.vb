@@ -54,6 +54,13 @@ Partial Class MainForm
 
     Private Sub FillImageMenu(mi As ToolStripMenuItem)
         mi.DropDownItems.Clear()
+        ' 📌 a kept seed shows first, with the way to release it
+        If ChatAgent.PinnedSeed > 0 Then
+            Dim pin As New ToolStripMenuItem("📌 " & String.Format(Localizer.T("Seed {0} kept — click to release"), ChatAgent.PinnedSeed)) With {.Checked = True}
+            AddHandler pin.Click, Sub() ChatAgent.PinnedSeed = -1
+            mi.DropDownItems.Add(pin)
+            mi.DropDownItems.Add(New ToolStripSeparator())
+        End If
         ' 🧩 the default picture and video profiles (a model with its LoRAs and prompts)
         For Each kind In {"picture", "edit", "video", "music", "voice"}
             Dim k = kind

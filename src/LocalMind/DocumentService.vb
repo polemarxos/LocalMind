@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.IO
 Imports System.Linq
 Imports System.Text
@@ -15,6 +15,8 @@ Public Class ExtractedContent
     Public Property Text As String
     Public Property Base64 As String
     Public Property Description As String
+    ''' <summary>A PDF made of page pictures (a scan): its text has to be read from the pictures.</summary>
+    Public Property NeedsOcr As Boolean
 End Class
 
 Public Module DocumentService
@@ -31,6 +33,20 @@ Public Module DocumentService
             Next
         End Using
         Return sb.ToString()
+    End Function
+
+    ''' <summary>A PDF whose pages carry fewer than ~25 letters each: pictures of pages, not text.</summary>
+    Public Function IsScanned(filePath As String, text As String) As Boolean
+        Try
+            Dim pages As Integer
+            Using doc = PdfDocument.Open(filePath)
+                pages = Math.Max(1, doc.NumberOfPages)
+            End Using
+            Dim letters = If(text, "").Count(Function(c) Char.IsLetter(c))
+            Return letters < pages * 25
+        Catch
+            Return False
+        End Try
     End Function
 
     Public Function Trim(text As String, Optional limit As Integer = MaxChars) As String
@@ -67,6 +83,8 @@ Public Module DocumentService
             Try
                 result.Kind = ContentKind.Text
                 result.Text = ExtractPdf(filePath)
+                ' (almost no letters on its pages: a scan, read with text recognition)
+                result.NeedsOcr = IsScanned(filePath, result.Text)
                 Return result
             Catch
                 ' fall through to binary description
