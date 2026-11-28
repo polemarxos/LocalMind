@@ -166,6 +166,33 @@ Module HarnessMain
             Dim scanPdf = DocumentService.ExtractAnyFile(Path.Combine(filesDir, "scan.pdf"))
             Dim textPdf = DocumentService.ExtractAnyFile(Path.Combine(filesDir, "text.pdf"))
             Check(scanPdf.NeedsOcr AndAlso Not textPdf.NeedsOcr AndAlso textPdf.Text.Contains("North region"), "scanned PDF found (read with text recognition), normal PDF read as text")
+            ' 📄 a book that doesn't fit in the model: read in parts, answered from the notes of every part
+            Dim book As New Text.StringBuilder()
+            For ch = 1 To 60
+                book.AppendLine($"Chapter {ch}. The Space Marines of the {ch}th company fought the Orks on world {ch * 7}. " & New String("x"c, 0) &
+                                String.Join(" ", Enumerable.Repeat("The battle went on through the night and many were lost.", 50))).AppendLine()
+            Next
+            Dim bookPayload As New List(Of ChatMessage) From {
+                New ChatMessage With {.Role = "user", .Content = "[Attached document: old.pdf]" & vbCrLf & New String("y"c, 50000) & vbCrLf & "[End of document]"},
+                New ChatMessage With {.Role = "assistant", .Content = "ok"},
+                New ChatMessage With {.Role = "user", .Content = "Summarize this book" & vbCrLf & vbCrLf & "[Attached document: book.pdf]" & vbCrLf & book.ToString() & vbCrLf & "[End of document]"}}
+            Dim askedParts = 0
+            Dim lastPart = ""
+            Dim fitted = DocumentDigest.FitAsync(bookPayload, 8192,
+                Function(sysT, userT)
+                    askedParts += 1
+                    Dim pm = System.Text.RegularExpressions.Regex.Match(userT, "part (\d+) of (\d+)")
+                    If pm.Success Then lastPart = pm.Value
+                    Return Task.FromResult("notes " & askedParts)
+                End Function, Nothing, CancellationToken.None).GetAwaiter().GetResult()
+            Dim finalText = bookPayload(2).Content
+            Check(fitted AndAlso askedParts > 5 AndAlso finalText.Contains("Summarize this book") AndAlso finalText.Contains("notes taken from all of it") AndAlso
+                  finalText.Contains("(Part 1/") AndAlso Not finalText.Contains("Chapter 60") AndAlso bookPayload(0).Content.Contains("attached earlier, not repeated") AndAlso
+                  DocumentDigest.EstimateTokens(String.Join(vbLf, bookPayload.Select(Function(m) m.Content))) < 8192,
+                  "a book too long for the model is read in parts, to the end", $"{book.Length} letters → {askedParts} questions, last {lastPart}")
+            Dim smallPayload As New List(Of ChatMessage) From {New ChatMessage With {.Role = "user", .Content = "hi [Attached document: a.txt]" & vbCrLf & "short" & vbCrLf & "[End of document]"}}
+            Check(Not DocumentDigest.FitAsync(smallPayload, 8192, Function(a, b) Task.FromResult(""), Nothing, CancellationToken.None).GetAwaiter().GetResult(),
+                  "a document that fits is sent whole")
             ' a picture size the AI made up by itself is ignored; one the user asked for is kept
             Dim made = MediaSize.From(New JObject From {{"megapixels", 2}}, "generate me an image of two ultra marines")
             Check(made.Megapixels = 0, "size the AI made up is ignored", made.Megapixels.ToString())

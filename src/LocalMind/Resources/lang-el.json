@@ -1466,5 +1466,7 @@
 "This picture has no saved seed.": "Αυτή η εικόνα δεν έχει αποθηκευμένο seed.",
 "Seed released: new pictures get a new composition each time.": "Το seed αποδεσμεύτηκε: οι νέες εικόνες παίρνουν νέα σύνθεση κάθε φορά.",
 "Seed {0} kept: the next pictures keep this composition. Change a few words and send. Press 📌 again (or Pictures menu) to release it.": "Κρατήθηκε το seed {0}: οι επόμενες εικόνες κρατούν αυτή τη σύνθεση. Αλλάξτε λίγες λέξεις και στείλτε. Πατήστε ξανά 📌 (ή το μενού Εικόνες) για αποδέσμευση.",
-"Seed {0} kept — click to release": "Κρατήθηκε το seed {0} — κάντε κλικ για αποδέσμευση"
+"Seed {0} kept — click to release": "Κρατήθηκε το seed {0} — κάντε κλικ για αποδέσμευση",
+"📄 Reading the document: part {0}/{1}…": "📄 Ανάγνωση του εγγράφου: μέρος {0}/{1}…",
+"📄 Putting the notes together: {0}/{1}…": "📄 Συνένωση των σημειώσεων: {0}/{1}…"
 }

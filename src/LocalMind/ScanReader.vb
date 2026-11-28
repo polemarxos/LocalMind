@@ -18,7 +18,7 @@ Imports Windows.Storage.Streams
 ''' </summary>
 Public Module ScanReader
 
-    Private Const MaxPages As Integer = 60
+    Private Const MaxPages As Integer = 500
 
     ''' <summary>The recognizer: Greek when Windows has it (it reads Latin letters too), else the user's languages.</summary>
     Private Function Engine() As OcrEngine

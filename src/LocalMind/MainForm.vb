@@ -886,7 +886,7 @@ Public Class MainForm
                 userMsg.Images.Add(a.Base64)
                 If Not String.IsNullOrWhiteSpace(a.Text) Then
                     userMsg.Content &= vbCrLf & vbCrLf & "[Text read from the attached picture " & Path.GetFileName(a.Path) & "]" & vbCrLf &
-                                       DocumentService.Trim(a.Text) & vbCrLf & "[End of text]"
+                                       DocumentService.Trim(a.Text, DocumentService.MaxStoredChars) & vbCrLf & "[End of text]"
                 End If
             ElseIf a.IsAudio Then
                 userMsg.AudioFiles.Add(a.Path)
@@ -894,7 +894,7 @@ Public Class MainForm
             Else
                 userMsg.Content &= vbCrLf & vbCrLf &
                     "[Attached document: " & Path.GetFileName(a.Path) & "]" & vbCrLf &
-                    DocumentService.Trim(a.Text) & vbCrLf & "[End of document]"
+                    DocumentService.Trim(a.Text, DocumentService.MaxStoredChars) & vbCrLf & "[End of document]"
             End If
         Next
 
@@ -972,6 +972,17 @@ Public Class MainForm
                         SetStatus(t)
                         Js($"setStatusText('{msgId}', {JsonConvert.SerializeObject(t)});")
                     End Sub, ct)
+            End If
+            ' 📄 a long document (a book) that doesn't fit in what the model reads at once: read in parts, answered from notes
+            If DocumentDigest.EstimateTokens(String.Join(vbLf, payload.Select(Function(m) m.Content))) > 6000 Then
+                Dim digestId = _streamMsgId
+                Dim ctxTokens = Await ContextTokensAsync(ct)
+                Await DocumentDigest.FitAsync(payload, ctxTokens,
+                    Function(sysText, userText) AskOnceAsync(backend, sysText, userText, ct),
+                    Sub(t) Me.Post(Sub()
+                                       SetStatus(t)
+                                       Js($"setStatusText('{digestId}', {JsonConvert.SerializeObject(t)});")
+                                   End Sub), ct)
             End If
             ' Run off the UI thread: token callbacks only append to buffers; the timer renders.
             Dim streamOnce = Function(o As ChatRequestOptions) Task.Run(Function() backend.StreamChatAsync(payload, o,
@@ -1076,6 +1087,34 @@ Public Class MainForm
         Return tcs.Task
     End Function
 
+    ''' <summary>How many tokens the chat model reads at once (for the built-in engine: loads the model to find out).</summary>
+    Private Async Function ContextTokensAsync(ct As CancellationToken) As Task(Of Integer)
+        Try
+            If Settings.Backend = BackendKind.BuiltIn Then
+                Dim m = AppCore.Library.FindByName(_session.Model)
+                If m IsNot Nothing Then
+                    Using lease = Await AppCore.Engine.AcquireAsync(m, ct)
+                    End Using
+                    If AppCore.Engine.LoadedContext > 0 Then Return AppCore.Engine.LoadedContext
+                End If
+            End If
+        Catch ex As OperationCanceledException
+            Throw
+        Catch
+        End Try
+        Return If(Settings.AutoContext, Math.Max(8192, Settings.MinAutoContext), Math.Max(4096, Settings.ContextSize))
+    End Function
+
+    ''' <summary>One question to the chat model, answered in full (for reading a long document in parts).</summary>
+    Private Async Function AskOnceAsync(backend As IChatBackend, systemText As String, userText As String, ct As CancellationToken) As Task(Of String)
+        Dim msgs As New List(Of ChatMessage) From {
+            New ChatMessage With {.Role = "system", .Content = systemText},
+            New ChatMessage With {.Role = "user", .Content = userText}}
+        Dim o As New ChatRequestOptions With {.Model = _session.Model, .Temperature = 0.3, .TopP = Settings.TopP, .MaxTokens = 1200, .EnableThinking = False}
+        Dim r = Await Task.Run(Function() backend.StreamChatAsync(msgs, o, Sub(t) Return, Sub(t) Return, ct))
+        Return If(r?.Content, "")
+    End Function
+
     Private Sub FlushLiveRender(sender As Object, e As EventArgs)
         Dim contentSnapshot As String
         Dim thinkingSnapshot As String
@@ -1169,11 +1208,13 @@ Public Class MainForm
     End Function
 
     Private Shared ReadOnly DocBlock As New Regex("\[Attached document: (.+?)\][\s\S]*?\[End of document\]", RegexOptions.Compiled)
+    Private Shared ReadOnly PictureTextBlock As New Regex("\[Text read from the attached picture [^\]]*\][\s\S]*?\[End of text\]", RegexOptions.Compiled)
 
     ''' <summary>Shows "📎 file.pdf" instead of the full document text inside the user bubble.</summary>
     Private Shared Function DisplayText(content As String) As String
         If String.IsNullOrEmpty(content) Then Return ""
-        Return DocBlock.Replace(content, "📎 $1").Trim()
+        ' (the text read from an attached photo isn't shown: the photo itself is)
+        Return PictureTextBlock.Replace(DocBlock.Replace(content, "📎 $1"), "").Trim()
     End Function
 
     Private Const AttachMark As String = vbCrLf & vbCrLf & "[Attached "

@@ -22,6 +22,8 @@ End Class
 Public Module DocumentService
 
     Public Const MaxChars As Integer = 16000
+    ' (a whole book: what doesn't fit in the model at once is read in parts, see DocumentDigest)
+    Public Const MaxStoredChars As Integer = 1500000
     Private Const MaxImageBytes As Long = 15L * 1024 * 1024      ' 15 MB
 
     Private Function ExtractPdf(filePath As String) As String

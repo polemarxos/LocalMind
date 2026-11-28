@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.40
+
+### Fixed
+- **Long documents were cut off after the first pages.** Attachments kept only their first 16,000 characters, so a
+  book was summarized from its beginning. The whole document is kept now. When it doesn't fit in what the chat model
+  reads at once, it is read in parts that fit ("📄 Reading the document: part 3/9…"), with notes taken on each part
+  for your request, and the answer is written from the notes of all of it. Documents attached to earlier messages
+  aren't sent again in full. Scanned PDFs are read up to 500 pages (was 60).
+
 ## 2.26.39
 
 ### Added
