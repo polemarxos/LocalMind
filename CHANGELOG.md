@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.26.42
+
+### Fixed
+- **"RAM weight capacity exceeded … 0 bytes available" is explained.** The engine stops when less than 1 GB of
+  Windows' memory for programs (RAM plus the page file) is free; with a small page file that happens even while RAM
+  looks free. The error now says so in plain words, with the free memory at that moment and how to let Windows
+  manage the page file.
+
+### Changed
+- **A clearer failure log.** Each entry records the memory at that moment (RAM, RAM + page file, graphics memory).
+  Copy diagnostics starts with the last failures, newest first, shows RAM + page file (with a warning when the page
+  file is small), and shortens old program errors to three lines each.
+- Error messages in the chat show their first lines (what happened) and their last lines (the engine's).
+
 ## 2.26.41
 
 ### Fixed

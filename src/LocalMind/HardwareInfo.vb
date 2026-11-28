@@ -286,6 +286,36 @@ Public Class HardwareInfo
         Return -1
     End Function
 
+    ''' <summary>
+    ''' Windows' memory for programs ("commit": RAM plus the page file), free and total. Programs are refused memory when
+    ''' it runs out, even while RAM looks free, which happens with large models and a small page file. (-1 when unknown)
+    ''' </summary>
+    Public Shared Function CommitBytes() As (Free As Long, Total As Long)
+        If Not OperatingSystem.IsWindows() Then Return (-1, -1)
+        Try
+            Dim m As New MEMORYSTATUSEX With {.dwLength = CUInt(Runtime.InteropServices.Marshal.SizeOf(GetType(MEMORYSTATUSEX)))}
+            If GlobalMemoryStatusEx(m) Then Return (CLng(m.ullAvailPageFile), CLng(m.ullTotalPageFile))
+        Catch
+        End Try
+        Return (-1, -1)
+    End Function
+
+    ''' <summary>One line about memory right now, for logs: free RAM, free memory for programs, graphics memory in use.</summary>
+    Public Shared Function MemoryLine() As String
+        Dim gb = Function(b As Long) If(b < 0, "?", (b / 1073741824.0).ToString("0.0", Globalization.CultureInfo.InvariantCulture) & " GB")
+        Dim parts As New List(Of String)()
+        Try
+            Dim hw = Current()
+            parts.Add($"RAM {gb(FreeRamBytes())} free of {gb(hw.RamBytes)}")
+            Dim c = CommitBytes()
+            If c.Total > 0 Then parts.Add($"memory for programs (RAM + page file) {gb(c.Free)} free of {gb(c.Total)}")
+            Dim used = UsedVramBytes()
+            If used > 0 AndAlso hw.VramBytes > 0 Then parts.Add($"graphics memory {gb(used)} used of {gb(hw.VramBytes)}")
+        Catch
+        End Try
+        Return String.Join(" · ", parts)
+    End Function
+
     ''' <summary>Waits (up to <paramref name="maxSeconds"/>) until free RAM stops rising after a model was closed.</summary>
     Public Shared Async Function WaitForRamReleaseAsync(ct As Threading.CancellationToken, Optional maxSeconds As Integer = 10) As Threading.Tasks.Task
         Dim last = FreeRamBytes()

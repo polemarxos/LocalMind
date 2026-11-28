@@ -23,6 +23,11 @@ Public NotInheritable Class DiagnosticsReport
         Line(sb, "Portable", If(AppPaths.IsPortable, "yes", "no") & " · " & AppPaths.AppDir)
         Line(sb, "Language", s.Language)
 
+        ' ⚠ what went wrong lately comes first: what was asked, the step, the error, memory then, the engine's last lines
+        Section(sb, "Last failures (newest first)")
+        Dim fails = FailureLog.LastEntries(4, newestFirst:=True)
+        sb.AppendLine(If(String.IsNullOrWhiteSpace(fails), "  (none)", fails.TrimEnd()))
+
         Section(sb, "PC")
         Try
             Dim hw = HardwareInfo.Current()
@@ -33,6 +38,12 @@ Public NotInheritable Class DiagnosticsReport
             Line(sb, "CUDA (driver)", If(hw.CudaDriverVersion > 0, hw.CudaDriverVersion.ToString("0.0", Globalization.CultureInfo.InvariantCulture), "—") &
                                       If(hw.DriverVersion > 0, " · driver " & hw.DriverVersion.ToString("0.##", Globalization.CultureInfo.InvariantCulture), ""))
             Line(sb, "Free RAM", $"{HardwareInfo.FreeRamBytes() / (1024.0 ^ 3):0.0} GB")
+            ' (RAM + page file: when it runs out, programs are refused memory even while RAM looks free)
+            Dim c = HardwareInfo.CommitBytes()
+            If c.Total > 0 Then
+                Line(sb, "RAM + page file", $"{c.Free / (1024.0 ^ 3):0.0} GB free of {c.Total / (1024.0 ^ 3):0.0} GB" &
+                                            If(hw.RamBytes > 0 AndAlso c.Total < hw.RamBytes * 1.5, "  ⚠ small page file for big models", ""))
+            End If
             Line(sb, "Low-RAM mode", If(s.LowRamActive(hw.VramGB), "on", "off"))
         Catch ex As Exception
             Line(sb, "PC", "(could not read: " & ex.Message & ")")
@@ -74,27 +85,31 @@ Public NotInheritable Class DiagnosticsReport
             sb.AppendLine("  (could not read: " & ex.Message & ")")
         End Try
 
-        Section(sb, "Last errors (Data\errors.log)")
+        ' program errors (Data\errors.log): the last few, newest first, each in three lines (when, what, where)
+        Section(sb, "Program errors (Data\errors.log, newest first)")
         Try
             Dim ef = Path.Combine(AppPaths.Roaming, "errors.log")
+            Dim entries As New List(Of List(Of String))()
             If File.Exists(ef) Then
-                Dim lines = File.ReadAllLines(ef).Where(Function(l) l.Trim() <> "").ToList()
-                For Each l In lines.Skip(Math.Max(0, lines.Count - 25))
-                    sb.AppendLine("  " & If(l.Length > 300, l.Substring(0, 300) & "…", l))
+                For Each l In File.ReadAllLines(ef)
+                    If l.Trim() = "" Then Continue For
+                    If l.StartsWith("[") Then entries.Add(New List(Of String)()) Else If entries.Count = 0 Then Continue For
+                    entries(entries.Count - 1).Add(l.Trim())
                 Next
-            Else
-                sb.AppendLine("  (none)")
             End If
+            If entries.Count = 0 Then sb.AppendLine("  (none)")
+            For Each e In entries.Skip(Math.Max(0, entries.Count - 3)).Reverse()
+                sb.AppendLine("  " & e(0))
+                If e.Count > 1 Then sb.AppendLine("    " & Shorten(e(1), 250))
+                Dim where = e.Skip(2).FirstOrDefault(Function(x) x.Contains("LocalMind."))
+                If where IsNot Nothing Then sb.AppendLine("    " & Shorten(where, 200))
+            Next
         Catch
         End Try
 
         ' crashes that closed LocalMind (Windows keeps them in its Application log)
         Section(sb, "Crashes (Windows event log)")
         sb.AppendLine(CrashEvents())
-
-        Section(sb, "Last failures")
-        Dim fails = FailureLog.LastEntries(3)
-        sb.AppendLine(If(String.IsNullOrWhiteSpace(fails), "  (none)", fails.TrimEnd()))
         Return sb.ToString()
     End Function
 
@@ -127,6 +142,10 @@ Public NotInheritable Class DiagnosticsReport
         Catch ex As Exception
             Return "  (could not read: " & ex.Message & ")"
         End Try
+    End Function
+
+    Private Shared Function Shorten(s As String, max As Integer) As String
+        Return If(s.Length > max, s.Substring(0, max) & "…", s)
     End Function
 
     Private Shared Sub Section(sb As StringBuilder, title As String)

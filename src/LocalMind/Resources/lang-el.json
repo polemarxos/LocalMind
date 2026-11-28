@@ -1468,5 +1468,9 @@
 "Seed {0} kept: the next pictures keep this composition. Change a few words and send. Press 📌 again (or Pictures menu) to release it.": "Κρατήθηκε το seed {0}: οι επόμενες εικόνες κρατούν αυτή τη σύνθεση. Αλλάξτε λίγες λέξεις και στείλτε. Πατήστε ξανά 📌 (ή το μενού Εικόνες) για αποδέσμευση.",
 "Seed {0} kept — click to release": "Κρατήθηκε το seed {0} — κάντε κλικ για αποδέσμευση",
 "📄 Reading the document: part {0}/{1}…": "📄 Ανάγνωση του εγγράφου: μέρος {0}/{1}…",
-"📄 Putting the notes together: {0}/{1}…": "📄 Συνένωση των σημειώσεων: {0}/{1}…"
+"📄 Putting the notes together: {0}/{1}…": "📄 Συνένωση των σημειώσεων: {0}/{1}…",
+"Windows ran out of memory for programs while making this, so the engine had to stop.": "Τα Windows έμειναν χωρίς μνήμη για προγράμματα κατά τη δημιουργία, οπότε η μηχανή σταμάτησε.",
+"(RAM + page file: {0} GB free of {1} GB.)": "(RAM + αρχείο σελιδοποίησης: {0} GB ελεύθερα από {1} GB.)",
+"The page file on this PC is small for models this big. Let Windows manage it: Start → type \"advanced system settings\" → Performance: Settings → Advanced → Virtual memory: Change → tick \"Automatically manage paging file size\", then restart the PC.": "Το αρχείο σελιδοποίησης αυτού του υπολογιστή είναι μικρό για τόσο μεγάλα μοντέλα. Αφήστε τα Windows να το διαχειρίζονται: Έναρξη → πληκτρολογήστε «προηγμένες ρυθμίσεις συστήματος» → Επιδόσεις: Ρυθμίσεις → Για προχωρημένους → Εικονική μνήμη: Αλλαγή → επιλέξτε «Αυτόματη διαχείριση μεγέθους αρχείου σελιδοποίησης» και κάντε επανεκκίνηση του υπολογιστή.",
+"Closing other programs (browsers, games) also helps, or use a smaller edition of this model.": "Βοηθά επίσης να κλείσετε άλλα προγράμματα (φυλλομετρητές, παιχνίδια) ή να χρησιμοποιήσετε μικρότερη έκδοση αυτού του μοντέλου."
 }

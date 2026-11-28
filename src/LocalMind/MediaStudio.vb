@@ -655,6 +655,16 @@ Public Module MediaStudio
             EngineHistory.MarkWorks(_lastEngineDir)
             LastFailed = False
             Return made
+        Catch ex As Exception When Not ct.IsCancellationRequested AndAlso Not TypeOf ex Is OperationCanceledException AndAlso
+                                   Regex.IsMatch(ex.Message & CStr(If(TypeOf ex.Data("engineLog") Is String, ex.Data("engineLog"), "")), "RAM (weight|graph) capacity exceeded")
+            ' Windows refused the engine memory: in plain words, with what to do (the engine's own lines stay below)
+            LastFailed = True
+            Dim plain = OutOfMemoryExplanation()
+            Dim e2 As New Exception(plain & vbLf & vbLf & ex.Message, ex)
+            For Each k In ex.Data.Keys
+                e2.Data(k) = ex.Data(k)
+            Next
+            Throw e2
         Catch ex As OperationCanceledException
             LastFailed = False
             Throw
@@ -742,6 +752,24 @@ Public Module MediaStudio
         Catch
         End Try
         Return made
+    End Function
+
+    ''' <summary>
+    ''' Why the engine was refused memory, in plain words. The engine needs at least 1 GB of Windows' memory for programs
+    ''' (RAM plus the page file) free at every step; with a small page file that runs out even while RAM looks free.
+    ''' </summary>
+    Public Function OutOfMemoryExplanation() As String
+        Dim gb = Function(b As Long) (b / 1073741824.0).ToString("0.0")
+        Dim c = HardwareInfo.CommitBytes()
+        Dim ram = HardwareInfo.Current().RamBytes
+        Dim t = Localizer.T("Windows ran out of memory for programs while making this, so the engine had to stop.")
+        If c.Total > 0 Then t &= " " & String.Format(Localizer.T("(RAM + page file: {0} GB free of {1} GB.)"), gb(c.Free), gb(c.Total))
+        ' (memory for programs hardly bigger than the RAM: the page file is small or off)
+        If c.Total > 0 AndAlso ram > 0 AndAlso c.Total < ram * 1.5 Then
+            t &= vbLf & Localizer.T("The page file on this PC is small for models this big. Let Windows manage it: Start → type ""advanced system settings"" → Performance: Settings → Advanced → Virtual memory: Change → tick ""Automatically manage paging file size"", then restart the PC.")
+        End If
+        t &= vbLf & Localizer.T("Closing other programs (browsers, games) also helps, or use a smaller edition of this model.")
+        Return t
     End Function
 
     ''' <summary>The engine stopped because its graphics memory plan didn't fit.</summary>

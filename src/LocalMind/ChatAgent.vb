@@ -575,8 +575,10 @@ Public Module ChatAgent
                 Catch ex As Exception
                     ' ⏹ a step failed: nothing more runs (the next steps usually need this one), and it goes in the log
                     FailureLog.Write(userText, StepLabel(tc.Name), ex)
-                    Dim ls = ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries)
-                    md.AppendLine().AppendLine().Append("⚠ " & String.Join("  " & vbLf & "⚠ ", ls.Skip(Math.Max(0, ls.Length - 4))))
+                    ' (the start says what happened in plain words, the end has the engine's own last lines)
+                    Dim ls = ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).ToList()
+                    If ls.Count > 6 Then ls = ls.Take(3).Concat(ls.Skip(ls.Count - 3)).ToList()
+                    md.AppendLine().AppendLine().Append("⚠ " & String.Join("  " & vbLf & "⚠ ", ls))
                     Dim notRun = wanted.Where(Function(t) t <> tc.Name AndAlso Not doneTools.Contains(t)).Select(AddressOf StepLabel).ToList()
                     md.AppendLine().AppendLine().Append("_⏹ " & Localizer.T("Stopped because this step failed.") &
                         If(notRun.Count > 0, " " & String.Format(Localizer.T("Not run: {0}."), String.Join(", ", notRun)), "") &

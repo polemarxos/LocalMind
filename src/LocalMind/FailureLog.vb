@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.IO
 Imports System.Linq
 Imports System.Text
@@ -32,6 +32,9 @@ Public NotInheritable Class FailureLog
             sb.AppendLine("Request: " & Shorten(If(request, ""), 600))
             If Not String.IsNullOrEmpty(stepName) Then sb.AppendLine("Step:    " & stepName)
             sb.AppendLine("Error:   " & If(ex?.Message, "(none)").Trim())
+            ' (memory at that moment: most failures of big models are about memory)
+            Dim mem = HardwareInfo.MemoryLine()
+            If mem <> "" Then sb.AppendLine("Memory:  " & mem)
             Dim engineLog = TryCast(ex?.Data("engineLog"), String)
             If Not String.IsNullOrEmpty(engineLog) Then
                 Dim lines = engineLog.Split({vbCrLf, vbLf}, StringSplitOptions.None)
@@ -60,11 +63,13 @@ Public NotInheritable Class FailureLog
     End Sub
 
     ''' <summary>The last few entries (for diagnostics).</summary>
-    Public Shared Function LastEntries(count As Integer) As String
+    Public Shared Function LastEntries(count As Integer, Optional newestFirst As Boolean = False) As String
         Try
             If Not File.Exists(FilePath) Then Return ""
             Dim parts = File.ReadAllText(FilePath).Split({"════════ "}, StringSplitOptions.RemoveEmptyEntries)
-            Return String.Concat(parts.Skip(Math.Max(0, parts.Length - count)).Select(Function(p) "════════ " & p))
+            Dim last = parts.Skip(Math.Max(0, parts.Length - count))
+            If newestFirst Then last = last.Reverse()
+            Return String.Concat(last.Select(Function(p) "════════ " & p))
         Catch
             Return ""
         End Try
