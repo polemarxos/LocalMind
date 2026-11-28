@@ -602,10 +602,27 @@ Public Class MainForm
         SetStatus(If(btnThinking.Checked, "Thinking mode enabled", "Thinking mode disabled"))
     End Sub
 
+    Private _chatViewLight As Boolean
+
+    ''' <summary>
+    ''' While a picture, video, song or voice is being made, the chat view (WebView2) is asked to use as little memory
+    ''' as it can, so the engine gets it; back to normal afterwards.
+    ''' </summary>
+    Private Sub LightenChatViewWhileBusy()
+        Try
+            Dim busy = MediaStudio.IsBusy OrElse AudioStudio.IsBusy
+            If busy = _chatViewLight OrElse webChat?.CoreWebView2 Is Nothing Then Return
+            webChat.CoreWebView2.MemoryUsageTargetLevel = If(busy, CoreWebView2MemoryUsageTargetLevel.Low, CoreWebView2MemoryUsageTargetLevel.Normal)
+            _chatViewLight = busy
+        Catch
+        End Try
+    End Sub
+
     ''' <summary>UI-thread housekeeping: download progress, refreshes requested by background threads.</summary>
     Private Async Sub StatusTick(sender As Object, e As EventArgs)
         ShowDownloadProgress()
         ShowLoadedMode()
+        LightenChatViewWhileBusy()
         Dim lanText = LanButtonText()
         If btnLan.Text <> lanText Then btnLan.Text = lanText
 

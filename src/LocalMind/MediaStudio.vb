@@ -582,6 +582,8 @@ Public Module MediaStudio
         ''' <summary>Set after the engine ran out of graphics memory: 1 = no VRAM budget, weights kept outside the GPU,
         ''' tiled decode; 2 = also the model's own picture size.</summary>
         Public Property SafeMemory As Integer
+        ''' <summary>Set after Windows' memory for programs ran low: no prefetch, a bigger graphics-memory margin.</summary>
+        Public Property RamSafe As Boolean
         ''' <summary>How many pictures to make at once (variations with consecutive seeds).</summary>
         Public Property Count As Integer = 1
         ''' <summary>All files made (filled in by GenerateAsync).</summary>
@@ -707,9 +709,11 @@ Public Module MediaStudio
                 SyncLock _unsupportedArgs
                     _unsupportedArgs.Add(UnknownArg(ex))
                 End SyncLock
-            Catch ex As Exception When attempt < 2 AndAlso
-                                       (ex.Message & CStr(If(TypeOf ex.Data("engineLog") Is String, ex.Data("engineLog"), ""))).Contains("RAM weight capacity exceeded")
-                ' system RAM was still held by the model before (or another program): free what we hold, wait, try again
+            Catch ex As Exception When attempt < 3 AndAlso
+                                       Regex.IsMatch(ex.Message & CStr(If(TypeOf ex.Data("engineLog") Is String, ex.Data("engineLog"), "")), "RAM (weight|graph) capacity exceeded")
+                ' Windows' memory for programs ran low: free what we hold, wait, and try again using less of it (no
+                ' prefetch of the next block, a bigger graphics-memory margin so the driver doesn't spill into RAM)
+                req.RamSafe = True
                 ramRetry = True
             Catch ex As Exception When attempt < 3 AndAlso req.Loras.Count > 0 AndAlso
                                        (ex.Message & CStr(If(TypeOf ex.Data("engineLog") Is String, ex.Data("engineLog"), ""))).Contains("no diffusion or text-encoder targets")
@@ -775,6 +779,8 @@ Public Module MediaStudio
     ''' <summary>The engine stopped because its graphics memory plan didn't fit.</summary>
     Private Function IsGpuMemoryFailure(ex As Exception) As Boolean
         Dim t = ex.Message & CStr(If(TypeOf ex.Data("engineLog") Is String, ex.Data("engineLog"), ""))
+        ' (a RAM shortage is not a graphics-memory one: its retries keep the graphics-memory margin)
+        If Regex.IsMatch(t, "RAM (weight|graph) capacity exceeded") Then Return False
         Return Regex.IsMatch(t, "failed during (workspace|allocated capacity|weight preparation|output cache)|" &
                                 "diffusion compute failed|diffusion output shape \[\]|out of memory|ErrorOutOfDeviceMemory|" &
                                 "cudaMalloc failed|failed to allocate", RegexOptions.IgnoreCase)
@@ -786,7 +792,7 @@ Public Module MediaStudio
         Dim m = Regex.Match(t, "unknown argument:?\s*(--[\w-]+)")
         If Not m.Success Then Return Nothing
         Dim f = m.Groups(1).Value
-        Return If({"--temporal-tiling", "--max-vram", "--conditioning-cache-size"}.Contains(f), f, Nothing)
+        Return If({"--temporal-tiling", "--max-vram", "--conditioning-cache-size", "--disable-prefetch"}.Contains(f), f, Nothing)
     End Function
 
     Private Function AfterFirstLine(t As String) As String
@@ -1030,10 +1036,14 @@ Public Module MediaStudio
                 a.Append("--diffusion-fa ")
                 ' Keep a little graphics memory free: when it runs out, Windows silently moves the overflow into system RAM
                 ' ("sysmem fallback"), which fills the RAM and makes everything crawl.
-                If req.SafeMemory = 0 Then a.Append(Opt("--max-vram", "-0.75"))
+                ' (after a RAM shortage: a bigger margin, as a full card makes the driver borrow system RAM)
+                If req.SafeMemory = 0 Then a.Append(Opt("--max-vram", If(req.RamSafe, "-2", "-0.75")))
             End If
             ' one prompt per run: no cache of encoded prompts kept in memory
             a.Append(Opt("--conditioning-cache-size", "0"))
+            ' Low on RAM: the next block's weights aren't loaded ahead while this one runs (a little slower, two
+            ' blocks never in memory at once)
+            If lowRam OrElse req.RamSafe Then a.Append(Opt("--disable-prefetch"))
         End If
         a.Append($"-o {Q(out)} -v")
 
@@ -1045,6 +1055,13 @@ Public Module MediaStudio
         Try
             progress?.Invoke(0, "Loading model…")
             Dim log As New StringBuilder()
+            ' LocalMind's own memory tidied first: the engine gets what LocalMind can give back
+            Try
+                Runtime.GCSettings.LargeObjectHeapCompactionMode = Runtime.GCLargeObjectHeapCompactionMode.CompactOnce
+                GC.Collect(2, GCCollectionMode.Forced, True, True)
+                GC.WaitForPendingFinalizers()
+            Catch
+            End Try
             Dim psi As New ProcessStartInfo(exe, a.ToString()) With {
                 .UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardOutput = True, .RedirectStandardError = True,
                 .WorkingDirectory = Path.GetDirectoryName(exe), .StandardOutputEncoding = Encoding.UTF8, .StandardErrorEncoding = Encoding.UTF8}

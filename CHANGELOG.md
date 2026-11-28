@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.26.43
+
+### Changed
+- **Less RAM for pictures and videos.**
+  - In low-RAM mode the engine no longer loads the next block's weights ahead while the current one runs, so two
+    blocks are never in memory at once (a little slower).
+  - After a RAM shortage, the retry keeps a bigger graphics-memory margin instead of dropping it: a full graphics
+    card makes the driver borrow system RAM, which is what runs out.
+  - While a picture, video, song or voice is being made, the chat view uses as little memory as it can.
+  - LocalMind tidies its own memory before each job.
+
 ## 2.26.42
 
 ### Fixed
