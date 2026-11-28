@@ -31,6 +31,56 @@ Module HarnessMain
     Async Function RunAsync(args As String()) As Task
         Dim only = If(args.Length > 0, args(0), "all")
 
+        If only = "digest" Then
+            ' 📄 end to end with a real llama-server (LOCALMIND_TEST_SERVER, e.g. http://127.0.0.1:18090): a Greek book read in parts
+            Console.WriteLine("== Reading a long Greek document with a real model")
+            Dim url = Environment.GetEnvironmentVariable("LOCALMIND_TEST_SERVER")
+            Dim client As New OpenAiCompatService(url) With {.SendLlamaExtras = True}
+            Dim props = JObject.Parse(Await OpenAiCompatService.Http.GetStringAsync(url & "/props"))
+            Dim ctxTok = props("default_generation_settings")("n_ctx").ToObject(Of Integer)()
+            Dim count = Async Function(t As String) As Task(Of Integer)
+                            Dim body As New StringContent(New JObject From {{"content", t}}.ToString(), Encoding.UTF8, "application/json")
+                            Using r = Await OpenAiCompatService.Http.PostAsync(url & "/tokenize", body)
+                                Return CType(JObject.Parse(Await r.Content.ReadAsStringAsync())("tokens"), JArray).Count
+                            End Using
+                        End Function
+            Dim greek As New StringBuilder()
+            Dim places = {"Μακράγκε", "Καλθ", "Αρμαγεδδών", "Τέρρα", "Ισταβάαν", "Κάντια"}
+            For ch = 1 To 40
+                greek.AppendLine($"Κεφάλαιο {ch}. Στον κόσμο {places(ch Mod places.Length)}, ο λοχαγός Ουριήλ και οι Διαστημικοί Πεζοναύτες της {ch}ης εταιρείας πολέμησαν τους Ορκ. " &
+                                 String.Join(" ", Enumerable.Repeat("Η μάχη κράτησε όλη τη νύχτα και πολλοί πολεμιστές χάθηκαν, αλλά η γραμμή κράτησε.", 8)) &
+                                 If(ch = 37, " Στο τέλος ο Ουριήλ βρήκε το χαμένο λάβαρο του Τάγματος στη Μακράγκε.", ""))
+                greek.AppendLine()
+            Next
+            Dim payload As New List(Of ChatMessage) From {
+                New ChatMessage With {.Role = "user", .Content = "Τι βρήκε ο Ουριήλ στο τέλος του βιβλίου;" & vbCrLf & vbCrLf & "[Attached document: βιβλίο.pdf]" & vbCrLf & greek.ToString() & vbCrLf & "[End of document]"}}
+            Dim bookTokens = Await count(greek.ToString())
+            Console.WriteLine($"  book: {greek.Length} letters = {bookTokens} tokens (model context {ctxTok})")
+            Dim parts = 0, fails = 0
+            Dim askModel = Async Function(sysT As String, userT As String) As Task(Of String)
+                               parts += 1
+                               Dim tok = Await count(sysT & userT)
+                               Try
+                                   Dim r = Await client.StreamChatAsync(New List(Of ChatMessage) From {New ChatMessage With {.Role = "system", .Content = sysT}, New ChatMessage With {.Role = "user", .Content = userT}},
+                                                                        New ChatRequestOptions With {.Model = "m", .Temperature = 0.3, .MaxTokens = 300, .EnableThinking = False}, Sub(x) Return, Sub(x) Return, CancellationToken.None)
+                                   Console.WriteLine($"    question {parts}: {tok} tokens in → ok" & If(r.Content.Contains("λάβαρο"), "  (notes mention the banner)", ""))
+                                   Return r.Content
+                               Catch ex As Exception
+                                   fails += 1
+                                   Console.WriteLine($"    question {parts}: {tok} tokens in → FAILED {ex.Message.Split(ChrW(10))(0)}")
+                                   Throw
+                               End Try
+                           End Function
+            Dim fitted = Await DocumentDigest.FitAsync(payload, ctxTok, askModel, Sub(t) Return, CancellationToken.None, count)
+            Dim finalTok = Await count(payload(0).Content)
+            Console.WriteLine("  --- notes the answer is written from ---")
+            Console.WriteLine(payload(0).Content.Substring(0, Math.Min(2500, payload(0).Content.Length)))
+            Console.WriteLine("  ---")
+            Check(fitted AndAlso parts > 3 AndAlso finalTok < ctxTok, "the Greek book was read in parts and now fits", $"{parts} questions ({fails} too big, split), final {finalTok}/{ctxTok} tokens")
+            Dim answer = Await client.StreamChatAsync(payload, New ChatRequestOptions With {.Model = "m", .Temperature = 0.3, .MaxTokens = 200, .EnableThinking = False}, Sub(x) Return, Sub(x) Return, CancellationToken.None)
+            Check(Not String.IsNullOrWhiteSpace(answer.Content), "the model answers from the notes", answer.Content.Replace(vbLf, " ").Substring(0, Math.Min(160, answer.Content.Length)))
+        End If
+
         If only = "all" OrElse only = "unit" OrElse only = "prompts" OrElse only = "export" Then
             Console.WriteLine("== Saving an answer as a document (Excel, Calc, CSV, text, Word / Writer)")
             Dim answer = "# Sales summary" & vbLf & vbLf & "The report covers **three** regions." & vbLf & vbLf &

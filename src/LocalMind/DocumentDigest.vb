@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Linq
 Imports System.Text
@@ -20,7 +20,8 @@ Public Module DocumentDigest
     Public Function EstimateTokens(text As String) As Integer
         If String.IsNullOrEmpty(text) Then Return 0
         Dim nonLatin = text.Count(Function(c) c > ChrW(&H24F) AndAlso Char.IsLetter(c))
-        Dim perToken = If(nonLatin > text.Length * 0.3, 2.2, 3.6)
+        ' (without the model's own count: a careful guess; Greek often takes a token for every one or two letters)
+        Dim perToken = If(nonLatin > text.Length * 0.3, 1.0, 3.2)
         Return CInt(Math.Ceiling(text.Length / perToken))
     End Function
 
@@ -56,11 +57,19 @@ Public Module DocumentDigest
     ''' </summary>
     Public Async Function FitAsync(payload As List(Of ChatMessage), contextTokens As Integer,
                                    ask As Func(Of String, String, Task(Of String)),
-                                   status As Action(Of String), ct As CancellationToken) As Task(Of Boolean)
+                                   status As Action(Of String), ct As CancellationToken,
+                                   Optional countTokens As Func(Of String, Task(Of Integer)) = Nothing) As Task(Of Boolean)
         If payload Is Nothing OrElse payload.Count = 0 Then Return False
         Dim reserve = Math.Max(1536, contextTokens \ 6)            ' room for the answer
         Dim budget = Math.Max(2048, contextTokens - reserve)
-        If PayloadTokens(payload) <= budget Then Return False
+        ' (the model's own count when it can give one, else a careful guess)
+        Dim total = PayloadTokens(payload)
+        Dim joined = String.Join(vbLf, payload.Select(Function(m) m.Content))
+        If countTokens IsNot Nothing AndAlso joined.Length <= 800000 Then
+            Dim real = Await countTokens(joined)
+            If real > 0 Then total = real + payload.Count * 8
+        End If
+        If total <= budget Then Return False
 
         Dim lastUser = payload.FindLastIndex(Function(m) m.Role = "user")
         Dim changed = False
@@ -88,21 +97,49 @@ Public Module DocumentDigest
         For Each d In docs
             Dim name = d.Groups(1).Value
             Dim text = d.Groups(2).Value
-            ' (about the right number of letters per part, from this document's own letters-per-token)
+            ' (letters per token for this document: measured by the model's own count on a few samples, the
+            '  worst one used; a careful guess without it)
             Dim perToken = text.Length / Math.Max(1.0, EstimateTokens(text))
-            Dim parts = Split(text, CInt(partTokens * perToken * 0.9))
+            If countTokens IsNot Nothing Then
+                Dim measured As New List(Of Double)()
+                For Each at In {0.0, 0.45, 0.85}
+                    Dim start = CInt(Math.Min(Math.Max(0, text.Length - 1), text.Length * at))
+                    Dim sample = text.Substring(start, Math.Min(12000, text.Length - start))
+                    If sample.Length < 500 Then Continue For
+                    Dim n = Await countTokens(sample)
+                    If n > 0 Then measured.Add(sample.Length / n)
+                Next
+                If measured.Count > 0 Then perToken = measured.Min()
+            End If
+            Dim parts = Split(text, CInt(partTokens * perToken * 0.85))
             Dim notes As New List(Of String)()
-            For p = 0 To parts.Count - 1
+            Dim p = 0
+            While p < parts.Count
                 ct.ThrowIfCancellationRequested()
                 status?.Invoke(String.Format(Localizer.T("📄 Reading the document: part {0}/{1}…"), p + 1, parts.Count))
-                Dim n = Await ask("You read one part of a long document and take notes that will be used later to answer the user's request about the whole document. " &
-                                  "Write the notes in the language of the document. Notes only, no introduction.",
-                                  $"Document: {name}, part {p + 1} of {parts.Count}." & vbLf & vbLf &
-                                  "The user's request about the whole document:" & vbLf & question & vbLf & vbLf &
-                                  "Write thorough notes on this part that serve that request: the main points and events in order, names, places, numbers, " &
-                                  "and any short quote worth keeping." & vbLf & vbLf & "--- Part " & (p + 1) & " ---" & vbLf & parts(p))
-                notes.Add($"(Part {p + 1}/{parts.Count}) " & If(n, "").Trim())
-            Next
+                Dim answer As String = Nothing
+                Dim tooBig = False
+                Try
+                    answer = Await ask("You read one part of a long document and take notes that will be used later to answer the user's request about the whole document. " &
+                                       "Write the notes in the language of the document. Notes only, no introduction.",
+                                       $"Document: {name}, part {p + 1} of {parts.Count}." & vbLf & vbLf &
+                                       "The user's request about the whole document:" & vbLf & question & vbLf & vbLf &
+                                       "Write notes on this part that serve that request: the main points and events in order, names, places, numbers. " &
+                                       "If this part contains anything that answers the request directly, copy those sentences word for word, starting the line with ANSWER:. " &
+                                       "Keep the notes short." & vbLf & vbLf & "--- Part " & (p + 1) & " ---" & vbLf & parts(p))
+                Catch ex As Exception When Not ct.IsCancellationRequested AndAlso parts(p).Length > 2000 AndAlso
+                                           Regex.IsMatch(ex.Message, "context|exceed|too long|too many tokens|n_ctx|prompt is too", RegexOptions.IgnoreCase)
+                    tooBig = True       ' (still too big for the model: this part is read as two halves)
+                End Try
+                If tooBig Then
+                    Dim halves = Split(parts(p), parts(p).Length \ 2 + 1)
+                    parts.RemoveAt(p)
+                    parts.InsertRange(p, halves)
+                    Continue While
+                End If
+                notes.Add($"(Part {p + 1}/{parts.Count}) " & If(answer, "").Trim())
+                p += 1
+            End While
             ' 3. notes that are still too long together: combined in groups until they fit
             Dim room = Math.Max(1500, budget - others - 300)
             Dim round = 0
@@ -123,8 +160,14 @@ Public Module DocumentDigest
                 For g = 0 To groups.Count - 1
                     ct.ThrowIfCancellationRequested()
                     status?.Invoke(String.Format(Localizer.T("📄 Putting the notes together: {0}/{1}…"), g + 1, groups.Count))
-                    combined.Add(Await ask("You combine notes taken from consecutive parts of a long document into one shorter set of notes. Keep the order, names, numbers and anything the user's request needs.",
-                                           "The user's request about the whole document:" & vbLf & question & vbLf & vbLf & groups(g)))
+                    Dim merged = Await ask("You combine notes taken from consecutive parts of a long document into one shorter set of notes. Keep the order, names and numbers. " &
+                                           "Copy every line that starts with ANSWER: word for word.",
+                                           "The user's request about the whole document:" & vbLf & question & vbLf & vbLf & groups(g))
+                    ' (the passages that answer the request survive even if the model left them out)
+                    For Each line In groups(g).Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).Where(Function(l) l.TrimStart().StartsWith("ANSWER:", StringComparison.OrdinalIgnoreCase))
+                        If Not merged.Contains(line.Trim()) Then merged &= vbLf & line.Trim()
+                    Next
+                    combined.Add(merged)
                 Next
                 notes = combined
             End While

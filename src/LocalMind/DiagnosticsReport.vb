@@ -103,8 +103,8 @@ Public NotInheritable Class DiagnosticsReport
         If Not OperatingSystem.IsWindows() Then Return "  (Windows only)"
         Try
             Dim q = "*[System[(Provider[@Name='.NET Runtime'] or Provider[@Name='Application Error']) and TimeCreated[timediff(@SystemTime) <= 1209600000]]]"
-            Dim psi As New Diagnostics.ProcessStartInfo("wevtutil", $"qe Application /q:""{q}"" /c:40 /rd:true /f:text") With {
-                .UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardOutput = True, .StandardOutputEncoding = Encoding.UTF8}
+            Dim psi As New Diagnostics.ProcessStartInfo("wevtutil", $"qe Application /q:""{q}"" /c:40 /rd:true /f:text /uni:true") With {
+                .UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardOutput = True, .StandardOutputEncoding = Encoding.Unicode}
             Dim text As String
             Using p = Diagnostics.Process.Start(psi)
                 text = p.StandardOutput.ReadToEnd()
@@ -114,9 +114,11 @@ Public NotInheritable Class DiagnosticsReport
             Dim found As New List(Of String)()
             For Each ev In text.Split({"Event["}, StringSplitOptions.RemoveEmptyEntries)
                 If ev.IndexOf("LocalMind", StringComparison.OrdinalIgnoreCase) < 0 Then Continue For
-                Dim dateLine = ev.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(Function(l) l.Trim().StartsWith("Date:"))
+                ' (Windows translates the labels: the date is found by its form, 2026-11-28T16:26:47)
+                Dim dateLine = ev.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(Function(l) System.Text.RegularExpressions.Regex.IsMatch(l, "\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"))
+                ' (the description follows the last "label:" line of the header; its own lines carry the details)
                 Dim i = ev.IndexOf("Description:", StringComparison.Ordinal)
-                Dim desc = If(i >= 0, ev.Substring(i + 12), ev)
+                Dim desc = If(i >= 0, ev.Substring(i + 12), ev.Substring(Math.Max(0, ev.IndexOf(If(dateLine, ""), StringComparison.Ordinal))))
                 Dim lines = desc.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).Select(Function(l) l.Trim()).Where(Function(l) l <> "").Take(14)
                 found.Add("  " & If(dateLine?.Trim(), "") & vbLf & String.Join(vbLf, lines.Select(Function(l) "    " & If(l.Length > 200, l.Substring(0, 200) & "…", l))))
                 If found.Count >= 3 Then Exit For

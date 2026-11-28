@@ -982,7 +982,8 @@ Public Class MainForm
                     Sub(t) Me.Post(Sub()
                                        SetStatus(t)
                                        Js($"setStatusText('{digestId}', {JsonConvert.SerializeObject(t)});")
-                                   End Sub), ct)
+                                   End Sub), ct,
+                    If(Settings.Backend = BackendKind.BuiltIn, Function(t) AppCore.Engine.CountTokensAsync(t, ct), Nothing))
             End If
             ' Run off the UI thread: token callbacks only append to buffers; the timer renders.
             Dim streamOnce = Function(o As ChatRequestOptions) Task.Run(Function() backend.StreamChatAsync(payload, o,

@@ -580,6 +580,26 @@ Public Class LlamaEngine
     Public ReadOnly Property LoadedContext As Integer
     Public ReadOnly Property LastLoadSeconds As Double
 
+    ''' <summary>How many tokens the loaded model makes of this text (the engine's own count); -1 when it can't say.</summary>
+    Public Async Function CountTokensAsync(text As String, ct As CancellationToken) As Task(Of Integer)
+        If _proc Is Nothing OrElse _proc.HasExited Then Return -1
+        Try
+            Using cts = CancellationTokenSource.CreateLinkedTokenSource(ct)
+                cts.CancelAfter(TimeSpan.FromSeconds(30))
+                Dim body As New StringContent(New JObject From {{"content", If(text, "")}}.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json")
+                Using r = Await OpenAiCompatService.Http.PostAsync(BaseUrl & "/tokenize", body, cts.Token)
+                    If Not r.IsSuccessStatusCode Then Return -1
+                    Dim o = JObject.Parse(Await r.Content.ReadAsStringAsync(cts.Token))
+                    Return If(TryCast(o("tokens"), JArray)?.Count, -1)
+                End Using
+            End Using
+        Catch ex As OperationCanceledException When ct.IsCancellationRequested
+            Throw
+        Catch
+            Return -1
+        End Try
+    End Function
+
     Private Async Function ReadContextAsync(slots As Integer) As Task(Of Integer)
         Try
             Using cts As New CancellationTokenSource(3000)

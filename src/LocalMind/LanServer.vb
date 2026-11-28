@@ -269,7 +269,18 @@ Public Class LanServer
     Private ReadOnly _phoneJobs As New ConcurrentDictionary(Of String, PhoneJob)()
     Private ReadOnly _phoneGate As New SemaphoreSlim(1, 1)
 
+    ' (answers being made for phones, by chat: /api/stop stops one)
+    Private ReadOnly _running As New ConcurrentDictionary(Of String, CancellationTokenSource)()
+
     Private Async Function HandleApiAsync(ctx As HttpContext, path As String, method As String) As Task
+        If path = "/api/stop" AndAlso method = "POST" Then
+            ' ⏹ on the phone: the answer of that chat stops (closing the page or losing the connection doesn't)
+            Dim b = JObject.Parse(Await ReadBodyAsync(ctx))
+            Dim cts As CancellationTokenSource = Nothing
+            If _running.TryGetValue(If(b("chatId")?.ToString(), ""), cts) Then cts.Cancel()
+            Await WriteJsonAsync(ctx, New JObject From {{"ok", True}})
+            Return
+        End If
         If path = "/api/info" Then
             Dim models As New JArray()
             If AppCore.Settings.Backend = BackendKind.BuiltIn Then
@@ -544,7 +555,11 @@ Public Class LanServer
         Interlocked.Increment(_activeClients)
         Log($"{who} → {model}: {Truncate(text, 60)}")
 
-        Dim ct = ctx.RequestAborted
+        ' The answer belongs to the chat, not to the connection: if the phone drops it (screen off, another app, Wi-Fi
+        ' power saving), the answer goes on and is saved in the chat. Only the phone's ⏹ Stop (/api/stop) stops it.
+        Dim stopCts As New CancellationTokenSource()
+        _running(session.Id) = stopCts
+        Dim ct = stopCts.Token
         Dim sw = Stopwatch.StartNew()
         Dim sources As List(Of SourceRef) = Nothing
         Dim extraMd = ""
@@ -580,24 +595,42 @@ Public Class LanServer
                 End Try
             End Function)
 
+        ' (a small sign of life every 10 s while the model loads or thinks, so the connection never looks idle)
+        Dim heartbeat = Task.Run(Async Function()
+                                     While Not genTask.IsCompleted
+                                         Await Task.WhenAny(genTask, Task.Delay(10000))
+                                         If Not genTask.IsCompleted Then ch.Writer.TryWrite(": alive" & vbLf & vbLf)
+                                     End While
+                                 End Function)
+
         ' Pump events to the client while generating.
+        Dim dropped = False
         Try
-            Await foreach_reader(ch.Reader, ctx.Response, ct)
+            Await foreach_reader(ch.Reader, ctx.Response, ctx.RequestAborted)
         Catch ex As OperationCanceledException
+            dropped = True
         Catch ex As IOException
+            dropped = True
         End Try
+        If dropped OrElse ctx.RequestAborted.IsCancellationRequested Then Log($"{who} disconnected — the answer goes on and is saved in the chat")
 
         Dim result As ChatResult = Nothing
         Dim errorText As String = Nothing
         Try
             result = Await genTask
-        Catch ex As OperationCanceledException
+        Catch ex As OperationCanceledException When stopCts.IsCancellationRequested
             errorText = "stopped"
+        Catch ex As OperationCanceledException
+            ' (cancelled by something inside LocalMind, not by the phone: shown as an error, with its cause in the log)
+            errorText = "The answer was cancelled inside LocalMind (" & ex.Message & ")."
+            FailureLog.Write("(phone / network) " & If(text, ""), "", ex)
         Catch ex As Exception
             errorText = ex.Message
             FailureLog.Write("(phone / network) " & If(text, ""), "", ex)
         Finally
             Interlocked.Decrement(_activeClients)
+            Dim mine As CancellationTokenSource = Nothing
+            If _running.TryGetValue(session.Id, mine) AndAlso mine Is stopCts Then _running.TryRemove(session.Id, mine)
         End Try
 
         Dim content = If(result?.Content, "") & extraMd & If(result IsNot Nothing, AppCore.SourcesMarkdown(sources), "")
@@ -615,7 +648,7 @@ Public Class LanServer
         session.UpdatedAt = DateTime.Now
         AppCore.History.Save(session)
 
-        If Not ct.IsCancellationRequested Then
+        If Not ctx.RequestAborted.IsCancellationRequested Then
             Try
                 Dim done As New JObject From {
                     {"type", If(errorText IsNot Nothing AndAlso errorText <> "stopped", "error", "done")},
@@ -624,8 +657,8 @@ Public Class LanServer
                     {"thinkingHtml", If(String.IsNullOrEmpty(result?.Thinking), "", MarkdownRenderer.ToHtml(result.Thinking))},
                     {"tps", Math.Round(tps, 1)}, {"tokens", If(result?.Tokens, 0)},
                     {"message", If(errorText, "")}}
-                Await ctx.Response.WriteAsync("data: " & done.ToString(Formatting.None) & vbLf & vbLf, ct)
-                Await ctx.Response.Body.FlushAsync(ct)
+                Await ctx.Response.WriteAsync("data: " & done.ToString(Formatting.None) & vbLf & vbLf, ctx.RequestAborted)
+                Await ctx.Response.Body.FlushAsync(ctx.RequestAborted)
             Catch
             End Try
         End If

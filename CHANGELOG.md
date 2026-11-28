@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.26.41
+
+### Fixed
+- **"[stopped]" on the phone after a few seconds.** When the phone's connection dropped (screen off, another app,
+  Wi-Fi power saving), LocalMind stopped the answer. Now the answer goes on and is saved in the chat, and the phone
+  picks it up by itself ("📶 Connection lost — the answer keeps going on the PC…"). Only the phone's ⏹ Stop stops an
+  answer. A small sign of life every 10 seconds keeps the connection from looking idle while the model loads or
+  thinks.
+- **Long Greek documents could be cut into parts too big for the model.** The size of each part now comes from the
+  model's own token count (Greek takes about one token per letter, twice the old guess). A part that is still too
+  big is read in two halves instead of failing. The passages that answer your question are kept word for word when
+  the notes are put together.
+- **Crashes in Copy diagnostics showed as "���" on Greek Windows.** They are read as Unicode now.
+
 ## 2.26.40
 
 ### Fixed

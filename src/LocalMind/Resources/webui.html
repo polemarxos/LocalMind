@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -413,7 +413,29 @@
     // Desktop browsers: Enter sends, Shift+Enter = new line. Phones: the keyboard's send/enter key adds a line; use ➤.
     if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); send(); }
   });
-  $('send').onclick = function () { if (state.busy) { if (state.abort) state.abort.abort(); } else send(); };
+  $('send').onclick = function () {
+    if (!state.busy) { send(); return; }
+    // ⏹ the answer stops on the PC too (only this does: a lost connection lets it finish and keeps it in the chat)
+    if (state.chatId) api('/api/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: state.chatId }) }).catch(function () {});
+    if (state.abort) state.abort.abort();
+  };
+  // A lost connection (screen off, another app, Wi-Fi): the answer goes on on the PC; the chat is read again until it's there
+  var waitTimer = null;
+  function waitForAnswer(chatId, count) {
+    clearTimeout(waitTimer);
+    var tries = 0;
+    function check() {
+      if (state.chatId !== chatId || state.busy) return;
+      api('/api/chats/' + chatId).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+        if (s && s.messages.length > count && s.messages[s.messages.length - 1].role === 'assistant') { openChat(chatId); return; }
+        if (++tries < 120) waitTimer = setTimeout(check, 5000);
+      }).catch(function () { if (++tries < 120) waitTimer = setTimeout(check, 5000); });
+    }
+    waitTimer = setTimeout(check, 3000);
+    document.addEventListener('visibilitychange', function again() {
+      if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', again); clearTimeout(waitTimer); tries = 0; check(); }
+    });
+  }
 
   function setBusy(b) { state.busy = b; var s = $('send'); s.textContent = b ? '■' : '➤'; s.classList.toggle('stop', b); s.title = b ? 'Stop' : 'Send'; }
 
@@ -469,7 +491,12 @@
       return pump();
     }).catch(function (e) {
       if (e.name === 'AbortError') { finish(a, '<p>' + esc(a.text) + '</p><p><em>[stopped]</em></p>', '', ''); }
-      else if (e.message !== 'auth') { finish(a, '<p class="err">⚠ ' + esc(e.message) + '</p>', '', ''); }
+      else if (e.message !== 'auth') {
+        // (the connection was lost, not the answer: it is picked up from the chat as soon as it's ready)
+        finish(a, '<p>' + esc(a.text) + '</p><p class="small">📶 Connection lost — the answer keeps going on the PC and shows up here when it\'s ready.</p>', '', '');
+        a.done = true;
+        if (state.chatId) waitForAnswer(state.chatId, $('msgs').querySelectorAll('.msg').length - 2);
+      }
     }).then(function () {
       setBusy(false); state.abort = null;
       if (!a.done && a.text) finish(a, '<p>' + esc(a.text).replace(/\n/g, '<br>') + '</p>', '', '');
