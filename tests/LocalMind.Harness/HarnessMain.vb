@@ -31,6 +31,35 @@ Module HarnessMain
     Async Function RunAsync(args As String()) As Task
         Dim only = If(args.Length > 0, args(0), "all")
 
+        If only = "plan" Then
+            ' 🧭 the planning question against a real model (LOCALMIND_TEST_SERVER)
+            Console.WriteLine("== Steps planned by a real model")
+            Dim url = Environment.GetEnvironmentVariable("LOCALMIND_TEST_SERVER")
+            Dim client As New OpenAiCompatService(url) With {.SendLlamaExtras = True}
+            Dim offeredP = New List(Of String) From {"generate_image", "generate_video", "extend_video", "make_song", "clone_voice"}
+            Dim toolsArr As New JArray(offeredP.Select(Function(n) New JObject From {{"function", New JObject From {{"name", n}}}}))
+            Dim pf = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "prompts.json"))
+            Dim names = New Dictionary(Of String, String) From {{"picture", "generate_image"}, {"video", "generate_video"}, {"longer-video", "extend_video"}, {"song", "make_song"}, {"voice", "clone_voice"}}
+            For Each c In CType(JObject.Parse(File.ReadAllText(pf))("cases"), JArray)
+                Dim prompt = c.Value(Of String)("prompt")
+                Dim want = c("steps").Select(Function(x) names(x.ToString())).ToList()
+                Dim wordPlan = ChatAgent.RequestedTools(prompt, toolsArr)
+                If Not StepPlanner.MaybeAsks(prompt, wordPlan) Then
+                    Check(want.Count = 0, $"(not asked) '{Left(prompt, 50)}'", "no planning")
+                    Continue For
+                End If
+                Dim r = Await client.StreamChatAsync(New List(Of ChatMessage) From {
+                                                         New ChatMessage With {.Role = "system", .Content = StepPlanner.SystemPrompt(offeredP)},
+                                                         New ChatMessage With {.Role = "user", .Content = StepPlanner.UserPrompt(prompt)}},
+                                                     New ChatRequestOptions With {.Model = "m", .Temperature = 0.2, .MaxTokens = 400, .EnableThinking = False}, Sub(x) Return, Sub(x) Return, CancellationToken.None)
+                Dim rec = StepPlanner.Reconcile(r.Content, prompt, offeredP, wordPlan)
+                Dim aiOnly = StepPlanner.ParseReply(r.Content, offeredP)
+                Dim final = rec.Plan.Where(Function(x) Not rec.Unsure.Contains(x)).ToList()
+                Check(String.Join(",", final) = String.Join(",", want), $"'{Left(prompt, 60)}'",
+                      $"model: {If(aiOnly Is Nothing, "(unreadable)", String.Join("→", aiOnly))} · final: {String.Join("→", final)}{If(rec.Unsure.Count > 0, " · unsure: " & String.Join(",", rec.Unsure), "")}")
+            Next
+        End If
+
         If only = "digest" Then
             ' 📄 end to end with a real llama-server (LOCALMIND_TEST_SERVER, e.g. http://127.0.0.1:18090): a Greek book read in parts
             Console.WriteLine("== Reading a long Greek document with a real model")
@@ -243,6 +272,23 @@ Module HarnessMain
             Dim smallPayload As New List(Of ChatMessage) From {New ChatMessage With {.Role = "user", .Content = "hi [Attached document: a.txt]" & vbCrLf & "short" & vbCrLf & "[End of document]"}}
             Check(Not DocumentDigest.FitAsync(smallPayload, 8192, Function(a, b) Task.FromResult(""), Nothing, CancellationToken.None).GetAwaiter().GetResult(),
                   "a document that fits is sent whole")
+            ' 🧭 the model's plan, checked against the words
+            Dim offeredP = New List(Of String) From {"generate_image", "generate_video", "make_song", "clone_voice", "extend_video"}
+            Dim necrons = "generate me an image of warhammer 40k necrons killing tyranid swarm.from this image generate me a 0.2mp 6sec video but make it brutal.also create a song for that"
+            Dim fenced = "Here is the plan:" & vbLf & "```json" & vbLf & "{""steps"": [{""tool"": ""generate_image"", ""about"": ""necrons""}, {""tool"": ""generate_video"", ""about"": ""from it""}, {""tool"": ""make_song"", ""about"": ""song""}]}" & vbLf & "```"
+            Dim rp = StepPlanner.Reconcile(fenced, necrons, offeredP, New List(Of String) From {"generate_image", "make_song"})
+            Check(rp.FromModel AndAlso String.Join(",", rp.Plan) = "generate_image,generate_video,make_song" AndAlso rp.Unsure.Count = 0,
+                  "the model's plan is used (picture → video → song), even in a ```json fence", String.Join(",", rp.Plan))
+            Dim bad = StepPlanner.Reconcile("I think you want a picture!", "draw me a cat", offeredP, New List(Of String) From {"generate_image"})
+            Check(Not bad.FromModel AndAlso String.Join(",", bad.Plan) = "generate_image", "an unreadable plan falls back to the words")
+            Dim extra = StepPlanner.Reconcile("{""steps"":[{""tool"":""generate_image""},{""tool"":""make_song""}]}", "draw me a cat", offeredP, New List(Of String) From {"generate_image"})
+            Check(extra.Unsure.Contains("make_song") AndAlso Not extra.Unsure.Contains("generate_image"), "a planned step the message gives no hint of is marked unsure")
+            Dim missing = StepPlanner.Reconcile("{""steps"":[{""tool"":""make_song""}]}", "make a picture of a cat then a song about it", offeredP, New List(Of String) From {"generate_image", "make_song"})
+            Check(String.Join(",", missing.Plan) = "generate_image,make_song", "a step the words clearly ask for, left out of the plan, is added in its place", String.Join(",", missing.Plan))
+            Dim none = StepPlanner.Reconcile("{""steps"":[]}", "draw me a dragon", offeredP, New List(Of String) From {"generate_image"})
+            Check(String.Join(",", none.Plan) = "generate_image", "the model seeing nothing where the words ask for a picture: the words win")
+            Check(Not StepPlanner.MaybeAsks("tell me a joke", New List(Of String)()) AndAlso StepPlanner.MaybeAsks("a dragon picture and a song for it please", New List(Of String)()),
+                  "the model is asked to plan only when the message may ask for something to be made")
             ' a picture size the AI made up by itself is ignored; one the user asked for is kept
             Dim made = MediaSize.From(New JObject From {{"megapixels", 2}}, "generate me an image of two ultra marines")
             Check(made.Megapixels = 0, "size the AI made up is ignored", made.Megapixels.ToString())

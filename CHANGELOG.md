@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.26.46
+
+### Changed
+- **The AI plans the steps.** When a message may ask for pictures, videos, songs or voice, the chat model first
+  plans the steps in order ("🧭 Planning the steps…"): it reads order, sizes and "from that picture" in any language
+  better than word matching. The word matching stays as a safety net:
+  - when the plan can't be read, or the model sees nothing to make where the words clearly ask for something, the
+    words decide;
+  - a step the words clearly ask for that the plan left out is added in its place;
+  - a planned step the message gives no hint of is shown unticked in the step window ("not sure you asked for
+    this"), and left out on the phone and in voice conversation.
+
+  Checked with a small model (Qwen3 1.7B) on all 27 test messages: every plan came out right.
+
 ## 2.26.45
 
 ### Fixed

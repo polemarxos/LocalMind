@@ -31,7 +31,7 @@ Public Class StepsForm
         End Get
     End Property
 
-    Public Sub New(tools As List(Of String))
+    Public Sub New(tools As List(Of String), Optional unsure As HashSet(Of String) = Nothing)
         _tools = tools
         Text = Localizer.T("Steps")
         FormBorderStyle = FormBorderStyle.FixedDialog
@@ -50,7 +50,10 @@ Public Class StepsForm
         title.Margin = New Padding(0, 0, 0, 8)
         flow.Controls.Add(title)
         For i = 0 To tools.Count - 1
-            Dim c As New CheckBox() With {.Text = $"{i + 1}.  {ChatAgent.StepLabel(tools(i))}", .Checked = True, .AutoSize = True,
+            ' (a step planned without a hint in the message: shown, but not ticked)
+            Dim doubtful = unsure IsNot Nothing AndAlso unsure.Contains(tools(i))
+            Dim c As New CheckBox() With {.Text = $"{i + 1}.  {ChatAgent.StepLabel(tools(i))}" & If(doubtful, "   — " & Localizer.T("not sure you asked for this"), ""),
+                                          .Checked = Not doubtful, .AutoSize = True,
                                           .Margin = New Padding(6, 2, 0, 2), .ForeColor = Theme.CText}
             AddHandler c.CheckedChanged, Sub() StopCountdown()
             _checks.Add(c)

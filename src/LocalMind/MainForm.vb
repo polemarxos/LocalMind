@@ -1026,7 +1026,8 @@ Public Class MainForm
                                                      Sub(m)
                                                          _madeMarkdown = m
                                                          Me.Post(Sub() Js($"setMade('{madeId}', {JsonConvert.SerializeObject(MarkdownRenderer.ToHtml(m))});"))
-                                                     End Sub, If(_inVoiceChat, Nothing, New Func(Of List(Of String), Task(Of List(Of String)))(AddressOf AskStepsAsync)))
+                                                     End Sub, If(_inVoiceChat, Nothing, New Func(Of List(Of String), HashSet(Of String), Task(Of List(Of String)))(AddressOf AskStepsAsync)),
+                                                     Function(sysT, usrT) AskOnceAsync(backend, sysT, usrT, ct))
             result = answer.Result
             If answer.Sources IsNot Nothing Then sources = answer.Sources
             assistantText = result.Content & answer.Markdown & AppCore.SourcesMarkdown(sources)
@@ -1086,11 +1087,11 @@ Public Class MainForm
     End Function
 
     ''' <summary>🪜 Shows the steps of a message that asks for several things; Nothing = cancelled.</summary>
-    Private Function AskStepsAsync(plan As List(Of String)) As Task(Of List(Of String))
+    Private Function AskStepsAsync(plan As List(Of String), unsure As HashSet(Of String)) As Task(Of List(Of String))
         Dim tcs As New TaskCompletionSource(Of List(Of String))(TaskCreationOptions.RunContinuationsAsynchronously)
         Me.Post(Sub()
                     Try
-                        Using f As New StepsForm(plan)
+                        Using f As New StepsForm(plan, unsure)
                             Dim r = f.ShowDialog(Me)
                             If f.DontAskAgain Then
                                 Settings.ConfirmSteps = False

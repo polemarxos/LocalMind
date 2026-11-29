@@ -584,8 +584,16 @@ Public Class LanServer
                         Sub(t) send(New JObject From {{"type", "thinking"}, {"t", t}}),
                         Sub(t) send(New JObject From {{"type", "token"}, {"t", t}}),
                         ct)
+                    ' (🧭 the model plans the steps: one question, answered in full, not streamed to the phone)
+                    Dim askModel = Async Function(sysT As String, usrT As String) As Task(Of String)
+                                       Dim r = Await AppCore.Backend.StreamChatAsync(
+                                           New List(Of ChatMessage) From {New ChatMessage With {.Role = "system", .Content = sysT}, New ChatMessage With {.Role = "user", .Content = usrT}},
+                                           New ChatRequestOptions With {.Model = model, .Temperature = 0.2, .MaxTokens = 400, .EnableThinking = False},
+                                           Sub(x) Return, Sub(x) Return, ct)
+                                       Return If(r?.Content, "")
+                                   End Function
                     Dim answer = Await ChatAgent.AnswerAsync(streamOnce, payload, opts, Not useWeb, status,
-                                                             Sub() send(New JObject From {{"type", "reset"}}), ct)
+                                                             Sub() send(New JObject From {{"type", "reset"}}), ct, Nothing, Nothing, askModel)
                     If answer.Sources IsNot Nothing Then sources = answer.Sources
                     extraMd = answer.Markdown
                     Return answer.Result

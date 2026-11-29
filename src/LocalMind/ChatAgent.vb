@@ -82,6 +82,14 @@ Public Module ChatAgent
         Return If(kept.Count = 0, Nothing, kept)
     End Function
 
+    ''' <summary>The words the user typed, without attached documents or read-out text (for planning the steps).</summary>
+    Private Function StepText(text As String) As String
+        Dim t = Regex.Replace(If(text, ""), "\[Attached document: [^\]]*\][\s\S]*?\[End of document\]", "[a document]")
+        t = Regex.Replace(t, "\[Text read from the attached picture [^\]]*\][\s\S]*?\[End of text\]", "[a picture]")
+        t = Regex.Replace(t, "\[Attached voice recording: [^\]]*\]", "[a voice recording]")
+        Return If(t.Length > 2000, t.Substring(0, 2000), t).Trim()
+    End Function
+
     ''' <summary>A step in words for the model ("a picture", "a video", "a song"…).</summary>
     Private Function StepWords(tool As String) As String
         Select Case tool
@@ -385,29 +393,53 @@ Public Module ChatAgent
     Public Async Function AnswerAsync(streamOnce As Func(Of ChatRequestOptions, Task(Of ChatResult)), payload As List(Of ChatMessage),
                                       opts As ChatRequestOptions, offerWebSearch As Boolean, status As Action(Of String), beforeFollowup As Action,
                                       ct As CancellationToken, Optional made As Action(Of String) = Nothing,
-                                      Optional confirmSteps As Func(Of List(Of String), Task(Of List(Of String))) = Nothing) As Task(Of (Result As ChatResult, Markdown As String, Sources As List(Of SourceRef)))
+                                      Optional confirmSteps As Func(Of List(Of String), HashSet(Of String), Task(Of List(Of String))) = Nothing,
+                                      Optional askModel As Func(Of String, String, Task(Of String)) = Nothing) As Task(Of (Result As ChatResult, Markdown As String, Sources As List(Of SourceRef)))
         Dim userText = payload?.LastOrDefault(Function(m) m.Role = "user")?.Content
-        ' 🪜 several steps asked for: shown first, the user may skip some (Settings → AI tools)
-        Dim skipped As New HashSet(Of String)()
-        If confirmSteps IsNot Nothing AndAlso AppCore.Settings.ConfirmSteps Then
-            Dim plan = RequestedTools(userText, Tools(opts.Model, offerWebSearch))
-            If plan.Count >= 2 Then
-                Dim keep = Await confirmSteps(plan)
-                If keep Is Nothing Then Throw New OperationCanceledException()
-                For Each stp In plan.Where(Function(x) Not keep.Contains(x))
-                    skipped.Add(stp)
-                Next
-                If skipped.Count > 0 AndAlso payload IsNot Nothing AndAlso payload.Count > 0 Then
-                    payload.Insert(payload.Count - 1, New ChatMessage With {.Role = "system",
-                        .Content = $"In the user's next message, the user chose to skip these steps: {String.Join(", ", skipped)}. Do not do them; do only the other steps."})
-                End If
-            End If
+        Dim offeredTools = Tools(opts.Model, offerWebSearch)
+        Dim offeredNames = If(offeredTools Is Nothing, New List(Of String)(), offeredTools.Select(Function(t) t("function")?.Value(Of String)("name")).ToList())
+        ' 🧭 The steps: planned by the model (it reads order, sizes and "from that picture" best), checked against the
+        ' words; the word matching alone when there is no model to ask or its plan can't be read.
+        Dim wordPlan = RequestedTools(userText, offeredTools)
+        Dim plan = wordPlan
+        Dim unsure As New HashSet(Of String)()
+        If askModel IsNot Nothing AndAlso offeredNames.Count > 0 AndAlso StepPlanner.MaybeAsks(userText, wordPlan) Then
+            status?.Invoke("🧭 " & Localizer.T("Planning the steps…"))
+            Dim reply As String = Nothing
+            Try
+                reply = Await askModel(StepPlanner.SystemPrompt(offeredNames), StepPlanner.UserPrompt(StepText(userText)))
+            Catch ex As OperationCanceledException When ct.IsCancellationRequested
+                Throw
+            Catch
+            End Try
+            Dim r = StepPlanner.Reconcile(reply, userText, offeredNames, wordPlan)
+            plan = r.Plan
+            unsure = r.Unsure
         End If
-        opts.Tools = Without(Tools(opts.Model, offerWebSearch), skipped)
+        ' 🪜 several steps (or one the message gives no hint of): shown first, the user may skip some (Settings → AI tools)
+        Dim skipped As New HashSet(Of String)()
+        If confirmSteps IsNot Nothing AndAlso AppCore.Settings.ConfirmSteps AndAlso (plan.Count >= 2 OrElse unsure.Count > 0) Then
+            Dim keep = Await confirmSteps(plan, unsure)
+            If keep Is Nothing Then Throw New OperationCanceledException()
+            For Each stp In plan.Where(Function(x) Not keep.Contains(x))
+                skipped.Add(stp)
+            Next
+        Else
+            ' (no step window: a step the message gives no hint of isn't run)
+            For Each u In unsure
+                skipped.Add(u)
+            Next
+        End If
+        plan = plan.Where(Function(x) Not skipped.Contains(x)).ToList()
+        If skipped.Count > 0 AndAlso payload IsNot Nothing AndAlso payload.Count > 0 Then
+            payload.Insert(payload.Count - 1, New ChatMessage With {.Role = "system",
+                .Content = $"In the user's next message, these steps are not to be done: {String.Join(", ", skipped)}. Do only the other steps."})
+        End If
+        opts.Tools = Without(offeredTools, skipped)
         Dim allTools = opts.Tools
         ' A plain "make me a video / picture": make sure it happens (small models often answer "I can't")
         ' by offering only that tool and requiring the call; the model still writes the English prompt.
-        Dim forced = RequestedTool(userText, opts.Tools)
+        Dim forced = plan.FirstOrDefault(Function(t) allTools IsNot Nothing AndAlso allTools.Any(Function(x) x("function")?.Value(Of String)("name") = t))
         If forced IsNot Nothing Then
             ' (Enumerable.First: JArray's own "First" property would index the JSON with the lambda)
             opts.Tools = New JArray(Enumerable.First(opts.Tools, Function(t As JToken) t("function")?.Value(Of String)("name") = forced))
@@ -415,13 +447,13 @@ Public Module ChatAgent
             ' reasoning off halfway. With thinking on, the model may think to the end and then calls the tool (the only
             ' one offered); if it still answers in words, the tool runs anyway below.
             opts.ToolChoice = If(opts.EnableThinking, "auto", "required")
-            Dim laterSteps = RequestedTools(userText, allTools).Where(Function(t) t <> forced).ToList()
+            Dim laterSteps = plan.Where(Function(t) t <> forced).ToList()
             If (opts.EnableThinking OrElse laterSteps.Count > 0) AndAlso payload IsNot Nothing AndAlso payload.Count > 0 Then
                 ' (several steps: only the first step's tool is offered now, so say that the others come next,
                 '  or the model tells the user it "can't make videos")
                 payload.Insert(payload.Count - 1, New ChatMessage With {.Role = "system",
                     .Content = $"The user's next message asks for something the {forced} tool makes. Think it through as long as you need, then call {forced} (do not answer in words instead)." &
-                               If(laterSteps.Count = 0, "", " " & PlanNote(RequestedTools(userText, allTools), forced))})
+                               If(laterSteps.Count = 0, "", " " & PlanNote(plan, forced))})
             End If
         End If
         Dim result As ChatResult = Nothing
@@ -458,7 +490,7 @@ Public Module ChatAgent
         Dim seen As New HashSet(Of String)()
         Dim songWithVoice = False
         Dim doneTools As New HashSet(Of String)()
-        Dim wanted = RequestedTools(userText, allTools)
+        Dim wanted = plan
         StepCount = Math.Max(1, Math.Max(wanted.Count, result.ToolCalls.Where(Function(t) t.Name <> "set_persona" AndAlso t.Name <> "web_search").Count()))
         StepIndex = 0
         Dim stepNo = 0
