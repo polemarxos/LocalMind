@@ -49,6 +49,19 @@ Public NotInheritable Class DiagnosticsReport
             Line(sb, "PC", "(could not read: " & ex.Message & ")")
         End Try
 
+        ' who holds memory right now (commit = counted against RAM + page file; RAM = in RAM right now)
+        Section(sb, "Memory by program (now)")
+        Try
+            Dim progs = HardwareInfo.ProcessMemory()
+            If progs.Count = 0 Then sb.AppendLine("  (none of LocalMind's programs is running)")
+            For Each pm In progs
+                Line(sb, pm.Label, $"commit {pm.Commit / (1024.0 ^ 3):0.0} GB · RAM {pm.Ram / (1024.0 ^ 3):0.0} GB")
+            Next
+            Dim gpuUsed = HardwareInfo.UsedVramBytes()
+            If gpuUsed > 0 Then Line(sb, "graphics memory", $"{gpuUsed / (1024.0 ^ 3):0.0} GB used")
+        Catch
+        End Try
+
         Section(sb, "Settings")
         Line(sb, "Backend", s.Backend.ToString())
         Line(sb, "Engine", $"{s.EngineVariant} → {AppCore.Engine.EffectiveVariant}")

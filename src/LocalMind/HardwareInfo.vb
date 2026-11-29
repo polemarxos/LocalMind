@@ -300,6 +300,38 @@ Public Class HardwareInfo
         Return (-1, -1)
     End Function
 
+    ' (LocalMind's programs, by process name, as people know them)
+    Private Shared ReadOnly OwnPrograms As (Exe As String, Label As String)() = {
+        ("llama-server", "chat engine"), ("sd-cli", "picture/video engine"), ("llama-tts", "voice/music engine"),
+        ("whisper-cli", "speech recognition"), ("ffmpeg", "ffmpeg"), ("LocalMind", "LocalMind"), ("msedgewebview2", "chat view (WebView2, all apps)")}
+
+    ''' <summary>
+    ''' Memory per program right now: "commit" (memory it holds, counted against RAM + page file) and RAM in use.
+    ''' Only programs that are running are listed.
+    ''' </summary>
+    Public Shared Function ProcessMemory() As List(Of (Label As String, Commit As Long, Ram As Long))
+        Dim list As New List(Of (Label As String, Commit As Long, Ram As Long))()
+        For Each p In OwnPrograms
+            Try
+                Dim procs = Process.GetProcessesByName(p.Exe)
+                If procs.Length = 0 Then Continue For
+                Dim commit As Long = 0, ram As Long = 0
+                For Each pr In procs
+                    Try
+                        commit += pr.PrivateMemorySize64
+                        ram += pr.WorkingSet64
+                    Catch
+                    Finally
+                        pr.Dispose()
+                    End Try
+                Next
+                list.Add((p.Label & If(procs.Length > 1, $" ×{procs.Length}", ""), commit, ram))
+            Catch
+            End Try
+        Next
+        Return list
+    End Function
+
     ''' <summary>One line about memory right now, for logs: free RAM, free memory for programs, graphics memory in use.</summary>
     Public Shared Function MemoryLine() As String
         Dim gb = Function(b As Long) If(b < 0, "?", (b / 1073741824.0).ToString("0.0", Globalization.CultureInfo.InvariantCulture) & " GB")
@@ -311,6 +343,9 @@ Public Class HardwareInfo
             If c.Total > 0 Then parts.Add($"memory for programs (RAM + page file) {gb(c.Free)} free of {gb(c.Total)}")
             Dim used = UsedVramBytes()
             If used > 0 AndAlso hw.VramBytes > 0 Then parts.Add($"graphics memory {gb(used)} used of {gb(hw.VramBytes)}")
+            ' (who holds it: each program's commit, with its RAM in use)
+            Dim progs = ProcessMemory()
+            If progs.Count > 0 Then parts.Add("by program: " & String.Join(", ", progs.Select(Function(x) $"{x.Label} {gb(x.Commit)} (RAM {gb(x.Ram)})")))
         Catch
         End Try
         Return String.Join(" · ", parts)

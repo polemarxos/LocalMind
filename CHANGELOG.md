@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.26.44
+
+### Changed
+- **Video models stay on the graphics card when they fit.** Before, a video model's weights were always kept in RAM
+  or read from the disk, even when the card had room. Now they stay on the card when the model, the frames (by size
+  and length) and the engine's working memory fit, and only move out when they don't.
+- **Picture and video models that fit on the card are no longer kept mapped in RAM** after loading.
+- **Memory by program.** Copy diagnostics lists how much memory the chat engine, the picture/video engine, the voice
+  engine, LocalMind and the chat view each hold, and every failure-log entry records the same at the moment it failed.
+
 ## 2.26.43
 
 ### Changed

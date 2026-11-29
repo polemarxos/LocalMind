@@ -1023,11 +1023,24 @@ Public Module MediaStudio
             '    (--params-backend disk). Windows keeps recently read parts in its file cache, which it frees by itself.
             Dim lowRam = AppCore.Settings.LowRamActive(hw.VramGB)
             Dim modelBytes = FilesFor(r, v).Sum(Function(f) f.Size)
-            If modelBytes > hw.VramBytes * 0.85 OrElse r.IsVideo OrElse req.SafeMemory > 0 Then
+            ' Everything stays on the graphics card when it fits with room to spare; a video also needs room for its
+            ' frames (about 2 GB at 832×480 × 81 frames, more for bigger or longer videos) and the engine's working memory.
+            Dim keepOnCard As Boolean
+            If r.IsVideo Then
+                Dim fw = If(req.Width > 0, req.Width, r.Width), fh = If(req.Height > 0, req.Height, r.Height)
+                Dim fr = Math.Max(1, If(req.Frames > 0, req.Frames, r.Frames))
+                Dim frameRoom = CLng(2.0 * 1073741824.0 * (Math.Max(1, fw) * Math.Max(1, fh) / (832.0 * 480)) * (fr / 81.0))
+                keepOnCard = modelBytes + Overhead(r) + frameRoom <= hw.VramBytes * 0.85
+            Else
+                keepOnCard = modelBytes <= hw.VramBytes * 0.85
+            End If
+            Dim offloading = Not keepOnCard OrElse req.SafeMemory > 0
+            If offloading Then
                 a.Append(If(lowRam AndAlso Not _diskParamsFailed, "--params-backend disk ", "--offload-to-cpu "))
             End If
-            ' (parts larger than the free RAM are read from the disk as needed instead of failing to load)
-            If lowRam OrElse (hw.RamBytes > 0 AndAlso modelBytes > hw.RamBytes * 0.6) Then a.Append("--mmap ")
+            ' (weights outside the card: read through the file, so parts larger than the free RAM come from the disk as
+            '  needed; weights on the card: read once and not kept mapped, so the file doesn't stay in RAM)
+            If offloading AndAlso (lowRam OrElse (hw.RamBytes > 0 AndAlso modelBytes > hw.RamBytes * 0.6)) Then a.Append("--mmap ")
             ' The VAE decode at the end is the biggest jump in graphics memory, for videos most of all: decoded in tiles
             ' (and, for videos, a few frames at a time) it needs a fraction of it.
             If hw.VramGB < 12 OrElse r.IsVideo OrElse modelBytes > hw.VramBytes * 0.7 OrElse req.SafeMemory > 0 Then a.Append("--vae-tiling ")
