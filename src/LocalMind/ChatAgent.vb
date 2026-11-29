@@ -24,29 +24,29 @@ Public Module ChatAgent
     End Function
 
     ' Plain requests for a video or a picture (English and Greek). "How do I make a video…" questions are not requests.
-    Private ReadOnly AskVideo As New Regex("\b(generate|make|create|render|produce|animate|film)\b[^.?!\n]{0,60}\b(video|clip|animation|movie)s?\b|" &
-                                           "(φτιά[χξ]|δημιούργ|κάνε|κάν'|βγάλε|παρήγαγε|ζωντάνεψε)[^.?!;\n]{0,60}(βίντεο|κλιπ|κινούμεν)",
+    Private ReadOnly AskVideo As New Regex("\b(generate|make|create|render|produce|animate|film)\b(?:[^.?!\n]|\.(?=\d)){0,60}\b(video|clip|animation|movie)s?\b|" &
+                                           "(φτιά[χξ]|δημιούργ|κάνε|κάν'|βγάλε|παρήγαγε|ζωντάνεψε)(?:[^.?!;\n]|\.(?=\d)){0,60}(βίντεο|κλιπ|κινούμεν)",
                                            RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-    Private ReadOnly AskPicture As New Regex("\b(generate|make|create|draw|paint|render|design)\b[^.?!\n]{0,60}\b(image|picture|photo|drawing|painting|illustration|logo|wallpaper|portrait)s?\b|" &
+    Private ReadOnly AskPicture As New Regex("\b(generate|make|create|draw|paint|render|design)\b(?:[^.?!\n]|\.(?=\d)){0,60}\b(image|picture|photo|drawing|painting|illustration|logo|wallpaper|portrait)s?\b|" &
                                              "^\s*(please\s+)?(draw|paint)\b|" &
-                                             "(φτιά[χξ]|δημιούργ|ζωγράφισ|κάνε|σχεδίασ)[^.?!;\n]{0,60}(εικόνα|φωτογραφ|ζωγραφι|σκίτσο|λογότυπο|πορτρέτο)",
+                                             "(φτιά[χξ]|δημιούργ|ζωγράφισ|κάνε|σχεδίασ)(?:[^.?!;\n]|\.(?=\d)){0,60}(εικόνα|φωτογραφ|ζωγραφι|σκίτσο|λογότυπο|πορτρέτο)",
                                              RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-    Private ReadOnly AskClone As New Regex("\b(clone|copy|mimic|imitate|use)\b[^.?!\n]{0,40}\bvoice\b|\b(this|that|his|her|the same|my)\s+voice\b|\bvoice\s+(clone|cloning)\b|" &
-                                           "(κλών|κλωνοπ|αντέγραψ|μιμήσ|μιμου)[^.?!;\n]{0,40}φων|(αυτή|ίδια|τη|την|του|της|μου)\s+(τη\s+)?φωνή",
+    Private ReadOnly AskClone As New Regex("\b(clone|copy|mimic|imitate|use)\b(?:[^.?!\n]|\.(?=\d)){0,40}\bvoice\b|\b(this|that|his|her|the same|my)\s+voice\b|\bvoice\s+(clone|cloning)\b|" &
+                                           "(κλών|κλωνοπ|αντέγραψ|μιμήσ|μιμου)(?:[^.?!;\n]|\.(?=\d)){0,40}φων|(αυτή|ίδια|τη|την|του|της|μου)\s+(τη\s+)?φωνή",
                                            RegexOptions.IgnoreCase Or RegexOptions.Compiled)
     ' "generate music about…", "make a song", "φτιάξε ένα τραγούδι"
-    Private ReadOnly AskSong As New Regex("\b(generate|make|create|compose|write|produce|sing|record)\b[^.?!\n]{0,60}\b(song|music|track|tune|ballad|anthem|rap|melody)s?\b|" &
-                                          "(φτιά[χξ]|δημιούργ|κάνε|γράψε|σύνθεσε|συνθεσε|τραγούδησε|βγάλε)[^.?!;\n]{0,60}(τραγούδι|μουσικ|κομμάτι|μελωδ|ραπ|ύμνο)",
+    Private ReadOnly AskSong As New Regex("\b(generate|make|create|compose|write|produce|sing|record)\b(?:[^.?!\n]|\.(?=\d)){0,60}\b(song|music|track|tune|ballad|anthem|rap|melody)s?\b|" &
+                                          "(φτιά[χξ]|δημιούργ|κάνε|γράψε|σύνθεσε|συνθεσε|τραγούδησε|βγάλε)(?:[^.?!;\n]|\.(?=\d)){0,60}(τραγούδι|μουσικ|κομμάτι|μελωδ|ραπ|ύμνο)",
                                           RegexOptions.IgnoreCase Or RegexOptions.Compiled)
     Private ReadOnly AskInstrumental As New Regex("\binstrumental\b|\bno (vocals|lyrics|singing)\b|\bwithout (vocals|lyrics|singing)\b|ορχηστρικ|χωρίς (φωνή|στίχους)",
                                                   RegexOptions.IgnoreCase Or RegexOptions.Compiled)
     ' "extend the video by 6 seconds", "continue it", "συνέχισε το βίντεο"
-    Private ReadOnly AskExtend As New Regex("\b(extend|continue|lengthen|prolong)\b[^.?!\n]{0,50}\b(video|clip|it|animation)\b|\bmake (it|the video|the clip) longer\b|" &
-                                            "(επέκτεινε|συνέχισε|μάκρυνε)[^.?!;\n]{0,50}(βίντεο|κλιπ|το)", RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+    Private ReadOnly AskExtend As New Regex("\b(extend|continue|lengthen|prolong)\b(?:[^.?!\n]|\.(?=\d)){0,50}\b(video|clip|it|animation)\b|\bmake (it|the video|the clip) longer\b|" &
+                                            "(επέκτεινε|συνέχισε|μάκρυνε)(?:[^.?!;\n]|\.(?=\d)){0,50}(βίντεο|κλιπ|το)", RegexOptions.IgnoreCase Or RegexOptions.Compiled)
     ' "change the sky in that picture", "edit the image: …"
-    Private ReadOnly AskEditPicture As New Regex("\b(edit|change|modify|recolou?r|retouch|fix|remove|replace|add)\b[^.?!\n]{0,50}\b(that|this|the|last|previous|my)\s+(image|picture|photo|drawing)\b|" &
+    Private ReadOnly AskEditPicture As New Regex("\b(edit|change|modify|recolou?r|retouch|fix|remove|replace|add)\b(?:[^.?!\n]|\.(?=\d)){0,50}\b(that|this|the|last|previous|my)\s+(image|picture|photo|drawing)\b|" &
                                                  "\b(edit|retouch)\b\s+(it|the (image|picture|photo))\b|" &
-                                                 "(άλλαξε|επεξεργάσου|διόρθωσε|αφαίρεσε|πρόσθεσε)[^.?!;\n]{0,50}(εικόνα|φωτογραφία)", RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+                                                 "(άλλαξε|επεξεργάσου|διόρθωσε|αφαίρεσε|πρόσθεσε)(?:[^.?!;\n]|\.(?=\d)){0,50}(εικόνα|φωτογραφία)", RegexOptions.IgnoreCase Or RegexOptions.Compiled)
     Private ReadOnly HowTo As New Regex("\bhow (do|to|can|should|would)\b|\bπώς\b|\bπως\b|\btutorial\b", RegexOptions.IgnoreCase Or RegexOptions.Compiled)
 
     ''' <summary>The request's steps (for the overall progress bar): how many, and which one is running (0-based).</summary>
@@ -80,6 +80,29 @@ Public Module ChatAgent
         If tools Is Nothing OrElse skipped Is Nothing OrElse skipped.Count = 0 Then Return tools
         Dim kept As New JArray(tools.Where(Function(t) Not skipped.Contains(If(t("function")?.Value(Of String)("name"), ""))))
         Return If(kept.Count = 0, Nothing, kept)
+    End Function
+
+    ''' <summary>A step in words for the model ("a picture", "a video", "a song"…).</summary>
+    Private Function StepWords(tool As String) As String
+        Select Case tool
+            Case "generate_image" : Return "a picture"
+            Case "generate_video" : Return "a video"
+            Case "extend_video" : Return "a longer video"
+            Case "make_song" : Return "a song"
+            Case "clone_voice" : Return "a voice clip"
+            Case Else : Return tool
+        End Select
+    End Function
+
+    ''' <summary>
+    ''' The whole plan for the model, numbered, with the step to do now ("1. a picture (generate_image), 2. a video
+    ''' (generate_video), 3. a song (make_song). Do step 1 now…"), so it never has to guess which step is first.
+    ''' </summary>
+    Private Function PlanNote(plan As List(Of String), now As String) As String
+        Dim nowAt = Math.Max(0, plan.IndexOf(now))
+        Dim numbered = String.Join(", ", plan.Select(Function(t, i) $"{i + 1}. {StepWords(t)} ({t})"))
+        Return $"The message asks for {plan.Count} things, in this order: {numbered}. Do step {nowAt + 1} now with {now}, and only that step. " &
+               "Each of the other steps comes right after, with its own tool. Never say you can't do them."
     End Function
 
     ''' <summary>A step as the user sees it ("🖼 Picture", "🎬 Video", "🎵 Song"…).</summary>
@@ -130,18 +153,10 @@ Public Module ChatAgent
 
     ''' <summary>The tool the user plainly asked for in their latest message ("generate me a video"), if offered.</summary>
     Public Function RequestedTool(text As String, tools As JArray) As String
-        If tools Is Nothing OrElse String.IsNullOrWhiteSpace(text) OrElse HowTo.IsMatch(text) Then Return Nothing
-        Dim offered = tools.Select(Function(t) t("function")?.Value(Of String)("name")).ToList()
-        ' The request that comes first in the message ("a picture … then a video of it" starts with the picture);
-        ' on a tie: voice, then video, then picture.
-        ' a song "by cloning this voice" is a song sung with that voice, not a spoken clip
-        If offered.Contains("make_song") AndAlso AskSong.IsMatch(text) AndAlso Not AskVideo.IsMatch(text) Then Return "make_song"
-        Dim best As String = Nothing, bestAt = Integer.MaxValue
-        For Each c In {("clone_voice", AskClone), ("extend_video", AskExtend), ("generate_video", AskVideo), ("generate_image", AskEditPicture), ("generate_image", AskPicture)}
-            Dim at = AskAt(c.Item2, text)
-            If at >= 0 AndAlso offered.Contains(c.Item1) AndAlso at < bestAt Then best = c.Item1 : bestAt = at
-        Next
-        Return best
+        ' The request that comes first in the message ("a picture … then a video of it … and a song" starts with the
+        ' picture): the same order as the steps, so the first step never jumps the queue. (A song "by cloning this
+        ' voice" is one step, the song, as RequestedTools counts it.)
+        Return RequestedTools(text, tools).FirstOrDefault()
     End Function
 
     ''' <summary>Tools offered to the model, depending on the abilities that are switched on and installed.</summary>
@@ -406,7 +421,7 @@ Public Module ChatAgent
                 '  or the model tells the user it "can't make videos")
                 payload.Insert(payload.Count - 1, New ChatMessage With {.Role = "system",
                     .Content = $"The user's next message asks for something the {forced} tool makes. Think it through as long as you need, then call {forced} (do not answer in words instead)." &
-                               If(laterSteps.Count = 0, "", $" The message has more steps ({String.Join(", ", laterSteps)}): do ONLY the first step now. Right after it you will be asked for the next step and get the tool for it. Never say you can't do the later steps.")})
+                               If(laterSteps.Count = 0, "", " " & PlanNote(RequestedTools(userText, allTools), forced))})
             End If
         End If
         Dim result As ChatResult = Nothing
@@ -606,7 +621,8 @@ Public Module ChatAgent
             payload.RemoveAll(Function(m) m.Role = "system" AndAlso m.Content.StartsWith("The user's next message asks for something the ", StringComparison.Ordinal))
             payload.Add(New ChatMessage With {.Role = "assistant", .Content = If(result.Content, "").Trim() & If(String.IsNullOrWhiteSpace(result.Content), "", vbLf) & "[Done: " & String.Join("; ", stepsThisRound) & "]"})
             payload.Add(New ChatMessage With {.Role = "user", .Content =
-                "(LocalMind) Done so far: " & String.Join("; ", doneSteps) & ". If my request above has a next step that is not done yet, do it now by calling its tool " &
+                "(LocalMind) Done so far: " & String.Join("; ", doneSteps) & ". " &
+                If(pending.Count > 0, $"The next step is {StepWords(pending(0))} ({pending(0)}): do it now by calling that tool ", "If my request above has a next step that is not done yet, do it now by calling its tool ") &
                 "(with the persona I named for that step, and use_last_picture=true if it should use the picture). If everything is done, reply with one short sentence and no tool call."})
             opts.Tools = Without(Tools(opts.Model, offerWebSearch), skipped)
             opts.ToolChoice = Nothing

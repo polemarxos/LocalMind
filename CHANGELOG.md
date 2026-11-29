@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.45
+
+### Fixed
+- **"A picture, then a 0.2mp 6sec video from it, and a song" made the song first and no video.** The decimal point in
+  "0.2mp" was read as the end of a sentence, so the video request was missed. A number like 0.2 or 2.5 no longer
+  ends a sentence. The first step is now always the one asked for first (a "song first" rule jumped the queue).
+- **The model gets the plan in order.** It is told the numbered steps ("1. a picture, 2. a video, 3. a song — do
+  step 1 now"), and after each one which step is next, instead of guessing which step comes first.
+
 ## 2.26.44
 
 ### Changed
