@@ -33,8 +33,11 @@ Public NotInheritable Class FailureLog
             If Not String.IsNullOrEmpty(stepName) Then sb.AppendLine("Step:    " & stepName)
             sb.AppendLine("Error:   " & If(ex?.Message, "(none)").Trim())
             ' (memory at that moment: most failures of big models are about memory)
+            ' (while the job ran, when known: the moment after a failure is often calm, as the engine has closed)
+            Dim during = TryCast(ex?.Data("memoryDuring"), String)
+            If Not String.IsNullOrEmpty(during) Then sb.AppendLine("During:  " & during)
             Dim mem = HardwareInfo.MemoryLine()
-            If mem <> "" Then sb.AppendLine("Memory:  " & mem)
+            If mem <> "" Then sb.AppendLine("After:   " & mem)
             Dim engineLog = TryCast(ex?.Data("engineLog"), String)
             If Not String.IsNullOrEmpty(engineLog) Then
                 Dim lines = engineLog.Split({vbCrLf, vbLf}, StringSplitOptions.None)

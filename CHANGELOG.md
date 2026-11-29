@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.26.47
+
+### Fixed
+- **Long videos stopping near the end with "RAM weight capacity exceeded".** When the video model's weights are read
+  from the disk to save RAM, the engine no longer also memory-maps the model file. Every block read through the map
+  stayed in RAM, so free RAM slowly drained during the job until the engine refused to go on (seen with MiniMax H3 at
+  segment 52 of 54).
+
+### Changed
+- **The failure log shows memory during the job.** While the picture/video engine runs, LocalMind checks memory every
+  2 seconds. A failure now logs the lowest free RAM, the lowest free RAM + page file and the engine's highest RAM use
+  ("During:"), next to the memory after it stopped ("After:"), which often looked fine because the engine had already
+  closed.
+
 ## 2.26.46
 
 ### Changed

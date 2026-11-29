@@ -776,6 +776,32 @@ Public Module MediaStudio
         Return t
     End Function
 
+    ''' <summary>The lowest free memory, and the engine's highest use, while a job ran.</summary>
+    Private NotInheritable Class MemoryWatch
+        Private _minRam As Long = Long.MaxValue, _minCommit As Long = Long.MaxValue, _maxRam As Long, _maxCommit As Long, _samples As Integer
+
+        Public Sub Sample(p As Process)
+            Try
+                p.Refresh()
+                _maxRam = Math.Max(_maxRam, p.WorkingSet64)
+                _maxCommit = Math.Max(_maxCommit, p.PrivateMemorySize64)
+                Dim f = HardwareInfo.FreeRamBytes()
+                If f >= 0 Then _minRam = Math.Min(_minRam, f)
+                Dim c = HardwareInfo.CommitBytes()
+                If c.Free >= 0 Then _minCommit = Math.Min(_minCommit, c.Free)
+                _samples += 1
+            Catch
+            End Try
+        End Sub
+
+        Public Function Summary() As String
+            If _samples = 0 Then Return ""
+            Dim gb = Function(b As Long) (b / 1073741824.0).ToString("0.0", Globalization.CultureInfo.InvariantCulture) & " GB"
+            Return $"lowest free RAM {gb(_minRam)} · lowest free RAM + page file {gb(_minCommit)} · " &
+                   $"picture/video engine used up to {gb(_maxRam)} of RAM (commit {gb(_maxCommit)})"
+        End Function
+    End Class
+
     ''' <summary>The engine stopped because its graphics memory plan didn't fit.</summary>
     Private Function IsGpuMemoryFailure(ex As Exception) As Boolean
         Dim t = ex.Message & CStr(If(TypeOf ex.Data("engineLog") Is String, ex.Data("engineLog"), ""))
@@ -1040,7 +1066,10 @@ Public Module MediaStudio
             End If
             ' (weights outside the card: read through the file, so parts larger than the free RAM come from the disk as
             '  needed; weights on the card: read once and not kept mapped, so the file doesn't stay in RAM)
-            If offloading AndAlso (lowRam OrElse (hw.RamBytes > 0 AndAlso modelBytes > hw.RamBytes * 0.6)) Then a.Append("--mmap ")
+            ' (never with weights read from the disk: every block read through a memory map stays in the engine's RAM
+            '  until Windows is short of it, and the engine stops before that, near the end of long videos)
+            Dim fromDisk = offloading AndAlso lowRam AndAlso Not _diskParamsFailed
+            If offloading AndAlso Not fromDisk AndAlso hw.RamBytes > 0 AndAlso modelBytes > hw.RamBytes * 0.6 Then a.Append("--mmap ")
             ' The VAE decode at the end is the biggest jump in graphics memory, for videos most of all: decoded in tiles
             ' (and, for videos, a few frames at a time) it needs a fraction of it.
             If hw.VramGB < 12 OrElse r.IsVideo OrElse modelBytes > hw.VramBytes * 0.7 OrElse req.SafeMemory > 0 Then a.Append("--vae-tiling ")
@@ -1117,6 +1146,15 @@ Public Module MediaStudio
             AppCore.Engine.AssignToJob(_proc)   ' sd-cli closes together with LocalMind
             _proc.BeginOutputReadLine()
             _proc.BeginErrorReadLine()
+            ' 📈 memory while the engine runs (every 2 s): what the failure log shows, as the moment after a crash looks calm
+            Dim watch As New MemoryWatch()
+            Dim running = _proc
+            Dim sampling = Task.Run(Async Function()
+                                        While Not running.HasExited
+                                            watch.Sample(running)
+                                            Await Task.Delay(2000)
+                                        End While
+                                    End Function)
             Try
                 Await _proc.WaitForExitAsync(ct)
             Catch ex As OperationCanceledException
@@ -1146,6 +1184,7 @@ Public Module MediaStudio
                               "Not enough memory: try a smaller size, fewer frames, or a smaller quality level." & Environment.NewLine & Environment.NewLine, "")
                 Dim failure As New Exception(hint & tail)
                 failure.Data("engineLog") = a.ToString() & Environment.NewLine & log.ToString()
+                failure.Data("memoryDuring") = watch.Summary()
                 Throw failure
             End If
         Finally
