@@ -113,14 +113,11 @@ Public Module Civitai
         Public Property Note As String
     End Class
 
-    ''' <summary>
-    ''' ⭐ Recommended LoRAs (Civitai → LoRAs → "⭐ Recommended (action video)"). Strengths from their pages, for using
-    ''' them together: Motion Repair alone ≈ 0.9, with a combat LoRA 0.5; Superhuman ≈ 0.6–0.65.
-    ''' </summary>
+    ''' <summary>⭐ Recommended LoRAs (Civitai → LoRAs → "⭐ Recommended (action video)"). They install at strength 1, like every LoRA.</summary>
     Public ReadOnly Recommended As New List(Of RecommendedLora) From {
-        New RecommendedLora With {.ModelId = 2890788, .Use = "action video", .Weight = 0.5, .Note = "smoother, unbroken fast motion: flips, spins, runs, fights (0.9 when used alone)"},
-        New RecommendedLora With {.ModelId = 2979777, .Use = "action video", .Weight = 0.65, .Note = "combat, action and motion reasoning; FL2VA, Ref2VA and hybrid models"},
-        New RecommendedLora With {.ModelId = 3009590, .Use = "action video", .Weight = 0.6, .Note = "superhuman force: bursts, impacts, shockwaves, destruction"}}
+        New RecommendedLora With {.ModelId = 2890788, .Use = "action video", .Weight = 1.0, .Note = "smoother, unbroken fast motion: flips, spins, runs, fights"},
+        New RecommendedLora With {.ModelId = 2979777, .Use = "action video", .Weight = 1.0, .Note = "combat, action and motion reasoning; FL2VA, Ref2VA and hybrid models"},
+        New RecommendedLora With {.ModelId = 3009590, .Use = "action video", .Weight = 1.0, .Note = "superhuman force: bursts, impacts, shockwaves, destruction"}}
 
     Public Function RecommendedFor(modelId As Long) As RecommendedLora
         Return Recommended.FirstOrDefault(Function(r) r.ModelId = modelId)

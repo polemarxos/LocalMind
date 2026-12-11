@@ -338,7 +338,7 @@ Public Class ModelGallery
                 Dim v = m.Versions(0)
                 Dim r = Civitai.RecommendedFor(m.Id)
                 list.Items.Add(New ListViewItem(If(r IsNot Nothing, "⭐ ", "") & $"{m.Name}  ·  {v.BaseModel} · ⬇{Compact(m.Downloads)}" &
-                                                If(r IsNot Nothing, "  ·  " & String.Format(Localizer.T("{0}, strength {1}"), Localizer.T(r.Note), r.Weight.ToString("0.0#", Globalization.CultureInfo.InvariantCulture)), "")) With {.Tag = m, .ImageKey = $"c:{m.Id}"})
+                                                If(r IsNot Nothing, "  ·  " & Localizer.T(r.Note), "")) With {.Tag = m, .ImageKey = $"c:{m.Id}"})
             Next
             list.EndUpdate()
             For Each m In res.Items

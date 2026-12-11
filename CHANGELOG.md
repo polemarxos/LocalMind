@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.26.55
+
+### Changed
+- **Recommended LoRAs install at strength 1.** Like every other LoRA; change it in My LoRAs or in a profile.
+
 ## 2.26.54
 
 ### Added
