@@ -6638,13 +6638,6 @@
   "prefix": "",
   "variants": [
    {
-    "label": "INT8 DMAD-PDMD",
-    "format": "convrot",
-    "repo": "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM",
-    "path": "PRISM_DMAD_PDMD_int8.safetensors",
-    "size": 20284678584
-   },
-   {
     "label": "INT8",
     "format": "convrot",
     "repo": "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM",
@@ -6657,6 +6650,64 @@
     "repo": "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM",
     "path": "Minimax-h3_Singularity_x_10Eros-Max_PRISM_fp16.safetensors",
     "size": 66246053856
+   }
+  ],
+  "parts": [
+   {
+    "role": "vae",
+    "repo": "unsloth/MiniMax-H3-GGUF",
+    "path": "vae/minimax_h3_video_vae_fp16.safetensors",
+    "size": 5207808496
+   },
+   {
+    "role": "audio-vae",
+    "repo": "unsloth/MiniMax-H3-GGUF",
+    "path": "vae/minimax_h3_audio_vae_fp32.safetensors",
+    "size": 605254808
+   },
+   {
+    "role": "llm",
+    "repo": "PrunaAI/P-Image-OSS-Comfy",
+    "path": "text_encoders/p-h3-image_text_encoder_bf16.safetensors",
+    "size": 9138027824
+   }
+  ],
+  "dl": 603296,
+  "repo": "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM"
+ },
+ {
+  "id": "singularity-10eros-prism-dmad",
+  "name": "Singularity × 10Eros Max PRISM DMAD-PDMD · MiniMax H3 (NSFW, 8 steps)",
+  "kind": "video",
+  "family": "MiniMax-H3",
+  "about": "The PRISM merge with DMAD and PDMD: its maker's pick for realistic, crisp, detailed skin. 8 steps, no Turbo LoRA needed. Uncensored video with sound.",
+  "steps": 8,
+  "cfg": 1.0,
+  "width": 864,
+  "height": 480,
+  "frames": 56,
+  "fps": 24,
+  "negative": "worst quality, low quality, blurry, distorted, artifacts, static",
+  "uncensored": true,
+  "tasks": [
+   "create",
+   "animate",
+   "first-last"
+  ],
+  "input": "optional",
+  "sampler": "euler",
+  "flowShift": 0,
+  "highSteps": 0,
+  "refs": 0,
+  "extra": "",
+  "prefix": "",
+  "variants": [
+   {
+    "label": "INT8",
+    "format": "convrot",
+    "repo": "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM",
+    "path": "PRISM_DMAD_PDMD_int8.safetensors",
+    "size": 20284678584
    }
   ],
   "parts": [

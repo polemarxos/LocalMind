@@ -563,8 +563,11 @@ OR = "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM"
 h3("singularity-10eros-prism", "Singularity × 10Eros Max PRISM · MiniMax H3 (NSFW)",
    "The most downloaded 10Eros merge: Singularity V2 × 10Eros Max (PRISM). Uncensored video with sound.",
    stv(OR, r"Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8\.safetensors$", "INT8") +
-   stv(OR, r"^PRISM_DMAD_PDMD_int8\.safetensors$", "INT8 DMAD-PDMD") +
    stv(OR, r"PRISM_fp16\.safetensors$", "FP16"), H3_TE4, uncensored=True)
+h3("singularity-10eros-prism-dmad", "Singularity × 10Eros Max PRISM DMAD-PDMD · MiniMax H3 (NSFW, 8 steps)",
+   "The PRISM merge with DMAD and PDMD: its maker's pick for realistic, crisp, detailed skin. 8 steps, no Turbo LoRA needed. "
+   "Uncensored video with sound.",
+   stv(OR, r"^PRISM_DMAD_PDMD_int8\.safetensors$", "INT8"), H3_TE4, uncensored=True, steps=8, cfg=1.0)
 h3("singularity-10eros-pikaflex", "Singularity V2 × 10Eros Max PikaFlex · MiniMax H3 (NSFW)",
    "Singularity V2 × 10Eros Max with PikaFlex motion (0.85 or 1.00 strength).",
    stv(OR, r"SingularityV2_PikaFlex_0\.85_int8HQ", "INT8 HQ · 0.85") + stv(OR, r"SingularityV2_PikaFlex_1\.00_int8HQ", "INT8 HQ · 1.00") +

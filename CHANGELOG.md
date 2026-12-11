@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.49
+
+### Fixed
+- **PRISM DMAD-PDMD runs at 8 steps.** It was a version of "Singularity × 10Eros Max PRISM", so it used that model's
+  20 steps. Its maker says to use 8 steps without a Turbo LoRA, so it is now its own model in the video list:
+  "Singularity × 10Eros Max PRISM DMAD-PDMD · MiniMax H3 (NSFW, 8 steps)". A copy you already downloaded is used as it
+  is.
+
 ## 2.26.48
 
 ### Changed
