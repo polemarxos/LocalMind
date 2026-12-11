@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.48
+
+### Changed
+- **Search finds models by file name.** Typing part of a file name in the model list (for example `PRISM_DMAD`) now
+  finds the model that has it as a version, and so does the Hugging Face repo name. A file that is a version of a model
+  is picked in that model's Variant column, not shown as its own row.
+
 ## 2.26.47
 
 ### Fixed

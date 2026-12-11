@@ -359,7 +359,7 @@ Public Class MediaModelsPanel
         If q.Length > 0 Then
             Dim words = q.Split(" "c, StringSplitOptions.RemoveEmptyEntries)
             list = list.Where(Function(r)
-                                  Dim hay = (r.Name & " " & r.Family & " " & r.Repo & " " & r.Id & " " & String.Join(" ", r.Variants.Select(Function(v) v.Label & " " & v.Format))).ToLowerInvariant()
+                                  Dim hay = (r.Name & " " & r.Family & " " & r.Repo & " " & r.Id & " " & String.Join(" ", r.Variants.Select(Function(v) v.Label & " " & v.Format & " " & IO.Path.GetFileName(If(v.Path, "")) & " " & If(v.Repo, "")))).ToLowerInvariant()
                                   Return words.All(Function(w) hay.Contains(w))
                               End Function)
         End If
