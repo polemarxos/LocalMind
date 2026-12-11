@@ -225,28 +225,6 @@ Public Module VideoTools
     End Function
 
     ''' <summary>Runs ffmpeg with the given arguments (optionally in a folder, so files can be named without a path).</summary>
-    ''' <summary>
-    ''' True when a picture or video came out (almost) all black: a few frames are shrunk to 16×16 grey and no pixel is
-    ''' brighter than 12 of 255. False when it can't be checked.
-    ''' </summary>
-    Public Async Function IsBlackAsync(file As String, ct As CancellationToken) As Task(Of Boolean)
-        If String.IsNullOrEmpty(file) OrElse Not IO.File.Exists(file) Then Return False
-        Dim raw = IO.Path.Combine(IO.Path.GetTempPath(), $"localmind-black-{Guid.NewGuid():N}.raw")
-        Try
-            Dim isVideo = Text.RegularExpressions.Regex.IsMatch(file, "\.(mp4|webm|avi|mov|mkv)$", Text.RegularExpressions.RegexOptions.IgnoreCase)
-            Await FfmpegAsync($"-hide_banner -loglevel error -y -i ""{file}"" -vf ""{If(isVideo, "fps=2,", "")}scale=16:16,format=gray"" -frames:v 12 -f rawvideo ""{raw}""", ct)
-            If Not IO.File.Exists(raw) Then Return False
-            Dim px = IO.File.ReadAllBytes(raw)
-            Return px.Length > 0 AndAlso px.Max() <= 12
-        Catch ex As OperationCanceledException
-            Throw
-        Catch
-            Return False
-        Finally
-            Try : IO.File.Delete(raw) : Catch : End Try
-        End Try
-    End Function
-
     Public Async Function FfmpegAsync(args As String, ct As CancellationToken, Optional workDir As String = Nothing) As Task
         Dim ff = Await EnsureFfmpegAsync(Nothing, ct)
         Await RunAsync(ff, args, ct, workDir)

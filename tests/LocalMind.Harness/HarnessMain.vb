@@ -206,17 +206,6 @@ Module HarnessMain
             Check(show(r3) = "=x.wav,=y.wav", "two voices for two people, nobody named: not guessed", show(r3))
             Dim r4 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember)(), New List(Of (Who As String, File As String)) From {("", "x.wav"), ("", "x.wav")})
             Check(show(r4) = "=x.wav", "the same voice once", show(r4))
-            ' ⬛ a black result is noticed (videos and pictures), a normal one isn't
-            Dim tmpDir = Path.Combine(Path.GetTempPath(), "lm-black-" & Guid.NewGuid().ToString("N"))
-            Directory.CreateDirectory(tmpDir)
-            Dim blackMp4 = Path.Combine(tmpDir, "black.mp4"), testMp4 = Path.Combine(tmpDir, "test.mp4"), blackPng = Path.Combine(tmpDir, "black.png")
-            VideoTools.FfmpegAsync($"-hide_banner -loglevel error -y -f lavfi -i color=c=black:s=320x240:d=2 -pix_fmt yuv420p ""{blackMp4}""", CancellationToken.None).GetAwaiter().GetResult()
-            VideoTools.FfmpegAsync($"-hide_banner -loglevel error -y -f lavfi -i testsrc=s=320x240:d=2 -pix_fmt yuv420p ""{testMp4}""", CancellationToken.None).GetAwaiter().GetResult()
-            VideoTools.FfmpegAsync($"-hide_banner -loglevel error -y -f lavfi -i color=c=black:s=64x64 -frames:v 1 ""{blackPng}""", CancellationToken.None).GetAwaiter().GetResult()
-            Check(VideoTools.IsBlackAsync(blackMp4, CancellationToken.None).GetAwaiter().GetResult() AndAlso
-                  VideoTools.IsBlackAsync(blackPng, CancellationToken.None).GetAwaiter().GetResult() AndAlso
-                  Not VideoTools.IsBlackAsync(testMp4, CancellationToken.None).GetAwaiter().GetResult(), "a black video or picture is noticed, a normal one isn't")
-            Try : Directory.Delete(tmpDir, True) : Catch : End Try
             ' the prompt in MiniMax H3's reference format: each line with its speaker and voice
             Dim subj As New List(Of ChatAgent.RefSubject) From {
                 New ChatAgent.RefSubject With {.Name = "Homelander", .Picture = 1}, New ChatAgent.RefSubject With {.Name = "Peter", .Picture = 2}}

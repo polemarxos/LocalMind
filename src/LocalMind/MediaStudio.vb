@@ -584,9 +584,6 @@ Public Module MediaStudio
         Public Property SafeMemory As Integer
         ''' <summary>Set after Windows' memory for programs ran low: no prefetch, a bigger graphics-memory margin.</summary>
         Public Property RamSafe As Boolean
-        ''' <summary>Set after a result came out black with LoRAs: they are applied while the model runs instead of
-        ''' being merged into its weights (--lora-apply-mode forward).</summary>
-        Public Property LoraForward As Boolean
         ''' <summary>How many pictures to make at once (variations with consecutive seeds).</summary>
         Public Property Count As Integer = 1
         ''' <summary>All files made (filled in by GenerateAsync).</summary>
@@ -703,20 +700,6 @@ Public Module MediaStudio
                     Await HardwareInfo.WaitForRamReleaseAsync(ct, 20)
                 End If
                 made = Await GenerateOnceAsync(req, progress, ct)
-                ' ⬛ a black result with LoRAs: once more with them applied while the model runs (not merged into
-                ' its 8-bit weights); still black → said plainly, with the LoRAs named
-                If req.Loras.Count > 0 AndAlso Await VideoTools.IsBlackAsync(made, ct) Then
-                    Dim names = String.Join(", ", req.Loras.Select(Function(l) l.Name))
-                    If Not req.LoraForward Then
-                        req.LoraForward = True
-                        FailureLog.Write("(black result with LoRAs: " & names & ")", req.Recipe.Name, New Exception("The result came out black; trying again with --lora-apply-mode forward."))
-                        progress?.Invoke(0, Localizer.T("The result came out black with your LoRAs — trying again, applying them another way…"))
-                        Try : File.Delete(made) : Catch : End Try
-                        made = Nothing
-                        Continue For
-                    End If
-                    Throw New Exception(String.Format(Localizer.T("The result came out black with these LoRAs: {0}. Try lower strengths (0.3–0.6), fewer LoRAs at once, or without them."), names))
-                End If
                 Exit For
             Catch ex As Exception When attempt < 3 AndAlso TypeOf ex.Data("engineLog") Is String AndAlso
                                        ShapeFix.TryFixFromLog(CStr(ex.Data("engineLog")))
@@ -992,7 +975,6 @@ Public Module MediaStudio
                 If v.High IsNot Nothing Then tags.Append(FormattableString.Invariant($"<lora:|high_noise|{u.Name}:{u.Weight}>"))
             Next
             If tags.Length > 0 Then a.Append($"--lora-model-dir {Q(LoraLibrary.Folder)} ")
-            If tags.Length > 0 AndAlso req.LoraForward Then a.Append("--lora-apply-mode forward ")
             a.Append($"-p {Q(prompt & tags.ToString())} ")
             If Not String.IsNullOrWhiteSpace(req.Negative) Then a.Append($"-n {Q(req.Negative)} ")
             a.Append(FormattableString.Invariant($"--cfg-scale {req.Cfg} --steps {req.Steps} --sampling-method {If(r.Sampler, "euler")} "))

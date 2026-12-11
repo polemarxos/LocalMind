@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.26.57
+
+### Changed
+- **One voice per video.** The video model takes one reference voice, so LocalMind now sends only the voice of whoever
+  speaks first in the prompt. The answer names the characters whose voices could not be used.
+
+### Removed
+- **The black-result check and retry** (from 2.26.56). Its retry also used an option this engine build doesn't have
+  ("--lora-apply-mode forward"), which made the video fail.
+
 ## 2.26.56
 
 ### Fixed

@@ -873,8 +873,18 @@ Public Module ChatAgent
         Next
         Dim wavs As New List(Of String)()
         Dim voiceOf As New List(Of (Who As String, Audio As Integer))()
-        ' (speakers first: a character's voice before a voice for nobody in particular)
-        For Each a In audios.OrderBy(Function(x) If(String.IsNullOrWhiteSpace(x.Who), 1, 0)).Take(3)
+        ' 🗣 The model takes one voice per video: the voice of whoever speaks first (a character's voice before a voice
+        ' for nobody in particular); the others are named in the answer
+        Dim firstLine = Function(who As String) As Integer
+                            If String.IsNullOrWhiteSpace(who) Then Return Integer.MaxValue
+                            Dim m = Regex.Match(If(prompt, ""), "@?" & Regex.Escape(who) & "\b[^""\u201C\u00AB\r\n]{0,40}[""\u201C\u00AB]", RegexOptions.IgnoreCase)
+                            If m.Success Then Return m.Index
+                            Dim i = If(prompt, "").IndexOf(who, StringComparison.OrdinalIgnoreCase)
+                            Return If(i >= 0, 100000 + i, 200000)
+                        End Function
+        Dim ordered = audios.OrderBy(Function(x) firstLine(x.Who)).ToList()
+        Dim unusedVoices = ordered.Skip(1).Select(Function(x) If(String.IsNullOrWhiteSpace(x.Who), Path.GetFileNameWithoutExtension(x.File), x.Who)).ToList()
+        For Each a In ordered.Take(1)
             status?.Invoke("Preparing the voice…")
             Dim wav = Path.Combine(Path.GetTempPath(), $"localmind-voice-{Guid.NewGuid():N}.wav")
             Await VideoTools.ToRefWavAsync(a.File, wav, ct)
@@ -904,7 +914,10 @@ Public Module ChatAgent
             Next
         End Try
         out = Await ToMp4Async(out, status, ct)
-        Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote()
+        Dim voiceNote = If(unusedVoices.Count = 0 OrElse voiceOf.Count = 0, "",
+                           vbCrLf & vbCrLf & "_🗣 " & String.Format(Localizer.T("The video model takes one voice per video: {0}'s voice was used; {1} spoke with a voice the model chose."),
+                                                                   If(String.IsNullOrWhiteSpace(voiceOf(0).Who), Localizer.T("the speaker"), voiceOf(0).Who), String.Join(", ", unusedVoices)) & "_")
+        Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote() & voiceNote
     End Function
 
     ''' <summary>Someone or somewhere in a reference video: their picture is &lt;Picture n&gt; (0 = no picture).</summary>
