@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.IO
@@ -21,7 +21,7 @@ Public Class CastForm
     Private ReadOnly cmbKind As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 160}
     Private ReadOnly txtDesc As New TextBox() With {.Multiline = True, .Height = 90, .Width = 380, .ScrollBars = ScrollBars.Vertical}
     Private ReadOnly pics As New FlowLayoutPanel() With {.Height = 110, .Width = 380, .AutoScroll = True}
-    Private ReadOnly editor As New TableLayoutPanel() With {.Dock = DockStyle.Right, .Width = 420, .ColumnCount = 1, .Padding = New Padding(12)}
+    Private ReadOnly editor As New TableLayoutPanel() With {.Dock = DockStyle.Right, .Width = 440, .ColumnCount = 1, .Padding = New Padding(12), .AutoScroll = True}
     Private ReadOnly cmbVoice As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 185}
     Private ReadOnly cmbLora As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 185}
     Private ReadOnly lblWork As Label = Theme.MakeLabel("", dim_:=True)
@@ -225,8 +225,13 @@ Public Class CastForm
                                          Picked.Add(CType(it.Tag, CastLibrary.CastMember))
                                      Next
                                      DialogResult = DialogResult.OK
+                                     If Not Modal Then Close()
                                  End Sub
-        AddHandler btnClose.Click, Sub() DialogResult = DialogResult.Cancel
+        ' (the window is usually open on its own, beside the chat: there DialogResult doesn't close it)
+        AddHandler btnClose.Click, Sub()
+                                       If Modal Then DialogResult = DialogResult.Cancel Else Close()
+                                   End Sub
+        CancelButton = btnClose
         bottom.Controls.AddRange({btnUse, btnClose})
 
         Controls.Add(lst)

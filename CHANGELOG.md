@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.50
+
+### Fixed
+- **Characters window: Close works.** The window opens beside the chat, and Close did nothing there. Close and Esc now
+  close it.
+- **Characters window: nothing cut off at the bottom.** The right side now scrolls, so the voice and LoRA lists and the
+  "Voice from MP3/WAV…" button can always be reached.
+
 ## 2.26.49
 
 ### Fixed
