@@ -344,6 +344,7 @@ Partial Class MainForm
         txtInput.Controls.Add(_inputHint)
         AddHandler _inputHint.Click, Sub() txtInput.Focus()
         AddHandler txtInput.TextChanged, Sub() _inputHint.Visible = txtInput.TextLength = 0
+        HookMentions()
         AddHandler txtInput.Enter, Sub()
                                        _inputCard.Focused_ = True
                                        _inputCard.Invalidate()

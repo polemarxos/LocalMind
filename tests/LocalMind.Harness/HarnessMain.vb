@@ -191,6 +191,23 @@ Module HarnessMain
             Try : Directory.Delete(eroot, True) : Catch : End Try
         End If
 
+        If only = "all" OrElse only = "unit" Then
+            ' 🗣 who speaks with which voice in a video
+            Console.WriteLine("== Voices of the characters in videos")
+            Dim anna As New CastLibrary.CastMember With {.Name = "Anna"}
+            Dim bob As New CastLibrary.CastMember With {.Name = "Bob"}
+            Dim park As New CastLibrary.CastMember With {.Name = "Park", .Kind = "location"}
+            Dim show = Function(l As List(Of (Who As String, File As String))) String.Join(",", l.Select(Function(x) x.Who & "=" & x.File).OrderBy(Function(x) x))
+            Dim r1 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember) From {anna, park}, New List(Of (Who As String, File As String)) From {("", "g.wav")})
+            Check(show(r1) = "Anna=g.wav", "one character: the voice asked for is theirs", show(r1))
+            Dim r2 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember) From {anna, bob}, New List(Of (Who As String, File As String)) From {("Bob", "b.wav"), ("", "x.wav")})
+            Check(show(r2) = "Anna=x.wav,Bob=b.wav", "a named voice to Bob, the other one to Anna", show(r2))
+            Dim r3 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember) From {anna, bob}, New List(Of (Who As String, File As String)) From {("", "x.wav"), ("", "y.wav")})
+            Check(show(r3) = "=x.wav,=y.wav", "two voices for two people, nobody named: not guessed", show(r3))
+            Dim r4 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember)(), New List(Of (Who As String, File As String)) From {("", "x.wav"), ("", "x.wav")})
+            Check(show(r4) = "=x.wav", "the same voice once", show(r4))
+        End If
+
         If only = "all" OrElse only = "unit" OrElse only = "prompts" Then
             ' 🪜 tests/prompts.json: real messages and the steps they must give (checked by every build)
             Console.WriteLine("== Reading the steps of real messages (tests/prompts.json)")

@@ -785,17 +785,15 @@ Public Module ChatAgent
                                          Optional voices As List(Of (Who As String, File As String)) = Nothing) As Task(Of String)
         cast = If(cast, New List(Of CastLibrary.CastMember)())
         size = If(size, New MediaSize())
+        _voiceNote = ""
         ' 🗣 Voices: the characters' own voices and any voice asked for → a model that takes reference pictures and
         ' voices (MiniMax H3 Ref2VA) makes the people look and sound like them.
-        Dim audios As New List(Of (Who As String, File As String))()
-        For Each m In cast.Where(Function(x) Not x.IsLocation AndAlso Not String.IsNullOrWhiteSpace(x.Voice))
-            Dim sv = VoiceLibrary.Find(m.Voice)
-            If sv IsNot Nothing Then audios.Add((m.Name, sv.FullPath))
-        Next
-        If voices IsNot Nothing Then audios.AddRange(voices.Where(Function(x) Not audios.Any(Function(a) a.File = x.File)))
+        Dim audios = AssignVoices(cast, voices)
         If audios.Count > 0 OrElse cast.Count > 0 Then
             Dim refModel = PickReferenceVideoRecipe()
             If refModel IsNot Nothing Then Return Await MakeReferenceVideoAsync(refModel, prompt, photoFile, cast, audios, size, status, ct)
+            ' (the voices need a model that takes them; the video is still made, silent of those voices)
+            If audios.Count > 0 Then _voiceNote = vbCrLf & vbCrLf & Localizer.T("_🗣 The voices were not used: they need a video model that takes reference voices (MiniMax H3 Ref2VA or a Singularity merge). Get one in ⬇ Get models → Video._")
         End If
         If cast.Count > 0 AndAlso photoFile Is Nothing Then
             ' with the cast: first the opening scene with their pictures, then it is animated
@@ -834,7 +832,7 @@ Public Module ChatAgent
             .Loras = loras}
         Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
         out = Await ToMp4Async(out, status, ct)
-        Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote()
+        Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote() & _voiceNote
     End Function
 
     ''' <summary>A downloaded video model that takes reference pictures and voices (the video profile's model first).</summary>
@@ -857,13 +855,21 @@ Public Module ChatAgent
                                                    audios As List(Of (Who As String, File As String)), size As MediaSize,
                                                    status As Action(Of String), ct As CancellationToken) As Task(Of String)
         Dim v = MediaStudio.UsableVariant(r)
+        ' the pictures, and who is in each one (the model sees them as <Picture 1>, <Picture 2>…)
+        Dim maxPics = Math.Max(1, If(r.Refs > 0, r.Refs, 3))
         Dim pics As New List(Of String)()
-        If photoFile IsNot Nothing Then pics.Add(photoFile)
-        pics.AddRange(CastLibrary.ReferencePictures(cast, 3))
-        pics = pics.Distinct().Take(Math.Max(1, If(r.Refs > 0, r.Refs, 3))).ToList()
-        Dim wavs As New List(Of String)()
         Dim lines As New List(Of String)()
-        For Each a In audios.Take(3)
+        If photoFile IsNot Nothing Then pics.Add(photoFile)
+        For Each m In cast.OrderBy(Function(x) If(x.IsLocation, 1, 0))
+            If pics.Count >= maxPics Then Exit For
+            Dim f = CastLibrary.UsablePaths(m).FirstOrDefault()
+            If f Is Nothing OrElse pics.Contains(f) Then Continue For
+            pics.Add(f)
+            lines.Add(If(m.IsLocation, $"The place is the one in <Picture {pics.Count}>.", $"{m.Name} is the person in <Picture {pics.Count}>."))
+        Next
+        Dim wavs As New List(Of String)()
+        ' (speakers first: a character's voice before a voice for nobody in particular)
+        For Each a In audios.OrderBy(Function(x) If(String.IsNullOrWhiteSpace(x.Who), 1, 0)).Take(3)
             status?.Invoke("Preparing the voice…")
             Dim wav = Path.Combine(Path.GetTempPath(), $"localmind-voice-{Guid.NewGuid():N}.wav")
             Await VideoTools.ToRefWavAsync(a.File, wav, ct)
@@ -873,6 +879,8 @@ Public Module ChatAgent
         Next
         Dim text = CastLibrary.ComposePrompt(prompt, cast)
         If pics.Count > 0 Then text &= " Keep the people and places looking exactly like the reference pictures."
+        text &= If(lines.Count > 0, " " & String.Join(" ", lines.Where(Function(l) l.Contains("<Picture"))), "")
+        lines.RemoveAll(Function(l) l.Contains("<Picture"))
         If lines.Count > 0 Then text &= " " & String.Join(" ", lines)
         Dim prof = ProfileLibrary.ForChat(True)
         If prof IsNot Nothing AndAlso prof.Model <> r.Id Then prof = Nothing
@@ -913,6 +921,42 @@ Public Module ChatAgent
         End Try
     End Function
 
+    ''' <summary>A note added to the video's answer (e.g. voices that could not be used).</summary>
+    Private _voiceNote As String = ""
+
+    ''' <summary>
+    ''' Who speaks with which voice: each character's own voice (set in 🎭 Characters), replaced by a voice asked for
+    ''' them ("@Anna using @Grandpa"). A voice asked for nobody in particular goes to the only character without one.
+    ''' </summary>
+    Public Function AssignVoices(cast As List(Of CastLibrary.CastMember), voices As List(Of (Who As String, File As String))) As List(Of (Who As String, File As String))
+        Dim byWho As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        Dim people = If(cast, New List(Of CastLibrary.CastMember)()).Where(Function(x) Not x.IsLocation AndAlso Not String.IsNullOrWhiteSpace(x.Name)).ToList()
+        For Each m In people.Where(Function(x) Not String.IsNullOrWhiteSpace(x.Voice))
+            Dim sv = VoiceLibrary.Find(m.Voice)
+            If sv IsNot Nothing Then byWho(m.Name) = sv.FullPath
+        Next
+        Dim loose As New List(Of String)()
+        For Each x In If(voices, New List(Of (Who As String, File As String))())
+            If Not String.IsNullOrWhiteSpace(x.Who) Then
+                byWho(x.Who) = x.File
+            ElseIf Not byWho.ContainsValue(x.File) AndAlso Not loose.Contains(x.File) Then
+                loose.Add(x.File)
+            End If
+        Next
+        Dim result = byWho.Select(Function(kv) (kv.Key, kv.Value)).ToList()
+        Dim silent = people.Where(Function(p) Not byWho.ContainsKey(p.Name)).ToList()
+        For Each f In loose
+            If silent.Count = 1 Then
+                result.Add((silent(0).Name, f)) : silent.Clear()
+            ElseIf people.Count = 1 AndAlso silent.Count = 0 AndAlso result.Count = 1 Then
+                result(0) = (result(0).Item1, f)      ' (one character, and the message names another voice for them)
+            Else
+                result.Add(("", f))
+            End If
+        Next
+        Return result
+    End Function
+
     ''' <summary>Voices for a video: a saved voice named in the tool call or as @name in the message, or the attached recording.</summary>
     Public Function VoicesFor(voiceArg As String, userText As String, payload As List(Of ChatMessage)) As List(Of (Who As String, File As String))
         Dim list As New List(Of (Who As String, File As String))()
@@ -928,7 +972,16 @@ Public Module ChatAgent
                 Continue For
             End If
             Dim sv = VoiceLibrary.Find(n)
-            If sv IsNot Nothing Then list.Add(("", sv.FullPath))
+            If sv Is Nothing Then Continue For
+            ' "@Anna using @Grandpa", "@Anna with @Grandpa's voice", "@Anna (voice @Grandpa)": the voice is Anna's
+            Dim who = ""
+            For Each m In CastLibrary.Load().Where(Function(x) Not x.IsLocation AndAlso Not String.IsNullOrWhiteSpace(x.Name)).OrderByDescending(Function(x) x.Name.Length)
+                If m.Name.Equals(sv.Name, StringComparison.OrdinalIgnoreCase) Then Continue For
+                If Regex.IsMatch(If(userText, ""), "@" & Regex.Escape(m.Name) & "\b[^@\r\n.]{0,30}?\b(?:using|uses|with|in|voice|sounds? like|speaks? (?:with|like)|talks? (?:with|like)|με|φωνή)\b[^@\r\n.]{0,15}@" & Regex.Escape(sv.Name) & "\b", RegexOptions.IgnoreCase) Then
+                    who = m.Name : Exit For
+                End If
+            Next
+            list.Add((who, sv.FullPath))
         Next
         ' a recording attached with "use this voice / with my voice" and no saved one named
         If list.Count = 0 AndAlso AskClone.IsMatch(If(userText, "")) Then

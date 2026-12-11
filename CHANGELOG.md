@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.26.51
+
+### Added
+- **@ in the chat shows your characters and voices.** Typing @ opens a list of your 🎭 characters, 📍 locations and
+  🎙 saved voices (a character's own voice is shown next to it). Typing narrows it; ↑ ↓ choose, Enter or Tab writes
+  the name, Esc closes it.
+
+### Fixed
+- **Each character speaks with their own voice in videos.**
+  - "@Anna using @Grandpa" (or "with @Grandpa's voice", "voice @Grandpa") now gives that voice to Anna. Before, the
+    voice went to nobody in particular, so the model could give it to anyone.
+  - A voice asked for nobody in particular goes to the only character without a voice of their own.
+  - The video model is told who is in which reference picture ("Anna is the person in <Picture 2>"), as well as who
+    speaks with which voice.
+  - When no downloaded video model can take voices, the answer says so instead of leaving them out without a word.
+- **Singularity × 10Eros Max merges run at 8 steps.** PRISM, PikaFlex and Turbo all come from the 8-step 10Eros Max
+  Turbo, so they now use 8 steps and guidance 1. They also take reference pictures and voices now, since Singularity V2
+  is a Ref2VA model.
+- **Distilled models whose file names give their steps.** 14 models named like "…-4step-…" or "…8-steps…" ran at 20
+  to 28 steps; they now use the steps in their names (Lightning, Turbo, Hyper and distilled ones also guidance 1).
+
+### Changed
+- **Catalog check of steps.** Building the model catalog now compares each model's steps with what its Hugging Face
+  page and file names say, and lists the clear differences (tools/check_steps.py).
+
 ## 2.26.50
 
 ### Fixed

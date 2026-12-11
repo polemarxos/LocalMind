@@ -1318,6 +1318,7 @@ Public Class MainForm
     '  Input: keys, paste, drag & drop
     '════════════════════════════════════════════════════════════
     Private Async Sub txtInput_KeyDown(sender As Object, e As KeyEventArgs) Handles txtInput.KeyDown
+        If MentionKeyDown(e) Then Return
         If e.Control AndAlso e.KeyCode = Keys.Enter Then
             e.SuppressKeyPress = True
             Await SendCurrentInputAsync()

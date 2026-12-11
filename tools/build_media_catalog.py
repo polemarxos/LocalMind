@@ -560,22 +560,25 @@ h3("10eros-max-h3-raw", "10Eros Max Raw beta 7 · MiniMax H3 (NSFW)",
    "10Eros Max beta 7 without the built-in turbo: full quality and the best sound (about 20 steps).",
    stv(TS, r"h3_raw_beta7_int8", "INT8"), H3_TE4, uncensored=True)
 OR = "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM"
+# (Singularity V2 is a Ref2VA model and 10Eros Max Turbo an 8-step one: these merges take reference pictures and a start
+#  picture, and run in 8 steps)
+SING_TASKS = ["create", "animate", "first-last", "reference"]
 h3("singularity-10eros-prism", "Singularity × 10Eros Max PRISM · MiniMax H3 (NSFW)",
    "The most downloaded 10Eros merge: Singularity V2 × 10Eros Max (PRISM). Uncensored video with sound.",
    stv(OR, r"Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8\.safetensors$", "INT8") +
-   stv(OR, r"PRISM_fp16\.safetensors$", "FP16"), H3_TE4, uncensored=True)
+   stv(OR, r"PRISM_fp16\.safetensors$", "FP16"), H3_TE4, uncensored=True, steps=8, cfg=1.0, tasks=SING_TASKS, refs=3)
 h3("singularity-10eros-prism-dmad", "Singularity × 10Eros Max PRISM DMAD-PDMD · MiniMax H3 (NSFW, 8 steps)",
    "The PRISM merge with DMAD and PDMD: its maker's pick for realistic, crisp, detailed skin. 8 steps, no Turbo LoRA needed. "
    "Uncensored video with sound.",
-   stv(OR, r"^PRISM_DMAD_PDMD_int8\.safetensors$", "INT8"), H3_TE4, uncensored=True, steps=8, cfg=1.0)
+   stv(OR, r"^PRISM_DMAD_PDMD_int8\.safetensors$", "INT8"), H3_TE4, uncensored=True, steps=8, cfg=1.0, tasks=SING_TASKS, refs=3)
 h3("singularity-10eros-pikaflex", "Singularity V2 × 10Eros Max PikaFlex · MiniMax H3 (NSFW)",
    "Singularity V2 × 10Eros Max with PikaFlex motion (0.85 or 1.00 strength).",
    stv(OR, r"SingularityV2_PikaFlex_0\.85_int8HQ", "INT8 HQ · 0.85") + stv(OR, r"SingularityV2_PikaFlex_1\.00_int8HQ", "INT8 HQ · 1.00") +
-   stv(OR, r"PRISM2_PikaFlex_0\.85_int8HQ", "INT8 HQ · PRISM2 0.85"), H3_TE4, uncensored=True)
+   stv(OR, r"PRISM2_PikaFlex_0\.85_int8HQ", "INT8 HQ · PRISM2 0.85"), H3_TE4, uncensored=True, steps=8, cfg=1.0, tasks=SING_TASKS, refs=3)
 h3("singularity-10eros-turbo", "Singularity V2 × 10Eros Max Turbo · MiniMax H3 (NSFW, 8 steps)",
    "10Eros Max Turbo beta 7 / Turbo-Hybrid beta 5 with Singularity: fast uncensored video with sound in 8 steps.",
    stv(OR, r"8stepTURBO_beta7_SingularityV2_int8HQ", "INT8 HQ · beta 7") + stv(OR, r"TURBO-hybrid_beta5_Singularity_v1\.3_int8", "INT8 · hybrid beta 5"),
-   H3_TE4, uncensored=True, steps=8, cfg=1.0)
+   H3_TE4, uncensored=True, steps=8, cfg=1.0, tasks=SING_TASKS, refs=3)
 
 
 # LTX-2.3 dev fine-tunes (10Eros, PinkCherry): dev parts; a distilled LoRA makes them fast
@@ -701,9 +704,15 @@ for r in R:     # popularity of the hand-made ones, for sorting
 if os.environ.get("NO_AUTO") != "1":
     R.extend(media_auto.build(R, used))
 
+# steps the file names state ("…-4step-…"), then a report of the models whose steps differ from their pages
+import check_steps
+for rid, old, new in check_steps.apply_name_fixes(R):
+    print(f"  steps from the file name: {rid} {old} -> {new}", file=sys.stderr)
 dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "LocalMind", "Resources", "media_catalog.json")
 json.dump(R, open(dest, "w"), ensure_ascii=False, indent=1)
 print(len(R), "recipes ->", dest, file=sys.stderr)
+if os.environ.get("NO_STEP_CHECK") != "1":
+    check_steps.main(dest)
 # ── voice & music (llama.cpp llama-tts) ─────────────────────────────────────
 A = []
 def audio(id, name, kind, about, repo, model, mmproj, clone=False, langs=None, transcript=False, design=False):
