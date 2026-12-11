@@ -105,19 +105,46 @@ Public Module Civitai
         Return If(red, "https://civitai.red/api/v1", "https://civitai.com/api/v1")
     End Function
 
-    ''' <summary>One page of results. Pass the returned cursor to get the next page.</summary>
+    ''' <summary>A LoRA LocalMind recommends for a kind of job, with the strength to start at.</summary>
+    Public Class RecommendedLora
+        Public Property ModelId As Long
+        Public Property Use As String
+        Public Property Weight As Double
+        Public Property Note As String
+    End Class
+
+    ''' <summary>
+    ''' ⭐ Recommended LoRAs (Civitai → LoRAs → "⭐ Recommended (action video)"). Strengths from their pages, for using
+    ''' them together: Motion Repair alone ≈ 0.9, with a combat LoRA 0.5; Superhuman ≈ 0.6–0.65.
+    ''' </summary>
+    Public ReadOnly Recommended As New List(Of RecommendedLora) From {
+        New RecommendedLora With {.ModelId = 2890788, .Use = "action video", .Weight = 0.5, .Note = "smoother, unbroken fast motion: flips, spins, runs, fights (0.9 when used alone)"},
+        New RecommendedLora With {.ModelId = 2979777, .Use = "action video", .Weight = 0.65, .Note = "combat, action and motion reasoning; FL2VA, Ref2VA and hybrid models"},
+        New RecommendedLora With {.ModelId = 3009590, .Use = "action video", .Weight = 0.6, .Note = "superhuman force: bursts, impacts, shockwaves, destruction"}}
+
+    Public Function RecommendedFor(modelId As Long) As RecommendedLora
+        Return Recommended.FirstOrDefault(Function(r) r.ModelId = modelId)
+    End Function
+
+    ''' <summary>One page of results. Pass the returned cursor to get the next page. With <paramref name="ids"/>: just those models, in that order.</summary>
     Public Async Function SearchAsync(query As String, loras As Boolean, baseModels As IEnumerable(Of String), red As Boolean,
-                                      sort As String, cursor As String, ct As CancellationToken) As Task(Of (Items As List(Of CivModel), NextCursor As String))
+                                      sort As String, cursor As String, ct As CancellationToken,
+                                      Optional ids As IEnumerable(Of Long) = Nothing) As Task(Of (Items As List(Of CivModel), NextCursor As String))
         Dim q As New List(Of String) From {"limit=30", "sort=" & Uri.EscapeDataString(If(sort, "Most Downloaded"))}
-        If Not String.IsNullOrWhiteSpace(query) Then q.Add("query=" & Uri.EscapeDataString(query.Trim()))
-        If loras Then
-            q.AddRange({"types=LORA", "types=LoCon", "types=DoRA"})
+        If ids IsNot Nothing Then
+            q = New List(Of String) From {"limit=100"}
+            q.AddRange(ids.Select(Function(i) "ids=" & i.ToString()))
         Else
-            q.Add("types=Checkpoint")
+            If Not String.IsNullOrWhiteSpace(query) Then q.Add("query=" & Uri.EscapeDataString(query.Trim()))
+            If loras Then
+                q.AddRange({"types=LORA", "types=LoCon", "types=DoRA"})
+            Else
+                q.Add("types=Checkpoint")
+            End If
+            For Each b In If(baseModels, Enumerable.Empty(Of String)())
+                q.Add("baseModels=" & Uri.EscapeDataString(b))
+            Next
         End If
-        For Each b In If(baseModels, Enumerable.Empty(Of String)())
-            q.Add("baseModels=" & Uri.EscapeDataString(b))
-        Next
         q.Add("nsfw=" & If(red, "true", "false"))
         If Not String.IsNullOrEmpty(cursor) Then q.Add("cursor=" & Uri.EscapeDataString(cursor))
         Dim url = ApiBase(red) & "/models?" & String.Join("&", q)
@@ -165,6 +192,11 @@ Public Module Civitai
                     If cm.Versions.Count > 0 Then items.Add(cm)
                 Next
                 Dim nextCursor = root("metadata")?.Value(Of String)("nextCursor")
+                If ids IsNot Nothing Then
+                    Dim order = ids.ToList()
+                    items = items.OrderBy(Function(x) order.IndexOf(x.Id)).ToList()
+                    nextCursor = Nothing
+                End If
                 Return (items, nextCursor)
             End Using
         End Using
@@ -329,6 +361,9 @@ Public Module Civitai
             If g.Family IsNot Nothing Then l.Family = g.Family
             If v.TrainedWords.Count > 0 Then l.Triggers = String.Join(", ", v.TrainedWords)
             l.Enabled = True
+            ' (a recommended one starts at the strength its makers suggest)
+            Dim rec = RecommendedFor(m.Id)
+            If rec IsNot Nothing Then l.Weight = rec.Weight
             l.Source = $"Civitai #{m.Id} · {m.Name} · {v.Name}"
             l.PageUrl = $"https://civitai.com/models/{m.Id}?modelVersionId={v.Id}"
             l.LookedUp = True

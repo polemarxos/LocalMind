@@ -230,6 +230,12 @@ Public Class ModelGallery
         Return _kind Is Nothing OrElse r.IsVideo = (_kind = "video")
     End Function
 
+    Private ReadOnly Property RecommendedChoice As String
+        Get
+            Return Localizer.T("⭐ Recommended (action video)")
+        End Get
+    End Property
+
     Private Sub FillChoices(family As String)
         cmbBase.Items.Clear()
         cmbSort.Items.Clear()
@@ -247,6 +253,8 @@ Public Class ModelGallery
             Dim i = If(family Is Nothing, -1, gs.FindIndex(Function(g) LoraLibrary.FamilyMatches(g.Family, family)))
             cmbBase.SelectedIndex = If(i >= 0, i + 1, 0)
             cmbSort.Items.AddRange({"Most Downloaded", "Highest Rated", "Newest"})
+            ' (LoRAs for video: the ones LocalMind recommends)
+            If _kind <> "picture" Then cmbSort.Items.Add(RecommendedChoice)
         End If
         cmbSort.SelectedIndex = 0
     End Sub
@@ -320,13 +328,17 @@ Public Class ModelGallery
         lblListInfo.Text = Localizer.T("Searching Civitai…")
         btnMore.Enabled = False
         Try
-            Dim res = Await Civitai.SearchAsync(txtSearch.Text, cmbType.SelectedIndex = 1, bases, IsRed, CStr(cmbSort.SelectedItem), _cursor, ct)
+            Dim rec = CStr(cmbSort.SelectedItem) = RecommendedChoice
+            Dim res = Await Civitai.SearchAsync(txtSearch.Text, rec OrElse cmbType.SelectedIndex = 1, bases, IsRed, If(rec, "Most Downloaded", CStr(cmbSort.SelectedItem)), _cursor, ct,
+                                                If(rec, Civitai.Recommended.Select(Function(x) x.ModelId), Nothing))
             If ct.IsCancellationRequested Then Return
             _cursor = res.NextCursor
             list.BeginUpdate()
             For Each m In res.Items
                 Dim v = m.Versions(0)
-                list.Items.Add(New ListViewItem($"{m.Name}  ·  {v.BaseModel} · ⬇{Compact(m.Downloads)}") With {.Tag = m, .ImageKey = $"c:{m.Id}"})
+                Dim r = Civitai.RecommendedFor(m.Id)
+                list.Items.Add(New ListViewItem(If(r IsNot Nothing, "⭐ ", "") & $"{m.Name}  ·  {v.BaseModel} · ⬇{Compact(m.Downloads)}" &
+                                                If(r IsNot Nothing, "  ·  " & String.Format(Localizer.T("{0}, strength {1}"), Localizer.T(r.Note), r.Weight.ToString("0.0#", Globalization.CultureInfo.InvariantCulture)), "")) With {.Tag = m, .ImageKey = $"c:{m.Id}"})
             Next
             list.EndUpdate()
             For Each m In res.Items

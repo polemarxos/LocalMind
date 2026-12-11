@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.26.52
+
+### Added
+- **⭐ Recommended LoRAs for action videos.** In Civitai → LoRAs (from My LoRAs → Find on Civitai, or Models → Video),
+  choose "⭐ Recommended (action video)" in the sort list. It shows three MiniMax H3 LoRAs that work well together, and
+  each one installs at the strength its maker suggests for using them together:
+  - BUNNY General Motion Continuity Repair V2: smoother, unbroken fast motion (0.5; 0.9 when used alone);
+  - MiniMax H3 Motion Combat Reasoning: combat, action and motion (0.65);
+  - BUNNY Superhuman: explosive force, impacts and destruction (0.6).
+
 ## 2.26.51
 
 ### Added
