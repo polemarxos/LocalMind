@@ -251,7 +251,10 @@ Module HarnessMain
             Check(picHtml.Contains("download?f=pic.png""") AndAlso picHtml.Contains("export?f=pic.png"), "picture: ⬇ Download and Save as…")
             Check(picHtml.Contains("variations?f=pic.png") AndAlso picHtml.Contains("pinseed?f=pic.png"), "picture: 🔁 More like this and 📌 Keep seed")
             Dim vidHtml = MarkdownRenderer.ToHtml("[🎬 clip](https://outputs.localmind/clip.mp4)")
-            Check(vidHtml.Contains("<video") AndAlso vidHtml.Contains("download?f=clip.mp4""") AndAlso Not vidHtml.Contains("as=mp3") AndAlso Not vidHtml.Contains("variations"), "video: ⬇ Download and Save as…")
+            Check(vidHtml.Contains("<video") AndAlso vidHtml.Contains("download?f=clip.mp4""") AndAlso Not vidHtml.Contains("as=mp3"), "video: ⬇ Download and Save as…")
+            Check(vidHtml.Contains("variations?f=clip.mp4") AndAlso vidHtml.Contains("pinseed?f=clip.mp4"), "video: 🔁 Again, new seed and 📌 Keep seed")
+            Dim songHtml2 = MarkdownRenderer.ToHtml("[🎵 song](https://outputs.localmind/song.wav)")
+            Check(Not songHtml2.Contains("variations") AndAlso Not songHtml2.Contains("pinseed"), "song: no seed buttons")
             Check(Not MarkdownRenderer.ToHtml("![x](https://example.com/a.png)").Contains("media-bar"), "pictures from the web get no buttons")
             ' 🆕 the update window: one short plain line per change since the version you have
             Dim clog = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "CHANGELOG.md")))

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.26.54
+
+### Added
+- **Make a video again, with a new seed or the same one.** Under every video in the chat:
+  - 🔁 **Again, new seed** makes the same video again (same prompt, model, size, length, LoRAs, pictures and voices)
+    with a different seed. It comes as a new answer, with its seed shown under it;
+  - 📌 **Keep seed** makes the next videos use this video's seed, so changing a few words keeps similar motion and
+    framing. Press it again (or use the Pictures menu) to release it. Videos keep their own seed, apart from pictures.
+  A video's reference voices are now kept next to it, so it can be made again with them.
+
 ## 2.26.53
 
 ### Fixed

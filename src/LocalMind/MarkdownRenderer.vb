@@ -38,13 +38,13 @@ Public Module MarkdownRenderer
                                            Return $"<span class=""media""><span class=""media-title"">{m.Groups(4).Value}</span><br>" &
                                                   If(isVideo, $"<video src=""{m.Groups(1).Value}"" controls preload=""metadata"" style=""max-width:100%""></video>",
                                                               $"<audio src=""{m.Groups(1).Value}"" controls preload=""metadata"" style=""width:100%""></audio>") &
-                                                  SaveBar(m.Groups(2).Value, Not isVideo) & "</span>"
+                                                  SaveBar(m.Groups(2).Value, Not isVideo, isVideo:=isVideo) & "</span>"
                                        End Function)
         Return OutputPicture.Replace(html, Function(m) m.Value & SaveBar(m.Groups(1).Value, False, isPicture:=True))
     End Function
 
     ''' <summary>⬇ The buttons under a result: straight to Downloads (sound as MP3, MP4 or WAV), or 💾 Save as….</summary>
-    Private Function SaveBar(escapedName As String, isSound As Boolean, Optional isPicture As Boolean = False) As String
+    Private Function SaveBar(escapedName As String, isSound As Boolean, Optional isPicture As Boolean = False, Optional isVideo As Boolean = False) As String
         Dim f = escapedName   ' (already escaped in the link)
         Dim a = Function(path As String, label As String, tip As String) _
                     $"<a href=""https://action.localmind/{path}"" title=""{Net.WebUtility.HtmlEncode(tip)}"">{Net.WebUtility.HtmlEncode(label)}</a>"
@@ -61,6 +61,11 @@ Public Module MarkdownRenderer
             ' 🔁 the same picture again with other seeds · 📌 this seed for the next pictures (same composition)
             sb.Append(a($"variations?f={f}", "🔁 " & Localizer.T("More like this"), Localizer.T("4 more pictures with the same prompt, model and size, each with a different seed")))
             sb.Append(a($"pinseed?f={f}", "📌 " & Localizer.T("Keep seed"), Localizer.T("The next pictures use this picture's seed, so changing a few words keeps the same composition. Press again to release.")))
+        End If
+        If isVideo Then
+            ' 🔁 the same video again with another seed · 📌 this seed for the next videos
+            sb.Append(a($"variations?f={f}", "🔁 " & Localizer.T("Again, new seed"), Localizer.T("The same video again (same prompt, model, size, length, pictures and voices) with a different seed")))
+            sb.Append(a($"pinseed?f={f}", "📌 " & Localizer.T("Keep seed"), Localizer.T("The next videos use this video's seed: change a few words and send to keep the same motion and framing. Press again to release.")))
         End If
         sb.Append("</span>")
         Return sb.ToString()

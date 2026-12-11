@@ -55,6 +55,8 @@ Public Module ChatAgent
 
     ''' <summary>📌 The seed kept from a picture (its "Keep seed" button): the next pictures use it. -1 = a new one each time.</summary>
     Public Property PinnedSeed As Long = -1
+    ''' <summary>📌 The seed kept from a video (its "Keep seed" button): the next videos use it. -1 = a new one each time.</summary>
+    Public Property PinnedVideoSeed As Long = -1
 
     ''' <summary>Every tool the message asks for, in the order asked ("a picture … then a video of it" → image, video).</summary>
     Public Function RequestedTools(text As String, tools As JArray) As List(Of String)
@@ -829,7 +831,7 @@ Public Module ChatAgent
             .Task = If(animate, "animate", "create"), .InputImage = If(animate, photoFile, Nothing),
             .Width = wh.W, .Height = wh.H, .Frames = frames,
             .Steps = If(fast, r.Speed.Steps, r.Steps), .Cfg = If(fast, r.Speed.Cfg, r.Cfg), .Fast = fast,
-            .Loras = loras}
+            .Loras = loras, .Seed = If(PinnedVideoSeed > 0, PinnedVideoSeed, -1)}
         Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
         out = Await ToMp4Async(out, status, ct)
         Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote() & _voiceNote
@@ -891,7 +893,8 @@ Public Module ChatAgent
             .Recipe = r, .Variant = v, .Prompt = composed.Prompt, .Negative = composed.Negative, .Task = "reference",
             .InputImages = pics, .RefAudios = wavs, .Width = wh.W, .Height = wh.H, .Frames = frames,
             .Steps = If(fast, r.Speed.Steps, r.Steps), .Cfg = If(fast, r.Speed.Cfg, r.Cfg), .Fast = fast,
-            .Loras = If(prof IsNot Nothing, ProfileLibrary.LorasOf(prof), New List(Of UserLora)())}
+            .Loras = If(prof IsNot Nothing, ProfileLibrary.LorasOf(prof), New List(Of UserLora)()),
+            .Seed = If(PinnedVideoSeed > 0, PinnedVideoSeed, -1)}
         Dim out As String
         Try
             out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
@@ -1014,7 +1017,7 @@ Public Module ChatAgent
     End Function
 
     ''' <summary>MP4 plays everywhere (iPhone too); keeps the original if ffmpeg is not available. The prompt file moves along.</summary>
-    Private Async Function ToMp4Async(out As String, status As Action(Of String), ct As CancellationToken) As Task(Of String)
+    Public Async Function ToMp4Async(out As String, status As Action(Of String), ct As CancellationToken) As Task(Of String)
         If Not out.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) Then Return out
         Try
             status?.Invoke("Converting to MP4…")

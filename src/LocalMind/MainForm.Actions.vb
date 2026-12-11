@@ -184,6 +184,10 @@ Partial Class MainForm
     Private Async Sub MakeVariations(name As String)
         Dim f = OutputFile(name)
         Dim s = If(f Is Nothing, Nothing, MediaStudio.LoadSettingsFor(f))
+        If s IsNot Nothing AndAlso s.Kind = "video" AndAlso Not String.IsNullOrEmpty(s.Recipe) Then
+            Await VideoAgainAsync(s)
+            Return
+        End If
         If s Is Nothing OrElse s.Kind <> "picture" OrElse String.IsNullOrEmpty(s.Recipe) Then
             Await Toast(Localizer.T("This picture has no saved settings, so more like it can't be made."), True)
             Return
@@ -235,12 +239,88 @@ Partial Class MainForm
         End Try
     End Sub
 
+    ''' <summary>The LoRAs saved with a result ("name:strength"), at those strengths.</summary>
+    Private Shared Function SavedLoras(s As MediaStudio.SavedSettings) As List(Of UserLora)
+        Return s.Loras.Select(Function(x)
+                                  Dim i = x.LastIndexOf(":"c)
+                                  Dim n = If(i > 0, x.Substring(0, i), x)
+                                  Dim w As Double = 1
+                                  If i > 0 Then Double.TryParse(x.Substring(i + 1), Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, w)
+                                  Dim l = LoraLibrary.All().FirstOrDefault(Function(u) u.Name = n)
+                                  If l IsNot Nothing Then l.Weight = w
+                                  Return l
+                              End Function).Where(Function(l) l IsNot Nothing).ToList()
+    End Function
+
+    ''' <summary>
+    ''' 🔁 A video again: the same prompt, model, size, length, LoRAs, pictures and voices with a new seed. It comes as a
+    ''' new answer.
+    ''' </summary>
+    Private Async Function VideoAgainAsync(s As MediaStudio.SavedSettings) As Task
+        If _isGenerating Then
+            Await Toast(Localizer.T("Wait for the current answer to finish, then try again."), True)
+            Return
+        End If
+        Dim r = MediaStudio.Recipes().FirstOrDefault(Function(x) x.Id = s.Recipe)
+        Dim v = If(r Is Nothing, Nothing, If(r.Variants.FirstOrDefault(Function(x) x.Label = s.Variant AndAlso MediaStudio.InstalledVariant(r) Is x), MediaStudio.UsableVariant(r)))
+        If r Is Nothing OrElse v Is Nothing Then
+            Await Toast(Localizer.T("The model that made this video is no longer installed."), True)
+            Return
+        End If
+        Dim missing = s.Inputs.Concat(s.Voices).Where(Function(x) Not IO.File.Exists(x)).ToList()
+        Dim req As New MediaStudio.GenerateRequest With {
+            .Recipe = r, .Variant = v, .Prompt = s.Prompt, .Negative = s.Negative, .Width = s.Width, .Height = s.Height,
+            .Steps = s.Steps, .Cfg = s.Cfg, .Fast = s.Fast, .Strength = If(s.Strength > 0, s.Strength, 0.6), .Task = If(s.Task, "create"),
+            .Frames = s.Frames, .InputImages = s.Inputs.Where(AddressOf IO.File.Exists).ToList(),
+            .RefAudios = s.Voices.Where(AddressOf IO.File.Exists).ToList(), .Loras = SavedLoras(s), .Seed = -1}
+        If req.Task = "animate" AndAlso req.InputImages.Count > 0 Then req.InputImage = req.InputImages(0)
+        If (req.Task = "animate" OrElse req.Task = "first-last") AndAlso req.InputImages.Count = 0 Then
+            Await Toast(Localizer.T("The picture this video started from is gone, so it can't be made again."), True)
+            Return
+        End If
+        _isGenerating = True
+        btnSend.Enabled = False
+        Try
+            Await Toast("🔁 " & Localizer.T("Making the video again with a new seed…") &
+                        If(missing.Count > 0, " " & Localizer.T("(some of its pictures or voices are gone: made without them)"), ""), ms:=0)
+            Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) Me.Post(Sub() Toast("🔁 " & Localizer.T(t) & If(p > 0, $" ({p}%)", ""), ms:=0)), CancellationToken.None)
+            out = Await ChatAgent.ToMp4Async(out, Sub(t) Me.Post(Sub() Toast("🔁 " & Localizer.T(t), ms:=0)), CancellationToken.None)
+            Dim title = If(s.Prompt.Length > 120, s.Prompt.Substring(0, 120) & "…", s.Prompt)
+            Dim md As New Text.StringBuilder("🔁 " & Localizer.T("Again, new seed") & vbCrLf & vbCrLf)
+            md.Append($"[🎬 {ChatAgent.EscapeAlt(title)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})")
+            md.AppendLine().AppendLine().Append($"_{r.Name} · {v.Label} · seed {req.Seed}_")
+            _session.Messages.Add(New ChatMessage With {.Role = "assistant", .Content = md.ToString()})
+            _session.UpdatedAt = DateTime.Now
+            AppCore.History.Save(_session)
+            Await RebuildChatDisplayAsync()
+            Await Toast("✔ " & Localizer.T("The new video is at the end of the chat."))
+        Catch ex As Exception
+            FailureLog.Write("🔁 video again: " & s.Prompt, "", ex)
+            Dim unused = Toast("⚠ " & ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(), True)
+        Finally
+            _isGenerating = False
+            btnSend.Enabled = True
+        End Try
+    End Function
+
     ''' <summary>📌 Keeps a picture's seed for the next pictures (same composition), or releases it when it is the kept one.</summary>
     Private Async Sub PinSeed(name As String)
         Dim f = OutputFile(name)
         Dim s = If(f Is Nothing, Nothing, MediaStudio.LoadSettingsFor(f))
         If s Is Nothing OrElse s.Seed <= 0 Then
             Await Toast(Localizer.T("This picture has no saved seed."), True)
+            Return
+        End If
+        If s.Kind = "video" Then
+            ' (videos keep their own seed, apart from pictures)
+            If ChatAgent.PinnedVideoSeed = s.Seed Then
+                ChatAgent.PinnedVideoSeed = -1
+                Await Toast("📌 " & Localizer.T("Video seed released: new videos get a new seed each time."))
+            Else
+                ChatAgent.PinnedVideoSeed = s.Seed
+                Await Toast("📌 " & String.Format(Localizer.T("Seed {0} kept: the next videos use it, so changing a few words keeps similar motion and framing. Press 📌 again (or Pictures menu) to release it."), s.Seed),
+                            ms:=8000)
+            End If
             Return
         End If
         If ChatAgent.PinnedSeed = s.Seed Then

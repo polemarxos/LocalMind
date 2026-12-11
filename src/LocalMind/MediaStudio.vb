@@ -1231,6 +1231,8 @@ Public Module MediaStudio
         Public Property Fast As Boolean
         Public Property Loras As New List(Of String)()
         Public Property Inputs As New List(Of String)()
+        ''' <summary>The reference voices of a video (copies kept next to it, so it can be made again).</summary>
+        Public Property Voices As New List(Of String)()
         Public Property Created As DateTime
     End Class
 
@@ -1264,6 +1266,19 @@ Public Module MediaStudio
                 .Inputs = req.InputImages.Concat(If(String.IsNullOrEmpty(req.InputImage) OrElse req.InputImages.Contains(req.InputImage), Array.Empty(Of String)(), {req.InputImage})).ToList(),
                 .Created = DateTime.Now,
                 .Kind = If(req.Recipe.IsVideo, "video", "picture"), .Model = req.Recipe.Name & " · " & req.Variant.Label}
+            ' (first + last picture: the last one after the first)
+            If Not String.IsNullOrEmpty(req.EndImage) AndAlso Not s.Inputs.Contains(req.EndImage) Then s.Inputs.Add(req.EndImage)
+            ' (the voices are temporary files: a copy stays next to the video)
+            Dim n = 0
+            For Each w In req.RefAudios.Where(AddressOf File.Exists)
+                n += 1
+                Dim keep = Path.Combine(Path.GetDirectoryName(output), Path.GetFileNameWithoutExtension(output) & $"-voice{n}.wav")
+                Try
+                    If Not String.Equals(Path.GetFullPath(w), Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase) Then File.Copy(w, keep, True)
+                    s.Voices.Add(keep)
+                Catch
+                End Try
+            Next
             File.WriteAllText(SettingsFile(output), JsonConvert.SerializeObject(s, Formatting.Indented))
         Catch
         End Try

@@ -61,6 +61,12 @@ Partial Class MainForm
             mi.DropDownItems.Add(pin)
             mi.DropDownItems.Add(New ToolStripSeparator())
         End If
+        If ChatAgent.PinnedVideoSeed > 0 Then
+            Dim vpin As New ToolStripMenuItem("📌 " & String.Format(Localizer.T("Video seed {0} kept — click to release"), ChatAgent.PinnedVideoSeed)) With {.Checked = True}
+            AddHandler vpin.Click, Sub() ChatAgent.PinnedVideoSeed = -1
+            mi.DropDownItems.Add(vpin)
+            mi.DropDownItems.Add(New ToolStripSeparator())
+        End If
         ' 🧩 the default picture and video profiles (a model with its LoRAs and prompts)
         For Each kind In {"picture", "edit", "video", "music", "voice"}
             Dim k = kind
