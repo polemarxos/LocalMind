@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.26.53
+
+### Fixed
+- **Each character's lines in their own voice.** With two characters talking in one video, MiniMax H3 often gave
+  both lines to one voice. The prompt is now written in MiniMax H3's own reference format:
+  - each character is a <Subject n> from their picture, and each speaker gets an ID: (S1), (S2);
+  - each voice is "the voice-timbre reference for <Subject 1> (S1)";
+  - each spoken line becomes "<Subject 1> (S1) says: <d>[English] Your time has come.</d>", with its language
+    (Greek, Russian, Japanese, Korean, Chinese and Arabic lines are tagged too).
+  Works with "says", "responds", "replies", "shouts", "whispers", "asks" and their Greek forms, or "Name: …".
+
+### Changed
+- **16 GB first-time setup.** The video model is now Singularity × 10Eros Max PRISM DMAD-PDMD (INT8, 8 steps, about
+  20.3 GB), and the setup adds the "🎭 Elite AI Video-Generation Prompt Writer" persona. The Standard and AMD / Intel
+  choices stay as they were.
+
 ## 2.26.52
 
 ### Added

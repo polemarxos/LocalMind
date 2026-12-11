@@ -206,6 +206,20 @@ Module HarnessMain
             Check(show(r3) = "=x.wav,=y.wav", "two voices for two people, nobody named: not guessed", show(r3))
             Dim r4 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember)(), New List(Of (Who As String, File As String)) From {("", "x.wav"), ("", "x.wav")})
             Check(show(r4) = "=x.wav", "the same voice once", show(r4))
+            ' the prompt in MiniMax H3's reference format: each line with its speaker and voice
+            Dim subj As New List(Of ChatAgent.RefSubject) From {
+                New ChatAgent.RefSubject With {.Name = "Homelander", .Picture = 1}, New ChatAgent.RefSubject With {.Name = "Peter", .Picture = 2}}
+            Dim rp = ChatAgent.ReferencePrompt("Wide aerial cinematic shot of Athens, Greece. @Peter and @Homelander  fly toward each other at supersonic speed. They collide violently. " &
+                                               "@Homelander says ""Your time has come"" and @Peter responds ""Nopeee""", subj,
+                                               New List(Of (Who As String, Audio As Integer)) From {("Homelander", 1), ("Peter", 2)}, False)
+            Console.WriteLine("    " & rp)
+            Check(rp.Contains("<Subject 1> (S1) says: <d>[English] Your time has come.</d>") AndAlso rp.Contains("<Subject 2> (S2) responds: <d>[English] Nopeee.</d>") AndAlso
+                  rp.Contains("<Audio 1> is the voice-timbre reference for <Subject 1> (S1).") AndAlso rp.Contains("<Audio 2> is the voice-timbre reference for <Subject 2> (S2).") AndAlso
+                  rp.Contains("<Subject 2> and <Subject 1>  fly") AndAlso Not rp.Contains("@"), "two speakers: each line with its own voice")
+            Dim rg = ChatAgent.ReferencePrompt("Η @Άννα λέει: «Καλημέρα σε όλους»", New List(Of ChatAgent.RefSubject) From {New ChatAgent.RefSubject With {.Name = "Άννα", .Picture = 1}},
+                                               New List(Of (Who As String, Audio As Integer)) From {("Άννα", 1)}, False)
+            Console.WriteLine("    " & rg)
+            Check(rg.Contains("<Subject 1> (S1) λέει: <d>[Greek] Καλημέρα σε όλους.</d>") OrElse rg.Contains("<d>[Greek] Καλημέρα σε όλους.</d>"), "a Greek line is tagged [Greek]")
         End If
 
         If only = "all" OrElse only = "unit" OrElse only = "prompts" Then

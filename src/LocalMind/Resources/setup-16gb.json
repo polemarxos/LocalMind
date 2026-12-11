@@ -1,7 +1,7 @@
 {
   "Name": "16 GB graphics card",
   "Vram": 16,
-  "Version": 6,
+  "Version": 1,
   "Items": [
     {
       "Kind": "llm",
@@ -49,11 +49,11 @@
     },
     {
       "Kind": "media",
-      "Id": "singularity-10eros-turbo",
+      "Id": "singularity-10eros-prism-dmad",
       "Repo": "",
       "Quant": "Auto",
-      "Variant": "INT8 HQ · beta 7",
-      "Name": "Singularity V2 × 10Eros Max Turbo · MiniMax H3 (NSFW, 8 steps)",
+      "Variant": "INT8",
+      "Name": "Singularity × 10Eros Max PRISM DMAD-PDMD · MiniMax H3 (NSFW, 8 steps)",
       "About": "",
       "Url": "",
       "FileName": "",
@@ -252,7 +252,7 @@
       "Id": "f31b6760c4",
       "Name": "MiniMax H3",
       "Kind": "video",
-      "Model": "singularity-10eros-turbo",
+      "Model": "singularity-10eros-prism-dmad",
       "Loras": [],
       "Triggers": "",
       "DefaultPrompt": "",
@@ -319,7 +319,14 @@
     "DownloadSpeedUpFiles": true,
     "CivitaiRed": true
   },
-  "Personas": [],
+  "Personas": [
+    {
+      "Id": "e820c82cc6bf4c8ebb1271ef250350ca",
+      "Name": "🎭 Elite AI Video-Generation Prompt Writer",
+      "SystemPrompt": "You are an expert Elite AI Video-Generation Prompt Writer. Stay in this role: do the work a skilled Elite AI Video-Generation Prompt Writer would do, with their knowledge, vocabulary and standards. Answer in the user's language.",
+      "Temperature": 0.7
+    }
+  ],
   "StandardProfiles": [
     {
       "Id": "std-picture",

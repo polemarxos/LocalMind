@@ -858,30 +858,28 @@ Public Module ChatAgent
         ' the pictures, and who is in each one (the model sees them as <Picture 1>, <Picture 2>…)
         Dim maxPics = Math.Max(1, If(r.Refs > 0, r.Refs, 3))
         Dim pics As New List(Of String)()
-        Dim lines As New List(Of String)()
+        Dim subjects As New List(Of RefSubject)()
         If photoFile IsNot Nothing Then pics.Add(photoFile)
         For Each m In cast.OrderBy(Function(x) If(x.IsLocation, 1, 0))
-            If pics.Count >= maxPics Then Exit For
             Dim f = CastLibrary.UsablePaths(m).FirstOrDefault()
-            If f Is Nothing OrElse pics.Contains(f) Then Continue For
-            pics.Add(f)
-            lines.Add(If(m.IsLocation, $"The place is the one in <Picture {pics.Count}>.", $"{m.Name} is the person in <Picture {pics.Count}>."))
+            Dim s As New RefSubject With {.Name = m.Name, .Description = m.Description, .IsPlace = m.IsLocation}
+            If f IsNot Nothing AndAlso pics.Count < maxPics AndAlso Not pics.Contains(f) Then
+                pics.Add(f)
+                s.Picture = pics.Count
+            End If
+            subjects.Add(s)
         Next
         Dim wavs As New List(Of String)()
+        Dim voiceOf As New List(Of (Who As String, Audio As Integer))()
         ' (speakers first: a character's voice before a voice for nobody in particular)
         For Each a In audios.OrderBy(Function(x) If(String.IsNullOrWhiteSpace(x.Who), 1, 0)).Take(3)
             status?.Invoke("Preparing the voice…")
             Dim wav = Path.Combine(Path.GetTempPath(), $"localmind-voice-{Guid.NewGuid():N}.wav")
             Await VideoTools.ToRefWavAsync(a.File, wav, ct)
             wavs.Add(wav)
-            lines.Add(If(String.IsNullOrWhiteSpace(a.Who), $"The speaking voice is the voice in <Audio {wavs.Count}>.",
-                         $"{a.Who} speaks with the voice in <Audio {wavs.Count}>."))
+            voiceOf.Add((a.Who, wavs.Count))
         Next
-        Dim text = CastLibrary.ComposePrompt(prompt, cast)
-        If pics.Count > 0 Then text &= " Keep the people and places looking exactly like the reference pictures."
-        text &= If(lines.Count > 0, " " & String.Join(" ", lines.Where(Function(l) l.Contains("<Picture"))), "")
-        lines.RemoveAll(Function(l) l.Contains("<Picture"))
-        If lines.Count > 0 Then text &= " " & String.Join(" ", lines)
+        Dim text = ReferencePrompt(prompt, subjects, voiceOf, photoFile IsNot Nothing)
         Dim prof = ProfileLibrary.ForChat(True)
         If prof IsNot Nothing AndAlso prof.Model <> r.Id Then prof = Nothing
         Dim composed = ProfileLibrary.Compose(prof, text, r.Negative)
@@ -904,6 +902,115 @@ Public Module ChatAgent
         End Try
         out = Await ToMp4Async(out, status, ct)
         Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote()
+    End Function
+
+    ''' <summary>Someone or somewhere in a reference video: their picture is &lt;Picture n&gt; (0 = no picture).</summary>
+    Public Class RefSubject
+        Public Property Name As String
+        Public Property Description As String
+        Public Property IsPlace As Boolean
+        Public Property Picture As Integer
+    End Class
+
+    ''' <summary>
+    ''' The prompt in MiniMax H3's reference format, so each voice stays with its speaker:
+    ''' "&lt;Subject 1&gt; is Homelander, whose appearance comes from &lt;Picture 1&gt;; speaker (S1).",
+    ''' "&lt;Audio 1&gt; is the voice-timbre reference for &lt;Subject 1&gt; (S1)." and each line of dialogue as
+    ''' "&lt;Subject 1&gt; (S1) says: &lt;d&gt;[English] Your time has come.&lt;/d&gt;". Names become their &lt;Subject n&gt; tags.
+    ''' </summary>
+    Public Function ReferencePrompt(prompt As String, subjects As List(Of RefSubject), voices As List(Of (Who As String, Audio As Integer)),
+                                    hasStartPicture As Boolean) As String
+        Dim p = If(prompt, "")
+        Dim named = subjects.Where(Function(s) Not String.IsNullOrWhiteSpace(s.Name)).OrderByDescending(Function(s) s.Name.Length).ToList()
+        ' @Name → Name
+        For Each s In named
+            p = Regex.Replace(p, "@" & Regex.Escape(s.Name) & "\b", s.Name, RegexOptions.IgnoreCase)
+        Next
+        ' subjects: the ones with a picture
+        Dim tagOf As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        Dim n = 0
+        For Each s In subjects.Where(Function(x) x.Picture > 0)
+            n += 1
+            tagOf(s.Name) = $"<Subject {n}>"
+        Next
+        ' speakers: the voices first, then anyone else who speaks a line
+        Dim speakerOf As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        For Each v In voices.Where(Function(x) Not String.IsNullOrWhiteSpace(x.Who))
+            If Not speakerOf.ContainsKey(v.Who) Then speakerOf(v.Who) = $"(S{speakerOf.Count + 1})"
+        Next
+        Const Verbs = "says|said|responds|responded|replies|replied|answers|answered|shouts|shouted|yells|yelled|screams|whispers|asks|asked|says back|calls out|growls|laughs|λέει|είπε|απαντά|απαντάει|απάντησε|φωνάζει|φώναξε|ψιθυρίζει|ρωτά|ρωτάει|ρώτησε"
+        Const Open = "[""\u201C\u00AB\u201E]"
+        Const Close = "[""\u201D\u00BB\u201C]"
+        For Each s In named.Where(Function(x) Not x.IsPlace)
+            Dim rx As New Regex("\b" & Regex.Escape(s.Name) & "\b(?<mid>(?:\s+\w+){0,3}?\s+(?:" & Verbs & ")\b[^""\u201C\u00AB\u201E\r\n]{0,25}?|(?:\s+\w+){1,2}(?=\s*:)|\s*)[:,]?\s*" & Open & "(?<words>[^""\u201D\u00BB\u201C\r\n]{1,300})" & Close, RegexOptions.IgnoreCase)
+            p = rx.Replace(p, Function(m)
+                                  If Not speakerOf.ContainsKey(s.Name) Then speakerOf(s.Name) = $"(S{speakerOf.Count + 1})"
+                                  Dim who = If(tagOf.ContainsKey(s.Name), tagOf(s.Name), s.Name) & " " & speakerOf(s.Name)
+                                  Dim mid = m.Groups("mid").Value.Trim()
+                                  Dim verb = If(mid = "", "says", mid)
+                                  Return $"{who} {verb}: <d>[{LanguageOf(m.Groups("words").Value)}] {DialogueText(m.Groups("words").Value)}</d>"
+                              End Function)
+        Next
+        ' the other mentions of a name (outside the spoken lines) become its tag
+        Dim parts = Regex.Split(p, "(<d>.*?</d>)")
+        For i = 0 To parts.Length - 1
+            If parts(i).StartsWith("<d>") Then Continue For
+            For Each s In named.Where(Function(x) tagOf.ContainsKey(x.Name))
+                parts(i) = Regex.Replace(parts(i), "(?<![<\w])" & Regex.Escape(s.Name) & "\b(?!\s*\(S\d)", tagOf(s.Name), RegexOptions.IgnoreCase)
+            Next
+        Next
+        p = String.Concat(parts)
+
+        Dim sb As New Text.StringBuilder()
+        If hasStartPicture Then sb.Append("<Picture 1> is the opening frame of the scene. ")
+        For Each s In subjects.Where(Function(x) x.Picture > 0)
+            Dim d = If(String.IsNullOrWhiteSpace(s.Description), "", ", " & s.Description.Trim().TrimEnd("."c))
+            If s.IsPlace Then
+                sb.Append($"{tagOf(s.Name)} is the place {s.Name}{d}, which comes from <Picture {s.Picture}>. ")
+            Else
+                sb.Append($"{tagOf(s.Name)} is {s.Name}{d}, whose face, body and clothes come from <Picture {s.Picture}>")
+                sb.Append(If(speakerOf.ContainsKey(s.Name), $"; this character is speaker {speakerOf(s.Name)}. ", ". "))
+            End If
+        Next
+        ' (people without a picture: described in words)
+        For Each s In subjects.Where(Function(x) x.Picture = 0 AndAlso Not String.IsNullOrWhiteSpace(x.Description))
+            sb.Append($"{s.Name} is {s.Description.Trim().TrimEnd("."c)}. ")
+        Next
+        For Each v In voices
+            If String.IsNullOrWhiteSpace(v.Who) OrElse Not speakerOf.ContainsKey(v.Who) Then
+                sb.Append($"<Audio {v.Audio}> is the voice-timbre reference for the speaking voice. ")
+            Else
+                sb.Append($"<Audio {v.Audio}> is the voice-timbre reference for {If(tagOf.ContainsKey(v.Who), tagOf(v.Who), v.Who)} {speakerOf(v.Who)}. ")
+            End If
+        Next
+        sb.Append(If(voices.Count > 0, "[reference generation + audio reference] ", "[reference generation] "))
+        sb.Append(p.Trim())
+        If subjects.Any(Function(x) x.Picture > 0) Then sb.Append(" Keep the people and places looking exactly like their reference pictures.")
+        For Each v In voices
+            sb.Append($" <Audio {v.Audio}>: reference - only its voice timbre and delivery, not its words.")
+        Next
+        If speakerOf.Count > 1 Then sb.Append(" Each speaker keeps their own voice: every line is spoken only by the speaker named before it.")
+        Return sb.ToString().Trim()
+    End Function
+
+    ''' <summary>The language of a spoken line, for its [Language] tag.</summary>
+    Private Function LanguageOf(words As String) As String
+        If Regex.IsMatch(words, "[Ͱ-Ͽἀ-῿]") Then Return "Greek"
+        If Regex.IsMatch(words, "[Ѐ-ӿ]") Then Return "Russian"
+        If Regex.IsMatch(words, "[぀-ヿ]") Then Return "Japanese"
+        If Regex.IsMatch(words, "[가-힯]") Then Return "Korean"
+        If Regex.IsMatch(words, "[一-鿿]") Then Return "Chinese"
+        If Regex.IsMatch(words, "[؀-ۿ]") Then Return "Arabic"
+        Return "English"
+    End Function
+
+    ''' <summary>A spoken line as MiniMax H3 wants it: only , . ? ! as punctuation, ending with one of them.</summary>
+    Private Function DialogueText(words As String) As String
+        Dim t = Regex.Replace(words.Trim(), "[;:…—–]+", ",")
+        t = Regex.Replace(t, "[^\p{L}\p{N}\s,.?!';]", "").Trim()
+        If t = "" Then Return "."
+        If Not ".?!".Contains(t(t.Length - 1)) Then t &= "."
+        Return t
     End Function
 
     ''' <summary>MP4 plays everywhere (iPhone too); keeps the original if ffmpeg is not available. The prompt file moves along.</summary>
