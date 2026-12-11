@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Drawing
 Imports System.IO
 Imports System.Linq
@@ -57,14 +57,7 @@ Public Class LoraForm
         AddHandler btnAdd.Click, Sub() AddFiles()
         AddHandler btnFolder.Click, Sub() ModelManagerForm.OpenFolder(LoraLibrary.Folder)
         AddHandler btnDel.Click, Sub() DeleteSelected()
-        AddHandler btnRead.Click, Sub()
-                                      For Each row As DataGridViewRow In grid.SelectedRows
-                                          Dim l = CType(row.Tag, UserLora)
-                                          Dim meta = LoraLibrary.ReadMetadata(l.FullPath)
-                                          row.Cells("trig").Value = meta.Triggers
-                                          If meta.Family <> "" Then row.Cells("family").Value = meta.Family
-                                      Next
-                                  End Sub
+        AddHandler btnRead.Click, Async Sub() Await ReadTriggersAsync(btnRead)
         AddHandler chkAll.CheckedChanged, Sub()
                                               SaveRows()
                                               Fill()
@@ -80,9 +73,64 @@ Public Class LoraForm
         Fill()
     End Sub
 
+    ''' <summary>
+    ''' ↻ Trigger words of the selected LoRAs (all of them when none is selected): from the file, then from Civitai for
+    ''' LoRAs that came from there. Many LoRAs (most video ones) have none: they work without any, and the user is told.
+    ''' </summary>
+    Private Async Function ReadTriggersAsync(btn As Button) As Task
+        Dim rows = If(grid.SelectedRows.Count > 0, grid.SelectedRows.Cast(Of DataGridViewRow)(), grid.Rows.Cast(Of DataGridViewRow)()).ToList()
+        If rows.Count = 0 Then Return
+        btn.Enabled = False
+        Cursor = Cursors.WaitCursor
+        Dim none As New List(Of String)()
+        Try
+            For Each row In rows
+                Dim l = CType(row.Tag, UserLora)
+                Dim meta = LoraLibrary.ReadMetadata(l.FullPath)
+                Dim triggers = meta.Triggers, family = meta.Family
+                ' from Civitai: the version is in the page link or the download link
+                Dim m = System.Text.RegularExpressions.Regex.Match(If(l.PageUrl, "") & " " & If(l.Url, ""), "(?:modelVersionId=|/api/download/models/)(\d+)")
+                If m.Success Then
+                    Try
+                        Dim cv = Await Civitai.GetVersionAsync(Long.Parse(m.Groups(1).Value), Threading.CancellationToken.None)
+                        If cv.Version IsNot Nothing Then
+                            If triggers = "" AndAlso cv.Version.TrainedWords.Count > 0 Then triggers = String.Join(", ", cv.Version.TrainedWords)
+                            Dim g = Civitai.GroupFor(cv.Version.BaseModel)
+                            If g.Family IsNot Nothing Then family = g.Family
+                        End If
+                    Catch
+                    End Try
+                End If
+                If triggers <> "" Then row.Cells("trig").Value = triggers Else none.Add(l.Name)
+                If family <> "" Then SetFamilyCell(row, family)
+            Next
+            SaveRows()
+        Finally
+            Cursor = Cursors.Default
+            btn.Enabled = True
+        End Try
+        If none.Count > 0 Then
+            Localizer.Box(Me, Localizer.T("No trigger words for:") & vbCrLf & "  " & String.Join(vbCrLf & "  ", none) & vbCrLf & vbCrLf &
+                          Localizer.T("Their makers didn't set any: these LoRAs work without trigger words. Leave the box empty, or write your own words if a LoRA's page suggests some."),
+                          "LoRA", MessageBoxButtons.OK, MessageBoxIcon.Information)
+        End If
+    End Function
+
+    ''' <summary>Shows a family in the "For model" list, adding it when the list doesn't have it.</summary>
+    Private Sub SetFamilyCell(row As DataGridViewRow, family As String)
+        Dim col = CType(grid.Columns("family"), DataGridViewComboBoxColumn)
+        Dim shown = If(family = "", Localizer.T("(any)"), family)
+        If Not col.Items.Contains(shown) Then col.Items.Add(shown)
+        row.Cells("family").Value = shown
+    End Sub
+
     Private Sub Fill()
         grid.Rows.Clear()
         Dim list = If(chkAll.Checked OrElse String.IsNullOrEmpty(_family), LoraLibrary.All(), LoraLibrary.ForFamily(_family))
+        Dim col = CType(grid.Columns("family"), DataGridViewComboBoxColumn)
+        For Each l In list
+            If l.Family <> "" AndAlso Not col.Items.Contains(l.Family) Then col.Items.Add(l.Family)
+        Next
         For Each l In list
             Dim i = grid.Rows.Add(l.Enabled, l.Name, If(l.Family = "", Localizer.T("(any)"), l.Family), l.Triggers, l.Weight.ToString("0.##", Globalization.CultureInfo.InvariantCulture))
             grid.Rows(i).Tag = l

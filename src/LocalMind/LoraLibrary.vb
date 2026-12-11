@@ -88,6 +88,11 @@ Public Module LoraLibrary
                 _items.Add(New UserLora With {.Name = n, .Extension = Path.GetExtension(f), .Family = meta.Family, .Triggers = meta.Triggers})
                 changed = True
             Next
+            ' (a LoRA from Civitai whose family wasn't set: its base model tells it)
+            For Each x In _items.Where(Function(i) String.IsNullOrEmpty(i.Family) AndAlso Not String.IsNullOrEmpty(i.BaseModel))
+                Dim fam = Civitai.GroupFor(x.BaseModel).Family
+                If Not String.IsNullOrEmpty(fam) Then x.Family = fam : changed = True
+            Next
             Dim gone = _items.RemoveAll(Function(x) Not File.Exists(x.FullPath))
             If changed OrElse gone > 0 Then SaveLocked()
             Return _items.OrderBy(Function(x) x.Name, StringComparer.OrdinalIgnoreCase).ToList()
@@ -185,6 +190,7 @@ Public Module LoraLibrary
         If t.Contains("qwen") AndAlso t.Contains("edit") Then Return "Qwen-Image-Edit"
         If t.Contains("qwen") Then Return "Qwen-Image"
         If t.Contains("z-image") OrElse t.Contains("z_image") OrElse t.Contains("zimage") Then Return "Z-Image"
+        If t.Contains("minimax") OrElse t.Contains("mmh3") OrElse Text.RegularExpressions.Regex.IsMatch(t, "(^|[-_ .])h3([-_ .]|$)") Then Return "MiniMax-H3"
         If t.Contains("wan") Then Return "Wan"
         If t.Contains("ltx") Then Return "LTX"
         If t.Contains("anima") Then Return "Anima"
@@ -196,7 +202,7 @@ Public Module LoraLibrary
 
     Public ReadOnly Property Families As String()
         Get
-            Return {"", "Z-Image", "FLUX.1", "FLUX.1-Kontext", "FLUX.2", "Qwen-Image", "Qwen-Image-Edit", "Krea", "Anima", "SDXL", "SD1.5", "Wan", "LTX"}
+            Return {"", "Z-Image", "FLUX.1", "FLUX.1-Kontext", "FLUX.2", "Qwen-Image", "Qwen-Image-Edit", "Krea", "Anima", "SDXL", "SD1.5", "Wan", "LTX", "LTX-2.5", "MiniMax-H3"}
         End Get
     End Property
 End Module

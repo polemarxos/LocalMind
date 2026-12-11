@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.26.56
+
+### Fixed
+- **Black videos and pictures with LoRAs.** A result that comes out all black while LoRAs are on is now noticed. It is
+  made once more with the LoRAs applied while the model runs, instead of merged into its 8-bit weights
+  (--lora-apply-mode forward). If it is still black, LocalMind says which LoRAs were on and suggests lower strengths,
+  instead of showing a black video. Both cases go to the error log.
+- **"For model" showed (any) for MiniMax H3 and LTX-2.5 LoRAs.** The list now has both, and a Civitai LoRA whose family
+  was missing gets it from its base model.
+- **Read trigger words again.** It now also asks Civitai for LoRAs that came from there, and reads all LoRAs when none
+  is selected. When a LoRA has no trigger words (most video LoRAs, including the three recommended ones), it says so:
+  they work without any.
+
 ## 2.26.55
 
 ### Changed
