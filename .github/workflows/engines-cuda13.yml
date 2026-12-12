@@ -93,7 +93,9 @@ jobs:
           } else { Write-Host "dumpbin not found: DLL check skipped" }
           Copy-Item ggml/LICENSE "$bin\ggml.txt"
           Copy-Item LICENSE "$bin\stable-diffusion.cpp.txt"
-          7z a "sd-$env:TAG-bin-win-cuda13-x64.zip" "$bin\*"
+          # (the run number in the name: a rebuild of the same engine version is a new download, so a PC that skipped a
+          #  broken build of it tries the fixed one)
+          7z a "sd-$env:TAG-r$env:GITHUB_RUN_NUMBER-bin-win-cuda13-x64.zip" "$bin\*"
 
       - uses: actions/upload-artifact@v6
         with:
