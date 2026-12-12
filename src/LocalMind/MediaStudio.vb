@@ -1228,6 +1228,14 @@ Public Module MediaStudio
             Else
                 req.Outputs = New List(Of String) From {out}
             End If
+            ' (every picture/video job, also the ones that "worked": diagnostics show its LoRA lines, warnings and end —
+            '  a black video is no failure, but its engine output tells why)
+            Try
+                File.WriteAllText(Path.Combine(AppPaths.Roaming, "engine-last-job.log"),
+                                  DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") & " · exit " & code & Environment.NewLine &
+                                  exe & " " & a.ToString() & Environment.NewLine & Environment.NewLine & log.ToString())
+            Catch
+            End Try
             If code <> 0 OrElse Not File.Exists(out) Then
                 Try
                     File.WriteAllText(Path.Combine(AppPaths.Roaming, "engine-last.log"), exe & " " & a.ToString() & Environment.NewLine & Environment.NewLine & log.ToString())

@@ -28,6 +28,35 @@ Public NotInheritable Class DiagnosticsReport
         Dim fails = FailureLog.LastEntries(4, newestFirst:=True)
         sb.AppendLine(If(String.IsNullOrWhiteSpace(fails), "  (none)", fails.TrimEnd()))
 
+        ' 🎬 the last picture/video job, even when it "worked" (a black or wrong result is no failure): when, the
+        ' command, the engine's lines about LoRAs, its warnings and errors, and how it ended
+        Section(sb, "Last picture/video job")
+        Try
+            Dim jf = Path.Combine(AppPaths.Roaming, "engine-last-job.log")
+            If Not File.Exists(jf) Then
+                sb.AppendLine("  (none yet)")
+            Else
+                Dim all = File.ReadAllLines(jf).Select(Function(l) l.TrimEnd()).ToList()
+                Dim body = all.Skip(3).Where(Function(l) l.Trim() <> "" AndAlso Not l.Contains("|#") AndAlso Not l.Contains("|=")).ToList()
+                sb.AppendLine("  " & all(0))
+                If all.Count > 1 Then sb.AppendLine("  Command: " & If(all(1).Length > 1500, all(1).Substring(0, 1500) & "…", all(1)))
+                Dim pick = Function(title As String, rows As IEnumerable(Of String), max As Integer)
+                               Dim l = rows.Distinct().ToList()
+                               If l.Count = 0 Then Return 0
+                               sb.AppendLine("  " & title & ":")
+                               For Each x In l.Skip(Math.Max(0, l.Count - max))
+                                   sb.AppendLine("    " & x.Trim())
+                               Next
+                               Return l.Count
+                           End Function
+                pick("LoRA lines", body.Where(Function(l) l.IndexOf("lora", StringComparison.OrdinalIgnoreCase) >= 0), 25)
+                pick("Warnings and errors", body.Where(Function(l) l.Contains("[W]") OrElse l.Contains("[E]") OrElse l.IndexOf("nan", StringComparison.OrdinalIgnoreCase) >= 0 AndAlso System.Text.RegularExpressions.Regex.IsMatch(l, "\bnan\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)), 20)
+                pick("End", body.Skip(Math.Max(0, body.Count - 20)), 20)
+            End If
+        Catch ex As Exception
+            sb.AppendLine("  (could not read: " & ex.Message & ")")
+        End Try
+
         Section(sb, "PC")
         Try
             Dim hw = HardwareInfo.Current()

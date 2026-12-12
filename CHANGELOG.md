@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.60
+
+### Added
+- **Diagnostics show the last picture/video job, even one that "worked".** A black or wrong result isn't a failure, so
+  it never reached the error log. Copy diagnostics now has a "Last picture/video job" section: when it ran, the
+  command, the engine's lines about LoRAs, its warnings and errors, and its last lines.
+
 ## 2.26.59
 
 ### Fixed
