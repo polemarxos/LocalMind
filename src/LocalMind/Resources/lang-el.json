@@ -1516,5 +1516,16 @@
 "Changelog ↗": "Αλλαγές ↗",
 "Report a problem ↗": "Αναφορά προβλήματος ↗",
 "Copy details": "Αντιγραφή στοιχείων",
-"from picture {0}": "από την εικόνα {0}"
+"from picture {0}": "από την εικόνα {0}",
+"today": "σήμερα",
+"yesterday": "χθες",
+"{0} days ago": "πριν από {0} ημέρες",
+"released {0}": "κυκλοφόρησε {0}",
+"{0} is out ({1})": "κυκλοφόρησε το {0} ({1})",
+"its CUDA 13 build follows within a day": "η έκδοση CUDA 13 ακολουθεί μέσα σε μία ημέρα",
+"not installed yet": "δεν έχει εγκατασταθεί ακόμα",
+"History": "Ιστορικό",
+"Update history": "Ιστορικό ενημερώσεων",
+"Nothing has been updated yet.": "Δεν έχει ενημερωθεί τίποτα ακόμα.",
+"installed, used after a restart": "εγκαταστάθηκε, χρησιμοποιείται μετά από επανεκκίνηση"
 }

@@ -191,6 +191,39 @@ Partial Class MainForm
             ' (pandoc isn't updated here: only its version)
             Dim pandoc = versionOf(EngineHistory.InstalledVersions(), "pandoc")
             stepTo("pandoc", If(pandoc = "", UpdatesForm.StepState.Skipped, UpdatesForm.StepState.UpToDate), If(pandoc = "", Localizer.T("not installed"), pandoc))
+            ' 📅 when each engine's project last put out a version, and whether a newer one is out than the one here
+            ' ("stable-diffusion.cpp released master-1240 today: its CUDA 13 build follows within a day")
+            Try
+                Dim nowInstalled = EngineHistory.InstalledVersions()
+                Dim lookups As New List(Of Task)()
+                For Each k In {("llama", "llama"), ("sd", "stable-diffusion"), ("whisper", "whisper"), ("pandoc", "pandoc")}
+                    Dim st As (State As UpdatesForm.StepState, Detail As String) = Nothing
+                    SyncLock states
+                        If Not states.TryGetValue(k.Item1, st) Then Continue For
+                    End SyncLock
+                    If st.State <> UpdatesForm.StepState.UpToDate AndAlso st.State <> UpdatesForm.StepState.Updated Then Continue For
+                    Dim kv = nowInstalled.FirstOrDefault(Function(x) x.Key.IndexOf(k.Item2, StringComparison.OrdinalIgnoreCase) >= 0)
+                    If kv.Key Is Nothing Then Continue For
+                    Dim key = k.Item1, before = st
+                    Dim line As New EngineChanges.EngineLine With {.Name = kv.Key, .Version = kv.Value}
+                    lookups.Add(Task.Run(Async Function() As Task
+                                             Dim up = Await EngineChanges.NewestAsync(line, CancellationToken.None)
+                                             If up Is Nothing Then Return
+                                             Dim u = up.Value
+                                             If u.Installed Then
+                                                 stepTo(key, before.State, before.Detail & "  ·  " & String.Format(Localizer.T("released {0}"), EngineChanges.Age(u.Published)))
+                                             Else
+                                                 ' (LocalMind's own CUDA 13 builds — "-r8" at the end — follow the project's release)
+                                                 Dim ours = System.Text.RegularExpressions.Regex.IsMatch(kv.Value, "-r\d+\b")
+                                                 stepTo(key, UpdatesForm.StepState.Newer,
+                                                        Strip(kv.Value) & "  ·  " & String.Format(Localizer.T("{0} is out ({1})"), u.Tag, EngineChanges.Age(u.Published)) &
+                                                        If(ours, " — " & Localizer.T("its CUDA 13 build follows within a day"), " — " & Localizer.T("not installed yet")))
+                                             End If
+                                         End Function))
+                Next
+                Await Task.WhenAll(lookups)
+            Catch
+            End Try
             s.LastEngineCheck = DateTime.Now
             ' 🔧 what changed, said even in the quiet daily round (e.g. to try LoRAs again on a new engine)
             Dim engAfter = EngineHistory.InstalledVersions()
@@ -199,6 +232,7 @@ Partial Class MainForm
                 engBefore.TryGetValue(kv.Key, was)
                 If Strip(was) <> Strip(kv.Value) Then
                     engChanged.Add($"{kv.Key}: {If(Strip(was) = "", "—", Strip(was))} → {Strip(kv.Value)}")
+                    UpdateHistory.Add(engChanged.Last())
                     If Strip(was) <> "" Then oldOf(kv.Key) = Strip(was)
                 End If
             Next
@@ -341,6 +375,7 @@ Partial Class MainForm
                                                        progress?.Invoke(String.Format(Localizer.T("downloading {0}…"), info.Tag) & $" {p}%")
                                                    End Sub, CancellationToken.None)
         _updatedExe = exe
+        UpdateHistory.Add($"LocalMind: {Updater.CurrentVersion.ToString(3)} → {info.Tag.TrimStart("v"c)} ({Localizer.T("installed, used after a restart")})")
         Me.Post(Sub() ShowRestartForUpdate(info.Tag))
         Return "LocalMind " & info.Tag
     End Function

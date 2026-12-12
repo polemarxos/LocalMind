@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Linq
@@ -24,6 +24,8 @@ Public Class UpdatesForm
         Updated
         Skipped
         Failed
+        ''' <summary>A newer version is out than the one installed (not installed yet).</summary>
+        Newer
     End Enum
 
     Private Class Row
@@ -47,7 +49,7 @@ Public Class UpdatesForm
 
     Public Sub New()
         Text = Localizer.T("Updates")
-        Size = New Size(800, 470)
+        Size = New Size(840, 480)
         MinimumSize = New Size(640, 380)
         StartPosition = FormStartPosition.Manual
         ShowInTaskbar = False
@@ -61,8 +63,8 @@ Public Class UpdatesForm
 
         Dim grid As New TableLayoutPanel() With {.AutoSize = True, .ColumnCount = 4, .Margin = New Padding(4, 10, 0, 0)}
         grid.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 30))
-        grid.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 300))
-        grid.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 300))
+        grid.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 290))
+        grid.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 340))
         grid.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         For Each k In StepKeys
             Dim icon = Theme.MakeLabel("○", dim_:=True)
@@ -72,7 +74,7 @@ Public Class UpdatesForm
             name.Margin = New Padding(0, 7, 8, 5)
             Dim detail = Theme.MakeLabel(Localizer.T("waiting"), dim_:=True)
             detail.Margin = New Padding(0, 7, 8, 5)
-            detail.MaximumSize = New Size(292, 0)
+            detail.MaximumSize = New Size(330, 0)
             Dim cell As New Panel() With {.AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .Margin = New Padding(0, 4, 0, 0)}
             grid.Controls.AddRange({icon, name, detail, cell})
             _rows(k) = New Row With {.Icon = icon, .Detail = detail, .LinkCell = cell}
@@ -88,6 +90,10 @@ Public Class UpdatesForm
         _ok = Theme.MakeButton(Localizer.T("Close"), primary:=True, width:=100)
         AddHandler _ok.Click, Sub() Close()
         buttons.Controls.Add(_ok)
+        ' 📜 what was updated, and when (also the updates installed at start)
+        Dim history = Theme.MakeButton(Localizer.T("History"), width:=100)
+        AddHandler history.Click, Sub() ShowHistory()
+        buttons.Controls.Add(history)
         AcceptButton = _ok
         CancelButton = _ok
         Controls.Add(_t)
@@ -143,9 +149,10 @@ Public Class UpdatesForm
             Case StepState.Updated : row.Icon.Text = "⬆" : row.Icon.ForeColor = Theme.CGood
             Case StepState.Skipped : row.Icon.Text = "–" : row.Icon.ForeColor = Theme.CDim
             Case StepState.Failed : row.Icon.Text = "⚠" : row.Icon.ForeColor = Theme.CWarn
+            Case StepState.Newer : row.Icon.Text = "●" : row.Icon.ForeColor = Theme.CAccent
         End Select
         If detail IsNot Nothing Then row.Detail.Text = detail.Replace(vbCr, " ").Replace(vbLf, " ")
-        row.Detail.ForeColor = If(state = StepState.Updated OrElse state = StepState.Busy, Theme.CText, Theme.CDim)
+        row.Detail.ForeColor = If(state = StepState.Updated OrElse state = StepState.Busy OrElse state = StepState.Newer, Theme.CText, Theme.CDim)
     End Sub
 
     Private Sub Spin(sender As Object, e As EventArgs)
@@ -209,6 +216,29 @@ Public Class UpdatesForm
         ' (room for the lists of changes)
         If changes IsNot Nothing AndAlso changes.Count > 0 Then Height = Math.Min(Screen.FromControl(Me).WorkingArea.Height - 40, Height + 200 * changes.Count)
         _ok.Text = "OK"
+    End Sub
+
+    Private Sub ShowHistory()
+        Dim lines = UpdateHistory.Recent()
+        Using f As New Form() With {.Text = Localizer.T("Update history"), .Size = New Size(760, 440), .StartPosition = FormStartPosition.CenterParent,
+                                    .ShowInTaskbar = False, .MinimizeBox = False}
+            Theme.ApplyForm(f)
+            Dim box As New TextBox() With {.Multiline = True, .ReadOnly = True, .ScrollBars = ScrollBars.Vertical, .Dock = DockStyle.Fill, .WordWrap = False,
+                                           .BackColor = Theme.CRaised, .ForeColor = Theme.CText, .BorderStyle = BorderStyle.None, .Font = New Font("Consolas", 9.5!),
+                                           .Text = If(lines.Count = 0, Localizer.T("Nothing has been updated yet."), String.Join(Environment.NewLine, lines))}
+            Dim pad As New Panel() With {.Dock = DockStyle.Fill, .Padding = New Padding(14, 12, 14, 4)}
+            pad.Controls.Add(box)
+            Dim bar As New FlowLayoutPanel() With {.Dock = DockStyle.Bottom, .FlowDirection = FlowDirection.RightToLeft, .AutoSize = True, .Padding = New Padding(8)}
+            Dim ok = Theme.MakeButton("OK", primary:=True, width:=100)
+            AddHandler ok.Click, Sub() f.Close()
+            bar.Controls.Add(ok)
+            f.AcceptButton = ok
+            f.CancelButton = ok
+            f.Controls.Add(pad)
+            f.Controls.Add(bar)
+            box.SelectionStart = 0
+            f.ShowDialog(Me)
+        End Using
     End Sub
 
     Private Shared Function Link(text As String, url As String) As LinkLabel

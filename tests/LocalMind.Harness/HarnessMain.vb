@@ -206,6 +206,9 @@ Module HarnessMain
             Check(show(r3) = "=x.wav,=y.wav", "two voices for two people, nobody named: not guessed", show(r3))
             Dim r4 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember)(), New List(Of (Who As String, File As String)) From {("", "x.wav"), ("", "x.wav")})
             Check(show(r4) = "=x.wav", "the same voice once", show(r4))
+            ' 📅 how long ago an engine version came out
+            Check(EngineChanges.Age(DateTime.Now) = "today" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-1)) = "yesterday" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-3)) = "3 days ago",
+                  "release age: today / yesterday / 3 days ago")
             ' 📝 every result in the chat (picture, video, sound) has a Prompt button
             For Each link In {"![x](https://outputs.localmind/a.png)", "[v](https://outputs.localmind/b.mp4)", "[s](https://outputs.localmind/c.wav)"}
                 Dim h = MarkdownRenderer.ToHtml(link)

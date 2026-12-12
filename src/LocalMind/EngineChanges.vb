@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Linq
 Imports System.Net.Http
@@ -80,5 +80,43 @@ Public Module EngineChanges
         Catch
         End Try
         Return result
+    End Function
+    ''' <summary>
+    ''' The newest release of an engine's project on GitHub, and whether it is the version installed — to tell the user
+    ''' when, say, stable-diffusion.cpp put out a new version today. Nothing when unknown or GitHub can't be reached.
+    ''' </summary>
+    Public Async Function NewestAsync(e As EngineLine, ct As CancellationToken) As Task(Of (Tag As String, Published As DateTime, Installed As Boolean)?)
+        Dim n = Locate(e.Name, e.Version)
+        If n.Repo Is Nothing Then Return Nothing
+        Try
+            Using req As New HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{n.Repo}/releases/latest")
+                req.Headers.UserAgent.ParseAdd("LocalMind")
+                req.Headers.Accept.ParseAdd("application/vnd.github+json")
+                Using resp = Await _http.SendAsync(req, ct)
+                    If Not resp.IsSuccessStatusCode Then Return Nothing
+                    Dim j = JObject.Parse(Await resp.Content.ReadAsStringAsync(ct))
+                    Dim tag = j.Value(Of String)("tag_name")
+                    If String.IsNullOrEmpty(tag) Then Return Nothing
+                    Dim published = If(j.Value(Of DateTime?)("published_at"), DateTime.MinValue)
+                    ' (the same version: the tags match, or the installed one names the newest one's commit)
+                    Dim same = String.Equals(tag, n.Tag, StringComparison.OrdinalIgnoreCase) OrElse
+                               (n.Commit IsNot Nothing AndAlso n.Commit.Length >= 7 AndAlso tag.Contains(n.Commit)) OrElse
+                               String.Equals(tag.TrimStart("v"c), n.Tag.TrimStart("v"c), StringComparison.OrdinalIgnoreCase)
+                    Return (tag, published.ToLocalTime(), same)
+                End Using
+            End Using
+        Catch
+            Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>"today", "yesterday", "3 days ago", "on 2 Dec".</summary>
+    Public Function Age(d As DateTime) As String
+        If d = DateTime.MinValue Then Return ""
+        Dim days = (DateTime.Now.Date - d.Date).Days
+        If days <= 0 Then Return Localizer.T("today")
+        If days = 1 Then Return Localizer.T("yesterday")
+        If days < 31 Then Return String.Format(Localizer.T("{0} days ago"), days)
+        Return d.ToString("d MMM yyyy")
     End Function
 End Module

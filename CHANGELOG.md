@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.26.70
+
+### New
+- **When each engine came out, and when a newer one is out.** In the Updates window every engine line shows when its
+  version was released ("released today", "3 days ago"). When the project has put out a newer version that isn't
+  installed yet, the line is marked ● and says so ("master-1240 is out (today) — its CUDA 13 build follows within a
+  day").
+- **Update history.** Updates window → History lists every update LocalMind installed (itself and each engine,
+  including the ones installed at start) with its date and the old → new version. Kept in Data\Logs\updates.log.
+
+### Changed
+- **New CUDA 13 engines within a day.** The CUDA 13 build of stable-diffusion.cpp and whisper.cpp is now checked
+  every day instead of every Monday, and built only when the project has a version not built yet.
+
 ## 2.26.69
 
 ### Changed
