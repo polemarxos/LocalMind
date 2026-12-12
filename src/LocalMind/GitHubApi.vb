@@ -108,6 +108,30 @@ Public Module GitHubApi
         Return False
     End Function
 
+    ''' <summary>
+    ''' A plain sentence for a connection that failed: a firewall blocking LocalMind ("An attempt was made to access a
+    ''' socket in a way forbidden by its access permissions"), no internet, a timeout. Nothing = another error.
+    ''' </summary>
+    Public Function ConnectionProblem(ex As Exception) As String
+        Dim e = ex
+        Do While e IsNot Nothing
+            Dim se = TryCast(e, Net.Sockets.SocketException)
+            If se IsNot Nothing Then
+                Select Case se.SocketErrorCode
+                    Case Net.Sockets.SocketError.AccessDenied
+                        Return Localizer.T("Blocked by a firewall — allow LocalMind.exe to connect to the internet")
+                    Case Net.Sockets.SocketError.HostNotFound, Net.Sockets.SocketError.NetworkUnreachable, Net.Sockets.SocketError.HostUnreachable, Net.Sockets.SocketError.TryAgain
+                        Return Localizer.T("No internet connection")
+                    Case Net.Sockets.SocketError.TimedOut, Net.Sockets.SocketError.ConnectionRefused, Net.Sockets.SocketError.ConnectionReset
+                        Return Localizer.T("The server didn't answer — try again later")
+                End Select
+            End If
+            If TypeOf e Is TaskCanceledException OrElse TypeOf e Is TimeoutException Then Return Localizer.T("The server didn't answer — try again later")
+            e = e.InnerException
+        Loop
+        Return Nothing
+    End Function
+
     Private Function HeaderOf(resp As HttpResponseMessage, name As String) As String
         Dim values As IEnumerable(Of String) = Nothing
         If resp.Headers.TryGetValues(name, values) Then Return values.FirstOrDefault()

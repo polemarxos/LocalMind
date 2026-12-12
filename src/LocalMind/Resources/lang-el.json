@@ -1531,5 +1531,8 @@
 "GitHub's hourly limit was reached — checked again after {0}": "Συμπληρώθηκε το ωριαίο όριο του GitHub — νέος έλεγχος μετά τις {0}",
 "some checks wait for GitHub's hourly limit": "κάποιοι έλεγχοι περιμένουν το ωριαίο όριο του GitHub",
 "Hugging Face is busy — kept the saved list of {0} models": "Το Hugging Face είναι απασχολημένο — κρατήθηκε η αποθηκευμένη λίστα με {0} μοντέλα",
-"refreshed {0}": "ανανεώθηκε {0}"
+"refreshed {0}": "ανανεώθηκε {0}",
+"Blocked by a firewall — allow LocalMind.exe to connect to the internet": "Αποκλείστηκε από τείχος προστασίας — επιτρέψτε στο LocalMind.exe να συνδέεται στο internet",
+"No internet connection": "Δεν υπάρχει σύνδεση στο internet",
+"The server didn't answer — try again later": "Ο διακομιστής δεν απάντησε — δοκιμάστε ξανά αργότερα"
 }

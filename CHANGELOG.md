@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.73
+
+### Changed
+- **Connection problems said plainly in the Updates window.** "An attempt was made to access a socket in a way
+  forbidden by its access permissions" now reads "Blocked by a firewall — allow LocalMind.exe to connect to the
+  internet"; no internet and servers that don't answer are said the same way.
+
 ## 2.26.72
 
 ### Fixed

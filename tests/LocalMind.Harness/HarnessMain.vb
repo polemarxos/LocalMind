@@ -209,6 +209,8 @@ Module HarnessMain
             ' ⏳ GitHub's hourly limit is recognised, also inside another exception
             Check(GitHubApi.IsRateLimit(New Exception("x", New GitHubApi.RateLimitedException(DateTime.Now))) AndAlso Not GitHubApi.IsRateLimit(New Exception("403")),
                   "GitHub's hourly limit is told apart from a real failure")
+            Check(GitHubApi.ConnectionProblem(New Net.Http.HttpRequestException("x", New Net.Sockets.SocketException(10013))) IsNot Nothing AndAlso
+                  GitHubApi.ConnectionProblem(New Exception("other")) Is Nothing, "a firewall blocking LocalMind is said plainly")
             ' 📅 how long ago an engine version came out
             Check(EngineChanges.Age(DateTime.Now) = "today" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-1)) = "yesterday" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-3)) = "3 days ago",
                   "release age: today / yesterday / 3 days ago")

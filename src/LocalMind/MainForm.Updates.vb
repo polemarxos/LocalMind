@@ -107,8 +107,10 @@ Partial Class MainForm
                            If GitHubApi.IsRateLimit(ex) Then
                                stepTo(key, UpdatesForm.StepState.Later, ex.Message)
                            Else
-                               report.Add($"⚠ {name}: {ex.Message}")
-                               stepTo(key, UpdatesForm.StepState.Failed, ex.Message)
+                               ' (a firewall, no internet: said plainly, not as the socket error)
+                               Dim msg = If(GitHubApi.ConnectionProblem(ex), ex.Message)
+                               report.Add($"⚠ {name}: {msg}")
+                               stepTo(key, UpdatesForm.StepState.Failed, msg)
                            End If
                        End Sub
         ' (an engine's version from the list of installed ones: llama / stable-diffusion / whisper / ffmpeg)
@@ -262,7 +264,7 @@ Partial Class MainForm
             Catch ex As ModelCatalog.KeptListException
                 stepTo("list", UpdatesForm.StepState.Later, ex.Message)
             Catch ex As Exception
-                stepTo("list", UpdatesForm.StepState.Failed, ex.Message)
+                stepTo("list", UpdatesForm.StepState.Failed, If(GitHubApi.ConnectionProblem(ex), ex.Message))
             End Try
         Else
             Dim ageText As String = Nothing
