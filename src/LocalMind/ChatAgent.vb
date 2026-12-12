@@ -701,9 +701,14 @@ Public Module ChatAgent
 
     ''' <summary>A note when LoRAs had to be left out of the last picture or video.</summary>
     Private Function SkippedLorasNote() As String
+        Dim note = ""
         Dim l = MediaStudio.LastSkippedLoras
-        If l Is Nothing OrElse l.Count = 0 Then Return ""
-        Return vbCrLf & vbCrLf & "_⚠ " & String.Format(Localizer.T("Left out (not made for this model): {0}"), String.Join(", ", l)) & "_"
+        If l IsNot Nothing AndAlso l.Count > 0 Then note &= vbCrLf & vbCrLf & "_⚠ " & String.Format(Localizer.T("Left out (not made for this model): {0}"), String.Join(", ", l)) & "_"
+        Dim b = MediaStudio.LastInt8SkippedLoras
+        If b IsNot Nothing AndAlso b.Count > 0 Then
+            note &= vbCrLf & vbCrLf & "_⚠ " & String.Format(Localizer.T("Made without these LoRAs: {0}. With 8-bit (INT8) MiniMax H3 models every LoRA turns the video black — an engine bug. For LoRAs, use a GGUF MiniMax H3 model (e.g. 10Eros Max Ref2VA or HyperFlow H3 Flash)."), String.Join(", ", b)) & "_"
+        End If
+        Return note
     End Function
 
     Public Function EscapeAlt(s As String) As String

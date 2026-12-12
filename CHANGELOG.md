@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.61
+
+### Changed
+- **No LoRAs with 8-bit MiniMax H3 models.** With INT8 (ConvRot) MiniMax H3 models, every LoRA turns the video black
+  in the current engine — at any strength, merged or applied while running — while the same LoRAs work with GGUF
+  MiniMax H3 models. The video is now made without the LoRAs, and the answer says so and suggests a GGUF model. The
+  "applied while running" setting from 2.26.59 is removed again, since it didn't help.
+
 ## 2.26.60
 
 ### Added
