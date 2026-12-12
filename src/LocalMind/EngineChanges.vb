@@ -59,24 +59,17 @@ Public Module EngineChanges
         Dim n = Locate(e.Name, e.Version), o = Locate(e.Name, e.OldVersion)
         If n.Repo Is Nothing OrElse o.Repo Is Nothing OrElse o.Commit = n.Commit Then Return result
         Try
-            Using req As New HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{n.Repo}/compare/{o.Commit}...{n.Commit}")
-                req.Headers.UserAgent.ParseAdd("LocalMind")
-                req.Headers.Accept.ParseAdd("application/vnd.github+json")
-                Using resp = Await _http.SendAsync(req, ct)
-                    If Not resp.IsSuccessStatusCode Then Return result
-                    Dim j = JObject.Parse(Await resp.Content.ReadAsStringAsync(ct))
-                    Dim commits = TryCast(j("commits"), JArray)
-                    If commits Is Nothing Then Return result
-                    For Each c In commits.Reverse()
-                        Dim msg = If(c("commit")?.Value(Of String)("message"), "").Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
-                        If String.IsNullOrWhiteSpace(msg) OrElse msg.StartsWith("Merge ") Then Continue For
-                        result.Add(msg.Trim())
-                        If result.Count >= max Then Exit For
-                    Next
-                    Dim total = j.Value(Of Integer?)("total_commits")
-                    If total.HasValue AndAlso total.Value > result.Count Then result.Add(String.Format(Localizer.T("…{0} changes in all"), total.Value))
-                End Using
-            End Using
+            Dim j = JObject.Parse(Await GitHubApi.GetTextAsync($"https://api.github.com/repos/{n.Repo}/compare/{o.Commit}...{n.Commit}", ct))
+            Dim commits = TryCast(j("commits"), JArray)
+            If commits Is Nothing Then Return result
+            For Each c In commits.Reverse()
+                Dim msg = If(c("commit")?.Value(Of String)("message"), "").Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
+                If String.IsNullOrWhiteSpace(msg) OrElse msg.StartsWith("Merge ") Then Continue For
+                result.Add(msg.Trim())
+                If result.Count >= max Then Exit For
+            Next
+            Dim total = j.Value(Of Integer?)("total_commits")
+            If total.HasValue AndAlso total.Value > result.Count Then result.Add(String.Format(Localizer.T("…{0} changes in all"), total.Value))
         Catch
         End Try
         Return result
@@ -89,22 +82,15 @@ Public Module EngineChanges
         Dim n = Locate(e.Name, e.Version)
         If n.Repo Is Nothing Then Return Nothing
         Try
-            Using req As New HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{n.Repo}/releases/latest")
-                req.Headers.UserAgent.ParseAdd("LocalMind")
-                req.Headers.Accept.ParseAdd("application/vnd.github+json")
-                Using resp = Await _http.SendAsync(req, ct)
-                    If Not resp.IsSuccessStatusCode Then Return Nothing
-                    Dim j = JObject.Parse(Await resp.Content.ReadAsStringAsync(ct))
-                    Dim tag = j.Value(Of String)("tag_name")
-                    If String.IsNullOrEmpty(tag) Then Return Nothing
-                    Dim published = If(j.Value(Of DateTime?)("published_at"), DateTime.MinValue)
-                    ' (the same version: the tags match, or the installed one names the newest one's commit)
-                    Dim same = String.Equals(tag, n.Tag, StringComparison.OrdinalIgnoreCase) OrElse
-                               (n.Commit IsNot Nothing AndAlso n.Commit.Length >= 7 AndAlso tag.Contains(n.Commit)) OrElse
-                               String.Equals(tag.TrimStart("v"c), n.Tag.TrimStart("v"c), StringComparison.OrdinalIgnoreCase)
-                    Return (tag, published.ToLocalTime(), same)
-                End Using
-            End Using
+            Dim j = JObject.Parse(Await GitHubApi.GetTextAsync($"https://api.github.com/repos/{n.Repo}/releases/latest", ct))
+            Dim tag = j.Value(Of String)("tag_name")
+            If String.IsNullOrEmpty(tag) Then Return Nothing
+            Dim published = If(j.Value(Of DateTime?)("published_at"), DateTime.MinValue)
+            ' (the same version: the tags match, or the installed one names the newest one's commit)
+            Dim same = String.Equals(tag, n.Tag, StringComparison.OrdinalIgnoreCase) OrElse
+                       (n.Commit IsNot Nothing AndAlso n.Commit.Length >= 7 AndAlso tag.Contains(n.Commit)) OrElse
+                       String.Equals(tag.TrimStart("v"c), n.Tag.TrimStart("v"c), StringComparison.OrdinalIgnoreCase)
+            Return (tag, published.ToLocalTime(), same)
         Catch
             Return Nothing
         End Try

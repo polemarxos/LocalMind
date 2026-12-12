@@ -47,30 +47,23 @@ Public Module ExternalTools
         Dim urls As List(Of (Url As String, Size As Long)) = Nothing
         Dim tag As String = Nothing
 
-        Using req As New HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{p.Repo}/releases?per_page=15")
-            req.Headers.UserAgent.ParseAdd("LocalMind/" & Updater.CurrentVersion.ToString())
-            req.Headers.Accept.ParseAdd("application/vnd.github+json")
-            Using resp = Await Downloader.Http.SendAsync(req, ct)
-                resp.EnsureSuccessStatusCode()
-                For Each rel In JArray.Parse(Await resp.Content.ReadAsStringAsync(ct))
-                    If rel.Value(Of Boolean)("draft") Then Continue For
-                    Dim assets = CType(rel("assets"), JArray)
-                    Dim found As New List(Of (Url As String, Size As Long))
-                    For Each r In rx
-                        Dim a = assets.FirstOrDefault(Function(x) r.IsMatch(x.Value(Of String)("name")))
-                        If a Is Nothing Then Exit For
-                        found.Add((a.Value(Of String)("browser_download_url"), a.Value(Of Long)("size")))
-                    Next
-                    If found.Count = rx.Length Then
-                        urls = found
-                        tag = rel.Value(Of String)("tag_name")
-                        ' LocalMind's own engine builds keep one release tag: the zip name tells the version
-                        If tag.StartsWith("engines-", StringComparison.Ordinal) Then tag &= "/" & Path.GetFileName(New Uri(found(0).Url).LocalPath)
-                        Exit For
-                    End If
-                Next
-            End Using
-        End Using
+        For Each rel In JArray.Parse(Await GitHubApi.GetTextAsync($"https://api.github.com/repos/{p.Repo}/releases?per_page=15", ct))
+            If rel.Value(Of Boolean)("draft") Then Continue For
+            Dim assets = CType(rel("assets"), JArray)
+            Dim found As New List(Of (Url As String, Size As Long))
+            For Each r In rx
+                Dim a = assets.FirstOrDefault(Function(x) r.IsMatch(x.Value(Of String)("name")))
+                If a Is Nothing Then Exit For
+                found.Add((a.Value(Of String)("browser_download_url"), a.Value(Of Long)("size")))
+            Next
+            If found.Count = rx.Length Then
+                urls = found
+                tag = rel.Value(Of String)("tag_name")
+                ' LocalMind's own engine builds keep one release tag: the zip name tells the version
+                If tag.StartsWith("engines-", StringComparison.Ordinal) Then tag &= "/" & Path.GetFileName(New Uri(found(0).Url).LocalPath)
+                Exit For
+            End If
+        Next
         If urls Is Nothing Then Throw New Exception($"No Windows build of {p.Name} ({p.Flavor}) found in the latest releases of {p.Repo}.")
         If onlyIfNewer AndAlso FindExe(p) IsNot Nothing AndAlso tag = InstalledTag(p) Then Return tag
         ' (a version that failed on this PC before and was swapped back: wait for the next one)

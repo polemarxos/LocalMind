@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.71
+
+### Fixed
+- **"GitHub API rate limit" / "403 (rate limit exceeded)" in Check for updates.** Without an account GitHub allows
+  60 questions an hour, and every check — at every start too — used several. Now each answer is kept: asked again
+  within 2 minutes it is used as it is, and after that GitHub is asked only "has it changed?", which doesn't count
+  towards the limit. If the limit is reached anyway, the last answer is used; only when there is none the line shows
+  ⏳ with the time it will be checked again, instead of a failure.
+
 ## 2.26.70
 
 ### New

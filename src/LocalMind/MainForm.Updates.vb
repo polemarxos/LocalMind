@@ -102,6 +102,15 @@ Partial Class MainForm
                          End SyncLock
                          If ui IsNot Nothing AndAlso Not ui.IsDisposed Then ui.SetStep(key, st, detail)
                      End Sub
+        ' (GitHub's hourly limit is not a failure: that line is checked again later)
+        Dim failStep = Sub(key As String, name As String, ex As Exception)
+                           If GitHubApi.IsRateLimit(ex) Then
+                               stepTo(key, UpdatesForm.StepState.Later, ex.Message)
+                           Else
+                               report.Add($"⚠ {name}: {ex.Message}")
+                               stepTo(key, UpdatesForm.StepState.Failed, ex.Message)
+                           End If
+                       End Sub
         ' (an engine's version from the list of installed ones: llama / stable-diffusion / whisper / ffmpeg)
         Dim versionOf = Function(all As Dictionary(Of String, String), word As String) As String
                             Return String.Join(", ", all.Where(Function(kv) kv.Key.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0).Select(Function(kv) Strip(kv.Value)))
@@ -120,6 +129,8 @@ Partial Class MainForm
                                                                         String.Format(Localizer.T("{0} installed — restart to use it"), r)))
                     ElseIf r IsNot Nothing Then
                         stepTo("app", UpdatesForm.StepState.Updated, String.Format(Localizer.T("{0} is available"), r))
+                    ElseIf Updater.LastLimit IsNot Nothing Then
+                        stepTo("app", UpdatesForm.StepState.Later, Updater.CurrentVersion.ToString(3) & "  ·  " & Updater.LastLimit)
                     Else
                         stepTo("app", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} — up to date"), Updater.CurrentVersion.ToString(3)))
                     End If
@@ -128,8 +139,7 @@ Partial Class MainForm
                     stepTo("app", UpdatesForm.StepState.Skipped, "")
                 End If
             Catch ex As Exception
-                report.Add("⚠ LocalMind: " & ex.Message)
-                stepTo("app", UpdatesForm.StepState.Failed, ex.Message)
+                failStep("app", "LocalMind", ex)
             End Try
         Else
             stepTo("app", UpdatesForm.StepState.Skipped, Localizer.T("not checked (Settings)"))
@@ -165,8 +175,7 @@ Partial Class MainForm
                     stepTo("llama", UpdatesForm.StepState.Skipped, Localizer.T("not used (another chat backend)"))
                 End If
             Catch ex As Exception
-                report.Add("⚠ llama.cpp: " & ex.Message)
-                stepTo("llama", UpdatesForm.StepState.Failed, ex.Message)
+                failStep("llama", "llama.cpp", ex)
             End Try
             For Each u In {("sd", "stable-diffusion", "stable-diffusion.cpp", CType(Function(st As Action(Of String)) If(s.EnableImages, MediaStudio.UpdateEngineAsync(st, CancellationToken.None), Task.CompletedTask), Func(Of Action(Of String), Task))),
                            ("whisper", "whisper", "whisper.cpp", CType(Function(st As Action(Of String)) Voice.UpdateWhisperAsync(st, CancellationToken.None), Func(Of Action(Of String), Task))),
@@ -184,8 +193,7 @@ Partial Class MainForm
                                   End Sub)
                     finish(key, u.Item2)
                 Catch ex As Exception
-                    report.Add($"⚠ {u.Item3}: {ex.Message}")
-                    stepTo(key, UpdatesForm.StepState.Failed, ex.Message)
+                    failStep(key, u.Item3, ex)
                 End Try
             Next
             ' (pandoc isn't updated here: only its version)
@@ -300,11 +308,12 @@ Partial Class MainForm
                 If line.OldVersion IsNot Nothing AndAlso k.Item1 <> "ffmpeg" Then changes.Add((kv.Key, line))
             Next
             Dim failed = states.Values.Where(Function(x) x.State = UpdatesForm.StepState.Failed).Count()
+            Dim later = states.Values.Where(Function(x) x.State = UpdatesForm.StepState.Later).Count()
             Dim title = "LocalMind " & Updater.CurrentVersion.ToString(3) & "  —  " &
                         If(_updatedExe IsNot Nothing, Localizer.T("a new version is installed: restart to use it"),
                         If(appLine IsNot Nothing, String.Format(Localizer.T("{0} is available"), appLine),
                         If(engChanged.Count > 0, String.Format(Localizer.T("{0} engine(s) updated"), engChanged.Count),
-                        If(failed > 0, Localizer.T("some checks failed"), Localizer.T("everything is up to date")))))
+                        If(failed > 0, Localizer.T("some checks failed"), If(later > 0, Localizer.T("some checks wait for GitHub's hourly limit"), Localizer.T("everything is up to date"))))))
             Dim note = If(Not manual OrElse engChanged.Count > 0,
                           Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked."),
                           If(modelUpdates IsNot Nothing AndAlso modelUpdates.Count > 0, Localizer.T("To choose which models to update: Models → Model updates."), ""))

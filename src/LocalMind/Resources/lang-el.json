@@ -1527,5 +1527,7 @@
 "History": "Ιστορικό",
 "Update history": "Ιστορικό ενημερώσεων",
 "Nothing has been updated yet.": "Δεν έχει ενημερωθεί τίποτα ακόμα.",
-"installed, used after a restart": "εγκαταστάθηκε, χρησιμοποιείται μετά από επανεκκίνηση"
+"installed, used after a restart": "εγκαταστάθηκε, χρησιμοποιείται μετά από επανεκκίνηση",
+"GitHub's hourly limit was reached — checked again after {0}": "Συμπληρώθηκε το ωριαίο όριο του GitHub — νέος έλεγχος μετά τις {0}",
+"some checks wait for GitHub's hourly limit": "κάποιοι έλεγχοι περιμένουν το ωριαίο όριο του GitHub"
 }

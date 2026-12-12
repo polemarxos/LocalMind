@@ -26,6 +26,8 @@ Public Class UpdatesForm
         Failed
         ''' <summary>A newer version is out than the one installed (not installed yet).</summary>
         Newer
+        ''' <summary>Not checked now (GitHub's hourly limit): checked again later.</summary>
+        Later
     End Enum
 
     Private Class Row
@@ -150,6 +152,7 @@ Public Class UpdatesForm
             Case StepState.Skipped : row.Icon.Text = "–" : row.Icon.ForeColor = Theme.CDim
             Case StepState.Failed : row.Icon.Text = "⚠" : row.Icon.ForeColor = Theme.CWarn
             Case StepState.Newer : row.Icon.Text = "●" : row.Icon.ForeColor = Theme.CAccent
+            Case StepState.Later : row.Icon.Text = "⏳" : row.Icon.ForeColor = Theme.CDim
         End Select
         If detail IsNot Nothing Then row.Detail.Text = detail.Replace(vbCr, " ").Replace(vbLf, " ")
         row.Detail.ForeColor = If(state = StepState.Updated OrElse state = StepState.Busy OrElse state = StepState.Newer, Theme.CText, Theme.CDim)

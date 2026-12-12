@@ -37,34 +37,36 @@ Public Module Updater
         End Get
     End Property
 
+    ''' <summary>Set when the last check couldn't ask GitHub (its hourly limit): what to tell the user.</summary>
+    Public Property LastLimit As String
+
     ''' <summary>Returns update info when a newer release exists, otherwise Nothing.</summary>
     Public Async Function CheckAsync(ct As CancellationToken) As Task(Of UpdateInfo)
-        Using req As New HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repo}/releases/latest")
-            req.Headers.UserAgent.ParseAdd("LocalMind/" & CurrentVersion.ToString())
-            req.Headers.Accept.ParseAdd("application/vnd.github+json")
-            Using cts = CancellationTokenSource.CreateLinkedTokenSource(ct)
-                cts.CancelAfter(TimeSpan.FromSeconds(20))
-                Using resp = Await Downloader.Http.SendAsync(req, cts.Token)
-                    If Not resp.IsSuccessStatusCode Then Return Nothing
-                    Dim o = JObject.Parse(Await resp.Content.ReadAsStringAsync(cts.Token))
-                    Dim tag = o.Value(Of String)("tag_name")
-                    Dim v As Version = Nothing
-                    If tag Is Nothing OrElse Not Version.TryParse(tag.TrimStart("v"c, "V"c), v) Then Return Nothing
-                    v = New Version(v.Major, v.Minor, Math.Max(0, v.Build))
-                    If v <= CurrentVersion Then Return Nothing
-                    Dim asset = CType(o("assets"), JArray).FirstOrDefault(
-                        Function(a) a.Value(Of String)("name").EndsWith(".zip", StringComparison.OrdinalIgnoreCase) OrElse
-                                    a.Value(Of String)("name").EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                    Return New UpdateInfo With {
-                        .Version = v, .Tag = tag,
-                        .Notes = o.Value(Of String)("body"),
-                        .ZipUrl = asset?.Value(Of String)("browser_download_url"),
-                        .SizeBytes = If(asset?.Value(Of Long)("size"), 0L),
-                        .PageUrl = o.Value(Of String)("html_url")
-                    }
-                End Using
-            End Using
-        End Using
+        Dim text As String
+        LastLimit = Nothing
+        Try
+            text = Await GitHubApi.GetTextAsync($"https://api.github.com/repos/{Repo}/releases/latest", ct)
+        Catch ex As Exception When Not ct.IsCancellationRequested
+            ' (GitHub's hourly limit: said in the Updates window)
+            If GitHubApi.IsRateLimit(ex) Then LastLimit = ex.Message
+            Return Nothing
+        End Try
+        Dim o = JObject.Parse(text)
+        Dim tag = o.Value(Of String)("tag_name")
+        Dim v As Version = Nothing
+        If tag Is Nothing OrElse Not Version.TryParse(tag.TrimStart("v"c, "V"c), v) Then Return Nothing
+        v = New Version(v.Major, v.Minor, Math.Max(0, v.Build))
+        If v <= CurrentVersion Then Return Nothing
+        Dim asset = CType(o("assets"), JArray).FirstOrDefault(
+            Function(a) a.Value(Of String)("name").EndsWith(".zip", StringComparison.OrdinalIgnoreCase) OrElse
+                        a.Value(Of String)("name").EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        Return New UpdateInfo With {
+            .Version = v, .Tag = tag,
+            .Notes = o.Value(Of String)("body"),
+            .ZipUrl = asset?.Value(Of String)("browser_download_url"),
+            .SizeBytes = If(asset?.Value(Of Long)("size"), 0L),
+            .PageUrl = o.Value(Of String)("html_url")
+        }
     End Function
 
     '──────────────── what's new (the update window) ────────────────

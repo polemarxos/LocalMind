@@ -189,40 +189,30 @@ Public Class LlamaEngine
     ''' <summary>Finds the newest release that contains a build for the variant.</summary>
     Public Shared Async Function FindLatestReleaseAsync(v As String, ct As CancellationToken) As Task(Of ReleaseInfo)
         Dim pats = AssetPatterns(v)
-        Using req As New HttpRequestMessage(HttpMethod.Get, ReleasesApi)
-            req.Headers.UserAgent.ParseAdd("LocalMind/2.0")
-            req.Headers.Accept.ParseAdd("application/vnd.github+json")
-            Using resp = Await Downloader.Http.SendAsync(req, ct)
-                If resp.StatusCode = HttpStatusCode.Forbidden Then
-                    Throw New Exception("GitHub API rate limit reached — try again in an hour.")
-                End If
-                resp.EnsureSuccessStatusCode()
-                Dim arr = JArray.Parse(Await resp.Content.ReadAsStringAsync(ct))
-                For Each rel In arr
-                    If rel.Value(Of Boolean)("draft") Then Continue For
-                    Dim assets = TryCast(rel("assets"), JArray)
-                    If assets Is Nothing Then Continue For
-                    Dim main = assets.FirstOrDefault(Function(a) pats.Main.IsMatch(a.Value(Of String)("name")))
-                    If main Is Nothing Then Continue For
-                    Dim info As New ReleaseInfo With {
-                        .Tag = rel.Value(Of String)("tag_name"),
-                        .MainUrl = main.Value(Of String)("browser_download_url"),
-                        .MainName = main.Value(Of String)("name"),
-                        .MainSize = main.Value(Of Long)("size")
-                    }
-                    If pats.Runtime IsNot Nothing Then
-                        ' Match the runtime to the exact CUDA version of the main build.
-                        Dim cv = Regex.Match(info.MainName, "cuda-([\d.]+)-x64").Groups(1).Value
-                        Dim rt = assets.FirstOrDefault(Function(a) a.Value(Of String)("name").Equals($"cudart-llama-bin-win-cuda-{cv}-x64.zip", StringComparison.OrdinalIgnoreCase))
-                        If rt Is Nothing Then rt = assets.FirstOrDefault(Function(a) pats.Runtime.IsMatch(a.Value(Of String)("name")))
-                        If rt Is Nothing Then Continue For
-                        info.RuntimeUrl = rt.Value(Of String)("browser_download_url")
-                        info.RuntimeSize = rt.Value(Of Long)("size")
-                    End If
-                    Return info
-                Next
-            End Using
-        End Using
+        Dim arr = JArray.Parse(Await GitHubApi.GetTextAsync(ReleasesApi, ct))
+        For Each rel In arr
+            If rel.Value(Of Boolean)("draft") Then Continue For
+            Dim assets = TryCast(rel("assets"), JArray)
+            If assets Is Nothing Then Continue For
+            Dim main = assets.FirstOrDefault(Function(a) pats.Main.IsMatch(a.Value(Of String)("name")))
+            If main Is Nothing Then Continue For
+            Dim info As New ReleaseInfo With {
+                .Tag = rel.Value(Of String)("tag_name"),
+                .MainUrl = main.Value(Of String)("browser_download_url"),
+                .MainName = main.Value(Of String)("name"),
+                .MainSize = main.Value(Of Long)("size")
+            }
+            If pats.Runtime IsNot Nothing Then
+                ' Match the runtime to the exact CUDA version of the main build.
+                Dim cv = Regex.Match(info.MainName, "cuda-([\d.]+)-x64").Groups(1).Value
+                Dim rt = assets.FirstOrDefault(Function(a) a.Value(Of String)("name").Equals($"cudart-llama-bin-win-cuda-{cv}-x64.zip", StringComparison.OrdinalIgnoreCase))
+                If rt Is Nothing Then rt = assets.FirstOrDefault(Function(a) pats.Runtime.IsMatch(a.Value(Of String)("name")))
+                If rt Is Nothing Then Continue For
+                info.RuntimeUrl = rt.Value(Of String)("browser_download_url")
+                info.RuntimeSize = rt.Value(Of Long)("size")
+            End If
+            Return info
+        Next
         Throw New Exception("No Windows build for '" & VariantLabel(v) & "' was found in the latest llama.cpp releases.")
     End Function
 
