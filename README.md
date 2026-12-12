@@ -24,7 +24,17 @@ recording. A song can be sung in a cloned voice. Songs export to MP3 or MP4.
 
 **From the chat.** You can ask for something like "make a picture of a lighthouse, then a video from it". The
 AI runs each step and unloads the chat model in between so the GPU has room. Every result shows up in the chat as
-soon as it's ready, along with the total time it took.
+soon as it's ready, along with the total time it took. Before several steps run, a small window lists them so you
+can untick any you don't want.
+
+You can name your saved profiles in the message, and ask for more than one of a kind. For example: "a picture of
+a castle with the Krea 2 profile, the same prompt with Qwen 2.1, and a 4-second video for each picture". That
+makes two pictures, one with each profile, then a video from each of them. The caption under every result says
+which profile made it.
+
+Under every result there are buttons to make it again. **📝 Prompt** shows the exact prompt, model, size, steps,
+seed and LoRAs it was made with, so you can copy them or send them to the chat to change and send again. Videos
+can be made again with a new seed or with **📌 Keep seed**.
 
 **Saving results.** Under every picture, video and song there are buttons to save it straight to your Downloads
 folder (songs as MP3, MP4 or WAV) or somewhere else. Any answer can be exported too: ask it to summarize a document
@@ -33,7 +43,12 @@ go to Excel, LibreOffice Calc or CSV. Word, Writer and RTF use [pandoc](https://
 first time you need it.
 
 **Characters and the Library.** Save a character with a look and a voice, then call it in the chat with
-`@name`. Everything you generate goes to the Library, together with the prompt that made it.
+`@name`. Typing `@` shows a list of your characters, locations and voices to pick from. In a video, each
+character speaks with their own voice where the video model supports it (MiniMax H3 takes one reference voice per
+video). Everything you generate goes to the Library, together with the prompt that made it.
+
+**LoRAs.** Browse and download LoRAs from Civitai, with their trigger words read for you. The gallery has a
+⭐ Recommended list for action video. LoRAs start at strength 1.
 
 **Setups.** File → Export my setup saves the list of your models, LoRAs and profiles with their download links.
 On another PC, File → Import a setup shows that list (what's already there, what's too big for that graphics card)
@@ -77,6 +92,26 @@ the window, LocalMind exits and shows it again next time.
 
 LocalMind updates itself, its engines and the model list.
 
+## Updates
+
+**Help → Check for updates** opens a window straight away with everything it checks: LocalMind, each engine (chat,
+pictures and video, speech, FFmpeg, document export), the model list and your downloaded models. Each line shows
+whether it's being checked, downloading (with a percentage), up to date, updated (old → new version) or failed.
+Every line has a **changelog ↗** link. When an engine was just updated, the list of what changed in it is shown
+under the list, read from GitHub. The daily automatic check opens the same window when it installs a new engine.
+
+The picture and video engine is built for CUDA 13 by GitHub Actions every week from the newest stable-diffusion.cpp
+release, so you never have to compile anything. A new engine is tested the first time it's used. If it fails,
+LocalMind goes back to the version that worked.
+
+**Models → 🔄 Model updates** checks whether the models and LoRAs you downloaded have a newer version on
+Hugging Face or Civitai. It shows what it found and lets you choose. An update replaces the old file, so it
+doesn't take twice the space. **Models → 🧹 Disk space** lists your models by size and when you last used them,
+so you can delete the ones you don't need.
+
+**Help → About** shows the version of LocalMind and of each engine, with links to GitHub, the changelog and the
+page for reporting a problem. **Copy details** copies all of this for a bug report.
+
 ## If something goes wrong
 
 When a step fails, LocalMind stops the rest of the request and writes what happened to `Data\Logs\failures.log`.
@@ -118,7 +153,7 @@ Everything is stored next to the exe, so you can move the folder to another PC o
 ```
 LocalMind\
 ├─ LocalMind.exe
-├─ Engine\    llama.cpp and stable-diffusion.cpp, downloaded automatically
+├─ Engine\    llama.cpp, stable-diffusion.cpp, whisper.cpp, FFmpeg — downloaded automatically
 ├─ Models\    your models (you can move this in Settings)
 ├─ Outputs\   pictures, videos and songs
 └─ Data\      settings, chats, characters, profiles

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.69
+
+### Changed
+- **README updated.** Profiles by name and several pictures/videos per message, the 📝 Prompt button, video seeds,
+  `@` suggestions and character voices, recommended LoRAs, the Updates window with changelogs, weekly CUDA 13
+  engine builds, model updates, disk space and the new About window.
+
 ## 2.26.68
 
 ### New
