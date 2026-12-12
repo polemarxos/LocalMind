@@ -13,6 +13,7 @@ Partial Class MainForm
     Private _btnRestartUpdate As ToolStripButton
     Private _updatedExe As String
     Private _autoUpdateStarted As Boolean
+    Private _updatesUi As UpdatesForm
 
     ''' <summary>Starts the quiet update round shortly after every start.</summary>
     Private Sub AutoUpdateEverythingLater()
@@ -87,46 +88,99 @@ Partial Class MainForm
         Next
     End Function
 
-    ''' <summary>Updates the app, the engines and the model list. Manual = Help → Check for updates.</summary>
-    Private Async Function UpdateEverythingAsync(manual As Boolean) As Task
+    ''' <summary>Updates the app, the engines and the model list. Manual = Help → Check for updates; ui = its checklist window.</summary>
+    Private Async Function UpdateEverythingAsync(manual As Boolean, Optional ui As UpdatesForm = Nothing) As Task
         Dim report As New List(Of String)
         Dim engineChanges As New List(Of String)()
         Dim oldOf As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
         Dim s = Settings
+        Dim stepTo = Sub(key As String, st As UpdatesForm.StepState, detail As String)
+                         If ui IsNot Nothing AndAlso Not ui.IsDisposed Then ui.SetStep(key, st, detail)
+                     End Sub
+        ' (an engine's version from the list of installed ones: llama / stable-diffusion / whisper / ffmpeg)
+        Dim versionOf = Function(all As Dictionary(Of String, String), word As String) As String
+                            Return String.Join(", ", all.Where(Function(kv) kv.Key.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0).Select(Function(kv) Strip(kv.Value)))
+                        End Function
 
         ' 1. LocalMind itself
         ' Checked at every start (and with Help → Check for updates).
         If manual OrElse s.CheckForUpdates Then
-            If s.AutoInstallUpdates OrElse manual Then
-                Dim r = Await InstallAppUpdateQuietlyAsync()
-                If r IsNot Nothing Then report.Add(r)
-            Else
-                Me.Post(Async Sub() Await CheckUpdatesAsync(manual:=False))
-            End If
+            stepTo("app", UpdatesForm.StepState.Busy, Localizer.T("checking…"))
+            Try
+                If s.AutoInstallUpdates OrElse manual Then
+                    Dim r = Await InstallAppUpdateQuietlyAsync(Sub(t) stepTo("app", UpdatesForm.StepState.Busy, t))
+                    If r IsNot Nothing Then report.Add(r)
+                    If _updatedExe IsNot Nothing Then
+                        stepTo("app", UpdatesForm.StepState.Updated, If(r Is Nothing, Localizer.T("a new version is installed: restart to use it"),
+                                                                        String.Format(Localizer.T("{0} installed — restart to use it"), r)))
+                    ElseIf r IsNot Nothing Then
+                        stepTo("app", UpdatesForm.StepState.Updated, String.Format(Localizer.T("{0} is available"), r))
+                    Else
+                        stepTo("app", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} — up to date"), Updater.CurrentVersion.ToString(3)))
+                    End If
+                Else
+                    Me.Post(Async Sub() Await CheckUpdatesAsync(manual:=False))
+                    stepTo("app", UpdatesForm.StepState.Skipped, "")
+                End If
+            Catch ex As Exception
+                report.Add("⚠ LocalMind: " & ex.Message)
+                stepTo("app", UpdatesForm.StepState.Failed, ex.Message)
+            End Try
+        Else
+            stepTo("app", UpdatesForm.StepState.Skipped, Localizer.T("not checked (Settings)"))
         End If
 
         ' 2. AI engines (only the ones that are installed)
         ' ("Stay on the engine versions that work": only Help → Check for updates updates them)
         If manual OrElse (s.AutoUpdateEngines AndAlso Not s.KeepWorkingEngines) Then
-            Dim status As Action(Of String) = Sub(t) SetStatus(t)
             Dim engBefore = EngineHistory.InstalledVersions()
+            ' after each engine: up to date, updated (old → new) or not installed
+            Dim finish = Sub(key As String, word As String)
+                             Dim was = versionOf(engBefore, word), now = versionOf(EngineHistory.InstalledVersions(), word)
+                             If now = "" Then
+                                 stepTo(key, UpdatesForm.StepState.Skipped, Localizer.T("not installed"))
+                             ElseIf was <> now Then
+                                 stepTo(key, UpdatesForm.StepState.Updated, If(was = "", now, was & "  →  " & now))
+                             Else
+                                 stepTo(key, UpdatesForm.StepState.UpToDate, now)
+                             End If
+                         End Sub
+            stepTo("llama", UpdatesForm.StepState.Busy, Localizer.T("checking…"))
             Try
                 If s.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.IsInstalled() Then
                     Dim before = AppCore.Engine.InstalledVersion(AppCore.Engine.EffectiveVariant)
-                    Dim prog As New Progress(Of (Text As String, Percent As Integer))(Sub(p) SetStatus(p.Text))
+                    Dim prog As New Progress(Of (Text As String, Percent As Integer))(Sub(p)
+                                                                                         SetStatus(p.Text)
+                                                                                         stepTo("llama", UpdatesForm.StepState.Busy, p.Text)
+                                                                                     End Sub)
                     Dim tag = Await AppCore.Engine.InstallAsync(prog, CancellationToken.None)
                     If tag <> before Then report.Add("llama.cpp " & tag)
+                    finish("llama", "llama")
+                Else
+                    stepTo("llama", UpdatesForm.StepState.Skipped, Localizer.T("not used (another chat backend)"))
                 End If
             Catch ex As Exception
                 report.Add("⚠ llama.cpp: " & ex.Message)
+                stepTo("llama", UpdatesForm.StepState.Failed, ex.Message)
             End Try
-            For Each u In {("stable-diffusion.cpp", CType(Function() If(s.EnableImages, MediaStudio.UpdateEngineAsync(status, CancellationToken.None), Task.CompletedTask), Func(Of Task))),
-                           ("whisper.cpp", CType(Function() Voice.UpdateWhisperAsync(status, CancellationToken.None), Func(Of Task))),
-                           ("ffmpeg", CType(Function() VideoTools.UpdateAsync(status, CancellationToken.None), Func(Of Task)))}
+            For Each u In {("sd", "stable-diffusion", "stable-diffusion.cpp", CType(Function(st As Action(Of String)) If(s.EnableImages, MediaStudio.UpdateEngineAsync(st, CancellationToken.None), Task.CompletedTask), Func(Of Action(Of String), Task))),
+                           ("whisper", "whisper", "whisper.cpp", CType(Function(st As Action(Of String)) Voice.UpdateWhisperAsync(st, CancellationToken.None), Func(Of Action(Of String), Task))),
+                           ("ffmpeg", "ffmpeg", "ffmpeg", CType(Function(st As Action(Of String)) VideoTools.UpdateAsync(st, CancellationToken.None), Func(Of Action(Of String), Task)))}
+                Dim key = u.Item1
+                If key = "sd" AndAlso Not s.EnableImages Then
+                    stepTo(key, UpdatesForm.StepState.Skipped, Localizer.T("pictures are turned off"))
+                    Continue For
+                End If
+                stepTo(key, UpdatesForm.StepState.Busy, Localizer.T("checking…"))
                 Try
-                    Await u.Item2()
+                    Await u.Item4(Sub(t)
+                                      SetStatus(t)
+                                      stepTo(key, UpdatesForm.StepState.Busy, t)
+                                  End Sub)
+                    finish(key, u.Item2)
                 Catch ex As Exception
-                    report.Add($"⚠ {u.Item1}: {ex.Message}")
+                    report.Add($"⚠ {u.Item3}: {ex.Message}")
+                    stepTo(key, UpdatesForm.StepState.Failed, ex.Message)
                 End Try
             Next
             s.LastEngineCheck = DateTime.Now
@@ -141,20 +195,30 @@ Partial Class MainForm
                 End If
             Next
             report.AddRange(engineChanges)
+        Else
+            For Each k In {"llama", "sd", "whisper", "ffmpeg"}
+                stepTo(k, UpdatesForm.StepState.Skipped, Localizer.T("not checked (Settings)"))
+            Next
         End If
 
         ' 3. the list of chat models
         If manual OrElse ModelCatalog.CacheIsStale() Then
+            stepTo("list", UpdatesForm.StepState.Busy, Localizer.T("checking…"))
             Try
                 Dim list = Await ModelCatalog.FetchLiveAsync(CancellationToken.None)
                 If manual Then report.Add(Localizer.T("Model list") & $": {list.Count}")
-            Catch
+                stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), list.Count))
+            Catch ex As Exception
+                stepTo("list", UpdatesForm.StepState.Failed, ex.Message)
             End Try
+        Else
+            stepTo("list", UpdatesForm.StepState.Skipped, "")
         End If
 
-        ' 4. 🔄 updated versions of the downloaded models (weekly, or now with Update everything): the user decides
+        ' 4. 🔄 updated versions of the downloaded models (weekly, or now with Check for updates): the user decides
         Dim modelUpdates As List(Of ModelUpdate) = Nothing
         If s.CheckModelUpdates AndAlso (manual OrElse (DateTime.Now - s.LastModelUpdateCheck).TotalDays >= 7) Then
+            stepTo("models", UpdatesForm.StepState.Busy, Localizer.T("checking…"))
             Try
                 modelUpdates = Await ModelFiles.CheckAsync(Nothing, CancellationToken.None)
                 s.LastModelUpdateCheck = DateTime.Now
@@ -162,9 +226,15 @@ Partial Class MainForm
                     report.Add(String.Format(Localizer.T("{0} model update(s) — Models → Model updates"), modelUpdates.Count))
                     Dim found = modelUpdates
                     Me.Post(Sub() ShowModelUpdatesButton(found))
+                    stepTo("models", UpdatesForm.StepState.Updated, String.Format(Localizer.T("{0} model update(s) waiting"), modelUpdates.Count))
+                Else
+                    stepTo("models", UpdatesForm.StepState.UpToDate, Localizer.T("up to date"))
                 End If
-            Catch
+            Catch ex As Exception
+                stepTo("models", UpdatesForm.StepState.Failed, ex.Message)
             End Try
+        Else
+            stepTo("models", UpdatesForm.StepState.Skipped, If(s.CheckModelUpdates, "", Localizer.T("not checked (Settings)")))
         End If
 
         AppCore.SaveSettings()
@@ -189,11 +259,17 @@ Partial Class MainForm
             Else
                 footer.Add(Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked."))
             End If
-            Me.Post(Sub()
-                        Using f As New UpdatesForm(head, engines, footer)
-                            f.ShowDialog(Me)
-                        End Using
-                    End Sub)
+            If ui IsNot Nothing AndAlso Not ui.IsDisposed Then
+                ' (the checklist window becomes the answer)
+                ui.ShowResult(head, engines, footer)
+            ElseIf Not manual OrElse engineChanges.Count > 0 Then
+                ' (closed while checking: only an engine change is worth opening it again)
+                Me.Post(Sub()
+                            Using f As New UpdatesForm(head, engines, footer)
+                                f.ShowDialog(Me)
+                            End Using
+                        End Sub)
+            End If
         End If
     End Function
 
@@ -225,7 +301,7 @@ Partial Class MainForm
     End Function
 
     ''' <summary>Downloads and installs a newer LocalMind in place; it is used from the next start.</summary>
-    Private Async Function InstallAppUpdateQuietlyAsync() As Task(Of String)
+    Private Async Function InstallAppUpdateQuietlyAsync(Optional progress As Action(Of String) = Nothing) As Task(Of String)
         If _updatedExe IsNot Nothing Then Return Nothing
         Dim info = Await Updater.CheckAsync(CancellationToken.None)
         Settings.LastUpdateCheck = DateTime.Now
@@ -235,8 +311,12 @@ Partial Class MainForm
             Me.Post(Sub() SetStatus($"LocalMind {info.Tag} is available — Help → Check for updates"))
             Return "LocalMind " & info.Tag
         End If
+        progress?.Invoke(String.Format(Localizer.T("{0} found — waiting until the AI is idle…"), info.Tag))
         Await WaitUntilIdleAsync()
-        Dim exe = Await Updater.InstallAsync(info, Sub(p) SetStatus(Localizer.T("Downloading the LocalMind update…") & $" {p}%"), CancellationToken.None)
+        Dim exe = Await Updater.InstallAsync(info, Sub(p)
+                                                       SetStatus(Localizer.T("Downloading the LocalMind update…") & $" {p}%")
+                                                       progress?.Invoke(String.Format(Localizer.T("downloading {0}…"), info.Tag) & $" {p}%")
+                                                   End Sub, CancellationToken.None)
         _updatedExe = exe
         Me.Post(Sub() ShowRestartForUpdate(info.Tag))
         Return "LocalMind " & info.Tag

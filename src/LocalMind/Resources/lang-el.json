@@ -1486,5 +1486,18 @@
 "Copy prompt": "Αντιγραφή prompt",
 "Copied ✓": "Αντιγράφηκε ✓",
 "See the prompt and settings this was made with; copy it or use it again": "Δείτε το prompt και τις ρυθμίσεις με τις οποίες φτιάχτηκε· αντιγράψτε το ή χρησιμοποιήστε το ξανά",
-"No prompt was saved with this file.": "Δεν αποθηκεύτηκε prompt με αυτό το αρχείο."
+"No prompt was saved with this file.": "Δεν αποθηκεύτηκε prompt με αυτό το αρχείο.",
+"checking…": "έλεγχος…",
+"{0} installed — restart to use it": "Το {0} εγκαταστάθηκε — κάντε επανεκκίνηση για να το χρησιμοποιήσετε",
+"{0} — up to date": "{0} — ενημερωμένο",
+"not checked (Settings)": "δεν ελέγχθηκε (Ρυθμίσεις)",
+"not installed": "δεν είναι εγκατεστημένο",
+"not used (another chat backend)": "δεν χρησιμοποιείται (άλλο σύστημα συνομιλίας)",
+"pictures are turned off": "οι εικόνες είναι απενεργοποιημένες",
+"{0} model update(s) waiting": "{0} ενημερώσεις μοντέλων σε αναμονή",
+"Your downloaded models": "Τα μοντέλα που κατεβάσατε",
+"You can close this window: the check goes on in the background.": "Μπορείτε να κλείσετε αυτό το παράθυρο: ο έλεγχος συνεχίζεται στο παρασκήνιο.",
+"{0} found — waiting until the AI is idle…": "Βρέθηκε το {0} — αναμονή μέχρι να μείνει ελεύθερο το AI…",
+"downloading {0}…": "λήψη {0}…",
+"Checking for updates…": "Έλεγχος για ενημερώσεις…"
 }

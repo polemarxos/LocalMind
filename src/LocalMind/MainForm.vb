@@ -216,8 +216,17 @@ Public Class MainForm
         ' (one item: LocalMind, the engines, the model list and your models' updates, with every version in the answer)
         Dim miUpdate As New ToolStripMenuItem(Localizer.T("Check for updates…"))
         AddHandler miUpdate.Click, Sub()
+                                       ' (the window opens at once with the list of what is being checked; pressed again while
+                                       ' checking: the same window comes to the front)
+                                       If _updatesUi IsNot Nothing AndAlso Not _updatesUi.IsDisposed AndAlso Not _updatesUi.Finished Then
+                                           _updatesUi.Activate()
+                                           Return
+                                       End If
                                        SetStatus(Localizer.T("Checking for updates…"))
-                                       Task.Run(Function() UpdateEverythingAsync(manual:=True))
+                                       Dim ui = UpdatesForm.Checking()
+                                       _updatesUi = ui
+                                       ui.Show(Me)
+                                       Task.Run(Function() UpdateEverythingAsync(manual:=True, ui:=ui))
                                    End Sub
         ' 📋 what is needed to understand a problem on this PC, ready to paste in a message
         Dim miDiag As New ToolStripMenuItem(Localizer.T("📋 Copy diagnostics"))

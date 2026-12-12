@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.66
+
+### Changed
+- **Check for updates opens at once.** The Updates window now appears straight away with a list of what is being
+  checked — LocalMind, Chat, Pictures & video, Speech, FFmpeg, the model list and your downloaded models — each line
+  showing its state as it happens: waiting, checking, downloading with its percentage, ✓ up to date (with the
+  version), ⬆ updated (old → new version), skipped or ⚠ failed (with the reason). When everything is checked, the same
+  window shows the versions, release notes and what changed. It can be closed: the check goes on in the background.
+
 ## 2.26.65
 
 ### New
