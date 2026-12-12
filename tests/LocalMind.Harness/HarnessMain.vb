@@ -206,6 +206,13 @@ Module HarnessMain
             Check(show(r3) = "=x.wav,=y.wav", "two voices for two people, nobody named: not guessed", show(r3))
             Dim r4 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember)(), New List(Of (Who As String, File As String)) From {("", "x.wav"), ("", "x.wav")})
             Check(show(r4) = "=x.wav", "the same voice once", show(r4))
+            ' 🔧 engine release notes and what changed between two versions
+            Dim sdLine As New EngineChanges.EngineLine With {.Name = "Pictures & video (stable-diffusion.cpp)", .Version = "sd-master-1226-8dfbec8-r8  ✓", .OldVersion = "sd-master-1158-b3319c0"}
+            Check(EngineChanges.PageUrl(sdLine) = "https://github.com/leejet/stable-diffusion.cpp/compare/b3319c0...8dfbec8", "engine: what changed link", EngineChanges.PageUrl(sdLine))
+            Check(EngineChanges.PageUrl(New EngineChanges.EngineLine With {.Name = "Chat (llama.cpp) · cuda13", .Version = "b13171  ✓"}) = "https://github.com/ggml-org/llama.cpp/releases/tag/b13171", "engine: release notes link")
+            Dim sdChanges = EngineChanges.ChangesAsync(sdLine, 5, CancellationToken.None).GetAwaiter().GetResult()
+            ' (GitHub's API may be closed to this test machine: only reported)
+            Console.WriteLine("  INFO engine changes read from GitHub: " & If(sdChanges.Count = 0, "(none — API not reachable here?)", String.Join(" | ", sdChanges)))
             ' 🔄 model updates: a Hugging Face file recorded from its address; a changed copy is found, the same one isn't
             Console.WriteLine("== Model updates")
             Dim oldModels = AppCore.Settings.ModelsFolder

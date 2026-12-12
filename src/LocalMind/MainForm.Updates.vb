@@ -91,6 +91,7 @@ Partial Class MainForm
     Private Async Function UpdateEverythingAsync(manual As Boolean) As Task
         Dim report As New List(Of String)
         Dim engineChanges As New List(Of String)()
+        Dim oldOf As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
         Dim s = Settings
 
         ' 1. LocalMind itself
@@ -108,6 +109,7 @@ Partial Class MainForm
         ' ("Stay on the engine versions that work": only Help → Check for updates updates them)
         If manual OrElse (s.AutoUpdateEngines AndAlso Not s.KeepWorkingEngines) Then
             Dim status As Action(Of String) = Sub(t) SetStatus(t)
+            Dim engBefore = EngineHistory.InstalledVersions()
             Try
                 If s.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.IsInstalled() Then
                     Dim before = AppCore.Engine.InstalledVersion(AppCore.Engine.EffectiveVariant)
@@ -118,7 +120,6 @@ Partial Class MainForm
             Catch ex As Exception
                 report.Add("⚠ llama.cpp: " & ex.Message)
             End Try
-            Dim engBefore = EngineHistory.InstalledVersions()
             For Each u In {("stable-diffusion.cpp", CType(Function() If(s.EnableImages, MediaStudio.UpdateEngineAsync(status, CancellationToken.None), Task.CompletedTask), Func(Of Task))),
                            ("whisper.cpp", CType(Function() Voice.UpdateWhisperAsync(status, CancellationToken.None), Func(Of Task))),
                            ("ffmpeg", CType(Function() VideoTools.UpdateAsync(status, CancellationToken.None), Func(Of Task)))}
@@ -134,7 +135,10 @@ Partial Class MainForm
             For Each kv In engAfter
                 Dim was As String = Nothing
                 engBefore.TryGetValue(kv.Key, was)
-                If Strip(was) <> Strip(kv.Value) Then engineChanges.Add($"{kv.Key}: {If(Strip(was) = "", "—", Strip(was))} → {Strip(kv.Value)}")
+                If Strip(was) <> Strip(kv.Value) Then
+                    engineChanges.Add($"{kv.Key}: {If(Strip(was) = "", "—", Strip(was))} → {Strip(kv.Value)}")
+                    If Strip(was) <> "" Then oldOf(kv.Key) = Strip(was)
+                End If
             Next
             report.AddRange(engineChanges)
         End If
@@ -166,31 +170,30 @@ Partial Class MainForm
         AppCore.SaveSettings()
         ' Don't overwrite the "LocalMind … is installed" message.
         If _updatedExe Is Nothing Then SetStatus(If(engineChanges.Count > 0, "🔧 " & String.Join(" · ", engineChanges), Localizer.T("Everything is up to date")))
-        If Not manual AndAlso engineChanges.Count > 0 Then
-            Me.Post(Sub() Localizer.Box(Me, Localizer.T("New engine versions are installed:") & vbCrLf & vbCrLf & String.Join(vbCrLf, engineChanges) & vbCrLf & vbCrLf &
-                                            Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked. Settings → Built-in engine shows the versions."),
-                                            "LocalMind", MessageBoxButtons.OK, MessageBoxIcon.Information))
-        End If
-        If manual Then
-            ' 📋 the answer: LocalMind, every engine with its version (what changed), the model list, model updates
-            Dim lines As New List(Of String)()
+        ' 📋 the answer (Help → Check for updates), and the notice when the daily round installed a new engine:
+        ' LocalMind, every engine with its version, release notes / what changed, model list and model updates
+        If manual OrElse engineChanges.Count > 0 Then
             Dim appLine = report.FirstOrDefault(Function(r) r.StartsWith("LocalMind "))
-            lines.Add("LocalMind " & Updater.CurrentVersion.ToString(3) &
-                      If(_updatedExe IsNot Nothing, "  →  " & Localizer.T("a new version is installed: restart to use it (🔄 Restart to update)"),
-                      If(appLine IsNot Nothing, "  →  " & String.Format(Localizer.T("{0} is available"), appLine), "  ✓ " & Localizer.T("latest"))))
-            lines.Add("")
-            lines.Add(Localizer.T("Engines:"))
-            For Each kv In EngineHistory.InstalledVersions()
-                Dim changed = engineChanges.FirstOrDefault(Function(c) c.StartsWith(kv.Key & ":"))
-                lines.Add("  " & kv.Key & ": " & kv.Value & If(changed IsNot Nothing, "   (" & Localizer.T("updated now") & ")", ""))
-            Next
-            lines.AddRange(report.Where(Function(r) r.StartsWith("⚠") OrElse r.StartsWith("llama.cpp ")).Select(Function(r) "  " & r))
-            lines.Add("")
-            lines.AddRange(report.Where(Function(r) r.StartsWith(Localizer.T("Model list"))))
-            lines.Add(If(modelUpdates Is Nothing, Localizer.T("Model updates: not checked (Settings → Chat)"),
-                         If(modelUpdates.Count = 0, Localizer.T("Your downloaded models are up to date."),
-                            String.Format(Localizer.T("{0} model update(s) waiting — Models → Model updates"), modelUpdates.Count))))
-            Me.Post(Sub() Localizer.Box(Me, String.Join(vbCrLf, lines), Localizer.T("Updates"), MessageBoxButtons.OK, MessageBoxIcon.Information))
+            Dim head = "LocalMind " & Updater.CurrentVersion.ToString(3) &
+                       If(_updatedExe IsNot Nothing, "  →  " & Localizer.T("a new version is installed: restart to use it"),
+                       If(appLine IsNot Nothing, "  →  " & String.Format(Localizer.T("{0} is available"), appLine), "  ✓ " & Localizer.T("latest")))
+            Dim engines = EngineHistory.InstalledVersions().Select(Function(kv) New EngineChanges.EngineLine With {
+                              .Name = kv.Key, .Version = kv.Value, .OldVersion = If(oldOf.ContainsKey(kv.Key), oldOf(kv.Key), Nothing)}).ToList()
+            Dim footer As New List(Of String)()
+            footer.AddRange(report.Where(Function(r) r.StartsWith("⚠")))
+            footer.AddRange(report.Where(Function(r) r.StartsWith(Localizer.T("Model list"))))
+            If manual Then
+                footer.Add(If(modelUpdates Is Nothing, Localizer.T("Model updates: not checked (Settings → Chat)"),
+                              If(modelUpdates.Count = 0, Localizer.T("Your downloaded models are up to date."),
+                                 String.Format(Localizer.T("{0} model update(s) waiting — Models → Model updates"), modelUpdates.Count))))
+            Else
+                footer.Add(Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked."))
+            End If
+            Me.Post(Sub()
+                        Using f As New UpdatesForm(head, engines, footer)
+                            f.ShowDialog(Me)
+                        End Using
+                    End Sub)
         End If
     End Function
 

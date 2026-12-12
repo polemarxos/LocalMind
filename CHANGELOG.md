@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.64
+
+### Changed
+- **Updates window with what changed.** Help → Check for updates (and the notice when the daily check installs a new
+  engine) now opens a window with LocalMind's version and a changelog link, and every engine with its version and a
+  link to its release notes. An engine that was just updated shows "updated from …", a "what changed" link (the
+  GitHub comparison of the two versions) and the list of its changes, read from GitHub.
+- **Simpler About.** The version, a link to github.com/polemarxos/LocalMind and the engine versions.
+
 ## 2.26.63
 
 ### Changed
