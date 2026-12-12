@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Diagnostics
 Imports System.IO
 Imports System.Net
@@ -58,6 +58,8 @@ Public Module Downloader
 
         If File.Exists(destPath) Then File.Delete(destPath)
         File.Move(part, destPath)
+        ' 🔄 where the file came from and which version it is (for model updates); not for an update's temporary file
+        If Not destPath.EndsWith(".update", StringComparison.OrdinalIgnoreCase) Then ModelFiles.RecordDownload(url, destPath)
     End Function
 
     Private Function IsTransient(ex As HttpRequestException) As Boolean

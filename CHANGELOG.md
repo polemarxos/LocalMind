@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.26.62
+
+### Added
+- **🔄 Model updates.** Once a week (or Models → Model updates → Check now) LocalMind compares your downloaded models
+  with their sites: a file its maker changed on Hugging Face, or a newer version of a model or LoRA on Civitai. A
+  button in the toolbar shows how many there are; the list lets you tick which to update, skip (not offered again) or
+  leave for later. Each new file is downloaded and checked first; only then is the old one deleted, and profiles and
+  LoRA settings move to the new version. A chat model that is loaded is replaced at the next start. Where each file
+  came from and its fingerprint are kept in Data\model-files.json from now on; files downloaded before are matched
+  by size at the first check. Settings → Chat: "Look for updated versions of my downloaded models once a week".
+- **🧹 Disk space** (Models menu). Every downloaded model — chat, picture / video, voice / music, LoRA — with the
+  space deleting it frees, which profiles use it and when it was last used, biggest first. "Tick the unused ones" and
+  delete; files other models still need are kept.
+- **Told when an engine updates.** When the daily round installs a new engine version, a message says which one
+  changed (from → to), and the status bar keeps it.
+
+### Changed
+- **16 GB setup offered again** (version 7): people with an older 16 GB setup are asked whether they want the new one
+  (PRISM DMAD-PDMD video, the video-prompt persona).
+
 ## 2.26.61
 
 ### Changed

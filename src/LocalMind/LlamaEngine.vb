@@ -390,6 +390,7 @@ Public Class LlamaEngine
     ''' <summary>Pre-loads a model (e.g. when it is picked in the toolbar) without starting a request.</summary>
     Public Async Function EnsureModelAsync(model As LocalModel, ct As CancellationToken) As Task
         If model Is Nothing Then Throw New ArgumentNullException(NameOf(model))
+        ModelFiles.MarkUsed("llm:" & model.MainFile)
         Await _switchLock.WaitAsync(ct)
         Try
             Await EnsureLoadedLockedAsync(model, ct)

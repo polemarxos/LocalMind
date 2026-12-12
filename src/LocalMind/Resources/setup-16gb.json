@@ -1,7 +1,7 @@
 {
   "Name": "16 GB graphics card",
   "Vram": 16,
-  "Version": 1,
+  "Version": 7,
   "Items": [
     {
       "Kind": "llm",

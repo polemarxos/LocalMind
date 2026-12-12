@@ -351,7 +351,7 @@ Public Module Civitai
         Dim f = v.BestFile()
         If f Is Nothing Then Throw New Exception(Localizer.T("This version has no safetensors file to download."))
         Dim dest = Path.Combine(LoraLibrary.Folder, SafeFileName(f.Name))
-        Await AppCore.Downloads.RunAsync(m.Name & " · " & v.Name, "LoRA", "civitai:" & v.Id, Function(p, c) DownloadAsync(f, dest, p, c), ct)
+        Await AppCore.Downloads.RunAsync(m.Name & " · " & v.Name, "LoRA", "civitai:" & v.Id, Function(p, c) DownloadAsync(f, dest, p, c, m.Id, v.Id, v.Name), ct)
         Dim l = LoraLibrary.All().FirstOrDefault(Function(x) x.Name.Equals(Path.GetFileNameWithoutExtension(dest), StringComparison.OrdinalIgnoreCase))
         If l IsNot Nothing Then
             Dim g = GroupFor(v.BaseModel)
@@ -424,7 +424,7 @@ Public Module Civitai
         If f Is Nothing Then Throw New Exception(Localizer.T("This version has no file LocalMind can run (only formats like NVFP4, INT4 or W4A8). Try another version."))
         Dim fileName = SafeFileName(f.Name)
         Dim dest = Path.Combine(MediaStudio.UserModelFolder, fileName)
-        Await AppCore.Downloads.RunAsync(m.Name & " · " & v.Name, If(IsVideoGroup(g), "Video", "Picture"), "civitai:" & v.Id, Function(p, c) DownloadAsync(f, dest, p, c), ct)
+        Await AppCore.Downloads.RunAsync(m.Name & " · " & v.Name, If(IsVideoGroup(g), "Video", "Picture"), "civitai:" & v.Id, Function(p, c) DownloadAsync(f, dest, p, c, m.Id, v.Id, v.Name), ct)
         Dim allInOne = g.Template = "sdxl" OrElse g.Template = "sd15"
         Dim um As New MediaStudio.UserModel With {
             .Name = m.Name & If(m.Versions.Count > 1, " · " & v.Name, ""), .Template = g.Template, .File = fileName,
@@ -471,7 +471,8 @@ Public Module Civitai
         Return l
     End Function
 
-    Private Async Function DownloadAsync(f As CivFile, dest As String, progress As Action(Of Integer, String), ct As CancellationToken) As Task
+    Private Async Function DownloadAsync(f As CivFile, dest As String, progress As Action(Of Integer, String), ct As CancellationToken,
+                                         Optional modelId As Long = 0, Optional versionId As Long = 0, Optional versionName As String = Nothing) As Task
         progress?.Invoke(0, Localizer.T("Asking Civitai for the file…"))
         Dim resolved = Await ResolveDownloadAsync(f.DownloadUrl, ct)
         If resolved.Url Is Nothing Then
@@ -493,6 +494,12 @@ Public Module Civitai
             File.Delete(dest)
             Throw New Exception(Localizer.T("Civitai asks you to sign in for this download. Paste your Civitai API key (civitai.com → Account settings → API keys) in the box at the top and try again."))
         End If
+        ' 🔄 the version downloaded (for model updates); the version id is in the download link when not given
+        If versionId = 0 Then
+            Dim vm = Regex.Match(If(f.DownloadUrl, ""), "/api/download/models/(\d+)")
+            If vm.Success Then versionId = Long.Parse(vm.Groups(1).Value)
+        End If
+        If versionId > 0 Then ModelFiles.RecordCivitai(dest, modelId, versionId, versionName, f.Sha256)
         progress?.Invoke(100, "Ready")
     End Function
 End Module

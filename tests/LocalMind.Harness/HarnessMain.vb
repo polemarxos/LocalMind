@@ -206,6 +206,52 @@ Module HarnessMain
             Check(show(r3) = "=x.wav,=y.wav", "two voices for two people, nobody named: not guessed", show(r3))
             Dim r4 = ChatAgent.AssignVoices(New List(Of CastLibrary.CastMember)(), New List(Of (Who As String, File As String)) From {("", "x.wav"), ("", "x.wav")})
             Check(show(r4) = "=x.wav", "the same voice once", show(r4))
+            ' 🔄 model updates: a Hugging Face file recorded from its address; a changed copy is found, the same one isn't
+            Console.WriteLine("== Model updates")
+            Dim oldModels = AppCore.Settings.ModelsFolder
+            Dim tmpModels = Path.Combine(Path.GetTempPath(), "lm-models-" & Guid.NewGuid().ToString("N"))
+            Try
+                AppCore.Settings.ModelsFolder = tmpModels
+                Dim repo = "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM"
+                Dim url = $"https://huggingface.co/{repo}/resolve/main/README.md"
+                Dim real = Path.Combine(tmpModels, "Images", "a", "README.md")
+                Dim stale = Path.Combine(tmpModels, "Images", "b", "README.md")
+                Directory.CreateDirectory(Path.GetDirectoryName(real))
+                Directory.CreateDirectory(Path.GetDirectoryName(stale))
+                Using hc As New Net.Http.HttpClient()
+                    File.WriteAllBytes(real, hc.GetByteArrayAsync(url).GetAwaiter().GetResult())
+                End Using
+                File.WriteAllText(stale, "an older README")
+                ModelFiles.RecordDownload(url, real)
+                ModelFiles.RecordDownload(url, stale)
+                Dim e = ModelFiles.AllEntries().FirstOrDefault(Function(kv) kv.Key.EndsWith(Path.Combine("a", "README.md"))).Value
+                Check(e IsNot Nothing AndAlso e.Source = "huggingface" AndAlso e.Repo = repo AndAlso e.RepoPath = "README.md", "a download is recorded from its address", If(e Is Nothing, "none", e.Repo & " " & e.RepoPath))
+                Dim found = ModelFiles.CheckAsync(Nothing, CancellationToken.None).GetAwaiter().GetResult()
+                Check(found.Count = 1 AndAlso found(0).RelPath.EndsWith(Path.Combine("b", "README.md")) AndAlso found(0).Kind = "replaced",
+                      "the changed copy is offered as an update, the same one isn't", String.Join(", ", found.Select(Function(u) u.RelPath)))
+                Dim e2 = ModelFiles.AllEntries().First(Function(kv) kv.Key.EndsWith(Path.Combine("a", "README.md"))).Value
+                Check(Not String.IsNullOrEmpty(e2.Sha256), "the fingerprint of the same file is noted", e2.Sha256)
+                ' updating it: the new content is downloaded, checked and put in place
+                Dim line = ModelFiles.ApplyAsync(found(0), Nothing, CancellationToken.None).GetAwaiter().GetResult()
+                Check(File.ReadAllBytes(stale).SequenceEqual(File.ReadAllBytes(real)) AndAlso Not File.Exists(stale & ".update"), "an update replaces the file", line)
+                Dim afterUpdate = ModelFiles.CheckAsync(Nothing, CancellationToken.None).GetAwaiter().GetResult()
+                Check(afterUpdate.Count = 0, "after updating, nothing is offered", afterUpdate.Count.ToString())
+                File.WriteAllText(stale, "an older README again")
+                ModelFiles.RecordDownload(url, stale)
+                found = ModelFiles.CheckAsync(Nothing, CancellationToken.None).GetAwaiter().GetResult()
+                ModelFiles.SkipUpdate(found(0))
+                Dim again = ModelFiles.CheckAsync(Nothing, CancellationToken.None).GetAwaiter().GetResult()
+                Check(again.Count = 0, "a skipped update isn't offered again", again.Count.ToString())
+                File.Delete(stale)
+                ModelFiles.ApplyPendingAndTidy()
+                Check(Not ModelFiles.AllEntries().Any(Function(kv) kv.Key.EndsWith(Path.Combine("b", "README.md"))), "a deleted file's entry is dropped")
+                For Each kv In ModelFiles.AllEntries()
+                    ModelFiles.ForgetFile(ModelFiles.FileOf(kv.Key))
+                Next
+            Finally
+                AppCore.Settings.ModelsFolder = oldModels
+                Try : Directory.Delete(tmpModels, True) : Catch : End Try
+            End Try
             ' the prompt in MiniMax H3's reference format: each line with its speaker and voice
             Dim subj As New List(Of ChatAgent.RefSubject) From {
                 New ChatAgent.RefSubject With {.Name = "Homelander", .Picture = 1}, New ChatAgent.RefSubject With {.Name = "Peter", .Picture = 2}}

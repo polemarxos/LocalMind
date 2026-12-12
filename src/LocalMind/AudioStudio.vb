@@ -238,6 +238,7 @@ Public Module AudioStudio
 
     ''' <summary>Runs llama-tts and returns the WAV file.</summary>
     Public Async Function GenerateAsync(req As AudioRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
+        If req.Model IsNot Nothing Then ModelFiles.MarkUsed("audio:" & req.Model.Id)
         Try
             Dim made = Await GenerateCoreAsync(req, progress, ct)
             LastFailed = False

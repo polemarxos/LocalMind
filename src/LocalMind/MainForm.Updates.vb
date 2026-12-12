@@ -90,6 +90,7 @@ Partial Class MainForm
     ''' <summary>Updates the app, the engines and the model list. Manual = Help → Update everything now.</summary>
     Private Async Function UpdateEverythingAsync(manual As Boolean) As Task
         Dim report As New List(Of String)
+        Dim engineChanges As New List(Of String)()
         Dim s = Settings
 
         ' 1. LocalMind itself
@@ -117,6 +118,7 @@ Partial Class MainForm
             Catch ex As Exception
                 report.Add("⚠ llama.cpp: " & ex.Message)
             End Try
+            Dim engBefore = EngineHistory.InstalledVersions()
             For Each u In {("stable-diffusion.cpp", CType(Function() If(s.EnableImages, MediaStudio.UpdateEngineAsync(status, CancellationToken.None), Task.CompletedTask), Func(Of Task))),
                            ("whisper.cpp", CType(Function() Voice.UpdateWhisperAsync(status, CancellationToken.None), Func(Of Task))),
                            ("ffmpeg", CType(Function() VideoTools.UpdateAsync(status, CancellationToken.None), Func(Of Task)))}
@@ -127,6 +129,14 @@ Partial Class MainForm
                 End Try
             Next
             s.LastEngineCheck = DateTime.Now
+            ' 🔧 what changed, said even in the quiet daily round (e.g. to try LoRAs again on a new engine)
+            Dim engAfter = EngineHistory.InstalledVersions()
+            For Each kv In engAfter
+                Dim was As String = Nothing
+                engBefore.TryGetValue(kv.Key, was)
+                If Strip(was) <> Strip(kv.Value) Then engineChanges.Add($"{kv.Key}: {If(Strip(was) = "", "—", Strip(was))} → {Strip(kv.Value)}")
+            Next
+            report.AddRange(engineChanges)
         End If
 
         ' 3. the list of chat models
@@ -138,14 +148,61 @@ Partial Class MainForm
             End Try
         End If
 
+        ' 4. 🔄 updated versions of the downloaded models (weekly, or now with Update everything): the user decides
+        Dim modelUpdates As List(Of ModelUpdate) = Nothing
+        If s.CheckModelUpdates AndAlso (manual OrElse (DateTime.Now - s.LastModelUpdateCheck).TotalDays >= 7) Then
+            Try
+                modelUpdates = Await ModelFiles.CheckAsync(Nothing, CancellationToken.None)
+                s.LastModelUpdateCheck = DateTime.Now
+                If modelUpdates.Count > 0 Then
+                    report.Add(String.Format(Localizer.T("{0} model update(s) — Models → Model updates"), modelUpdates.Count))
+                    Dim found = modelUpdates
+                    Me.Post(Sub() ShowModelUpdatesButton(found))
+                End If
+            Catch
+            End Try
+        End If
+
         AppCore.SaveSettings()
         ' Don't overwrite the "LocalMind … is installed" message.
-        If _updatedExe Is Nothing Then SetStatus(Localizer.T("Everything is up to date"))
+        If _updatedExe Is Nothing Then SetStatus(If(engineChanges.Count > 0, "🔧 " & String.Join(" · ", engineChanges), Localizer.T("Everything is up to date")))
+        If Not manual AndAlso engineChanges.Count > 0 Then
+            Me.Post(Sub() Localizer.Box(Me, Localizer.T("New engine versions are installed:") & vbCrLf & vbCrLf & String.Join(vbCrLf, engineChanges) & vbCrLf & vbCrLf &
+                                            Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked. Settings → Built-in engine shows the versions."),
+                                            "LocalMind", MessageBoxButtons.OK, MessageBoxIcon.Information))
+        End If
         If manual Then
             Me.Post(Sub() Localizer.Box(Me, Localizer.T("Everything is up to date.") &
                                             If(report.Count > 0, vbCrLf & vbCrLf & String.Join(vbCrLf, report), ""),
                                             "Updates", MessageBoxButtons.OK, MessageBoxIcon.Information))
         End If
+    End Function
+
+    Private _btnModelUpdates As ToolStripButton
+    Private _modelUpdatesFound As List(Of ModelUpdate)
+
+    ''' <summary>A button in the status bar for the model updates found ("🔄 3 model updates"); a click opens the list.</summary>
+    Private Sub ShowModelUpdatesButton(found As List(Of ModelUpdate))
+        If _btnModelUpdates Is Nothing Then
+            _btnModelUpdates = New ToolStripButton() With {.Tag = Theme.PrimaryTag, .Alignment = ToolStripItemAlignment.Right}
+            AddHandler _btnModelUpdates.Click, Sub() ShowModelUpdates(_modelUpdatesFound)
+            toolTop.Items.Insert(0, _btnModelUpdates)
+        End If
+        _btnModelUpdates.Text = "🔄 " & String.Format(Localizer.T("{0} model update(s)"), found.Count)
+        _btnModelUpdates.ToolTipText = String.Join(vbCrLf, found.Select(Function(u) u.Title & " — " & u.Available))
+        _modelUpdatesFound = found
+        _btnModelUpdates.Visible = True
+    End Sub
+
+    Private Sub ShowModelUpdates(found As List(Of ModelUpdate))
+        Using f As New ModelUpdatesForm(found)
+            f.ShowDialog(Me)
+        End Using
+        If _btnModelUpdates IsNot Nothing Then _btnModelUpdates.Visible = False
+    End Sub
+
+    Private Shared Function Strip(v As String) As String
+        Return If(v, "").Replace("✓", "").Trim()
     End Function
 
     ''' <summary>Downloads and installs a newer LocalMind in place; it is used from the next start.</summary>

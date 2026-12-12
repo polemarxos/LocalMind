@@ -87,6 +87,12 @@ Public Class MainForm
     Private Async Sub MainForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         _session = New ChatSession()
         Text = "LocalMind " & Application.ProductVersion.Split("+"c)(0)
+        ' 🔄 model updates that waited because their file was in use go in place now, before any model loads
+        Dim appliedUpdates As New List(Of String)()
+        Try
+            appliedUpdates = ModelFiles.ApplyPendingAndTidy()
+        Catch
+        End Try
 
         _flushTimer = New System.Windows.Forms.Timer() With {.Interval = 60}
         AddHandler _flushTimer.Tick, AddressOf FlushLiveRender
@@ -246,6 +252,19 @@ Public Class MainForm
         menuHelp.DropDownItems.Insert(0, miDiag)
         menuHelp.DropDownItems.Insert(0, miUpdateAll)
         menuHelp.DropDownItems.Insert(0, miUpdate)
+        ' 🔄 model updates and 🧹 disk space (Models menu)
+        Dim miModelUpdates As New ToolStripMenuItem("🔄 " & Localizer.T("Model updates…"))
+        AddHandler miModelUpdates.Click, Sub() ShowModelUpdates(Nothing)
+        Dim miDisk As New ToolStripMenuItem("🧹 " & Localizer.T("Disk space…"))
+        AddHandler miDisk.Click, Sub()
+                                     Using f As New DiskSpaceForm()
+                                         f.ShowDialog(Me)
+                                     End Using
+                                 End Sub
+        menuModels.DropDownItems.Add(New ToolStripSeparator())
+        menuModels.DropDownItems.Add(miModelUpdates)
+        menuModels.DropDownItems.Add(miDisk)
+        If appliedUpdates.Count > 0 Then SetStatus("🔄 " & Localizer.T("Updated:") & " " & String.Join(", ", appliedUpdates))
         AddHandler EngineHistory.RolledBack, AddressOf OnEngineRolledBack
         CheckEnginesAtStartLater()
         AutoUpdateEverythingLater()

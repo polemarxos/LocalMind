@@ -409,6 +409,28 @@ Public Module MediaStudio
     End Function
 
     ''' <summary>Deletes the downloaded variant (shared parts used by another installed model are kept).</summary>
+    ''' <summary>The files deleting this model would remove (the ones no other downloaded model needs), that exist.</summary>
+    Public Function FilesOnlyFor(r As MediaRecipe, v As MediaVariant) As List(Of String)
+        Dim keep As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim myMain = LocalPath(v)
+        For Each x In Recipes()
+            For Each y In x.Variants
+                If x Is r AndAlso y Is v Then Continue For
+                Dim complete = IsInstalled(x, y)
+                If complete OrElse (IsPresent(y) AndAlso (y.High Is Nothing OrElse IsPresent(y.High)) AndAlso
+                                    Not String.Equals(LocalPath(y), myMain, StringComparison.OrdinalIgnoreCase)) Then
+                    For Each f In FilesFor(x, y, True, True)
+                        keep.Add(LocalPath(f))
+                    Next
+                End If
+            Next
+        Next
+        Dim mine = FilesFor(r, v, True, True)
+        If r.Parts IsNot Nothing Then mine.AddRange(r.Parts.Where(Function(p) p IsNot Nothing))
+        Return mine.Select(Function(f) LocalPath(f)).Distinct(StringComparer.OrdinalIgnoreCase).
+                    Where(Function(p) Not keep.Contains(p) AndAlso File.Exists(p)).ToList()
+    End Function
+
     Public Sub DeleteVariant(r As MediaRecipe, v As MediaVariant)
         ' Files every other downloaded model still needs (complete ones, and ones whose main file is there).
         Dim keep As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
@@ -852,6 +874,11 @@ Public Module MediaStudio
     Private Async Function GenerateOnceAsync(req As GenerateRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
         Dim r = req.Recipe
         Dim v = req.Variant
+        ' (for 🧹 Disk space: when each model was last used)
+        ModelFiles.MarkUsed("media:" & r.Id)
+        For Each l In req.Loras
+            ModelFiles.MarkUsed("lora:" & l.Name)
+        Next
         Dim hw = HardwareInfo.Current()
         If r.Kind = "tool" Then Return Await RunToolAsync(req, progress, ct)
         Dim pkg = EnginePackage()

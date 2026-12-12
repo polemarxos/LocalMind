@@ -29,6 +29,33 @@ Public NotInheritable Class EngineHistory
         End Try
     End Function
 
+    ''' <summary>
+    ''' Every installed engine (not the kept previous / bad ones): what it is ("Pictures & video (stable-diffusion.cpp)"…)
+    ''' → its version, short (the zip name of LocalMind's own builds without "engines-…/", "sd-" and "-bin-win-…zip").
+    ''' </summary>
+    Public Shared Function InstalledVersions() As Dictionary(Of String, String)
+        Dim result As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+        Try
+            Dim root = AppPaths.EngineFolder
+            If Not Directory.Exists(root) Then Return result
+            For Each vf In Directory.EnumerateFiles(root, "version.txt", SearchOption.AllDirectories).OrderBy(Function(x) x)
+                Dim d = Path.GetDirectoryName(vf)
+                Dim rel = Path.GetRelativePath(root, d)
+                If rel.EndsWith(".prev", StringComparison.OrdinalIgnoreCase) OrElse rel.EndsWith(".bad", StringComparison.OrdinalIgnoreCase) OrElse
+                   rel.EndsWith(".new", StringComparison.OrdinalIgnoreCase) Then Continue For
+                Dim first = rel.Split(Path.DirectorySeparatorChar)(0).ToLowerInvariant()
+                Dim what = If(first = "sd", Localizer.T("Pictures & video (stable-diffusion.cpp)"),
+                           If(first = "whisper", Localizer.T("Speech to text (whisper.cpp)"),
+                           If(first = "ffmpeg", "FFmpeg", If(first = "pandoc", Localizer.T("Document export (pandoc)"),
+                           Localizer.T("Chat (llama.cpp)") & " · " & rel))))
+                result(what) = System.Text.RegularExpressions.Regex.Replace(If(Version(d), "?"), "^engines-[^/]+/|^(sd|whisper)-|-bin-win-.*\.zip$", "") &
+                               If(Works(d), "  ✓", "")
+            Next
+        Catch
+        End Try
+        Return result
+    End Function
+
     Public Shared Function Works(dir As String) As Boolean
         Return Not String.IsNullOrEmpty(dir) AndAlso File.Exists(Path.Combine(dir, WorksFile))
     End Function
