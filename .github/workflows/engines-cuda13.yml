@@ -64,7 +64,8 @@ jobs:
           cmake .. -DCMAKE_CXX_FLAGS='/bigobj' -G Ninja -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe -DCMAKE_BUILD_TYPE=Release `
             -DSD_CUDA=ON -DSD_BUILD_SHARED_LIBS=ON "-DCMAKE_CUDA_ARCHITECTURES=$env:CUDA_ARCHS" `
             '-DCMAKE_CUDA_FLAGS=-Xcudafe "--diag_suppress=177" -Xcudafe "--diag_suppress=550"' `
-            -DGGML_NATIVE=OFF -DSD_BUILD_SHARED_GGML_LIB=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON
+            -DGGML_NATIVE=OFF -DSD_BUILD_SHARED_GGML_LIB=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON `
+            -DSD_OPENSSL=OFF
           cmake --build .
 
       - name: Pack (with the CUDA runtime)
@@ -73,6 +74,23 @@ jobs:
           $bin = if (Test-Path .\build\bin\Release\sd-cli.exe) { '.\build\bin\Release' } else { '.\build\bin' }
           if (-not (Test-Path "$bin\sd-cli.exe")) { ls .\build\bin; throw "sd-cli.exe not found" }
           Get-ChildItem $env:CUDA_PATH -Recurse -Include cudart64_*.dll,cublas64_*.dll,cublasLt64_*.dll | Copy-Item -Destination $bin
+          # every DLL sd-cli needs must be in the zip or be part of Windows (OpenSSL from the build machine was missing
+          # on users' PCs: "libcrypto-3-x64.dll was not found")
+          $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Where-Object FullName -match 'Hostx64\\x64' | Select-Object -First 1
+          if ($dumpbin) {
+            $have = (Get-ChildItem $bin -Filter *.dll).Name
+            $missing = @()
+            foreach ($exe in Get-ChildItem $bin -Include *.exe,*.dll -Recurse) {
+              $deps = & $dumpbin.FullName /dependents $exe.FullName | Where-Object { $_ -match '^\s+\S+\.dll\s*$' } | ForEach-Object { $_.Trim() }
+              foreach ($d in $deps) {
+                if ($have -contains $d) { continue }
+                if (Test-Path (Join-Path $env:WINDIR "System32\$d")) { continue }
+                if ($d -match '^(api-ms-|ext-ms-|nvcuda|vcruntime|msvcp|concrt|vcomp)') { continue }
+                $missing += "$($exe.Name) -> $d"
+              }
+            }
+            if ($missing) { $missing | ForEach-Object { Write-Host "missing: $_" }; throw "sd-cli needs DLLs that are not in the zip" }
+          } else { Write-Host "dumpbin not found: DLL check skipped" }
           Copy-Item ggml/LICENSE "$bin\ggml.txt"
           Copy-Item LICENSE "$bin\stable-diffusion.cpp.txt"
           7z a "sd-$env:TAG-bin-win-cuda13-x64.zip" "$bin\*"
