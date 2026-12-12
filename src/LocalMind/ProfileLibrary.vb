@@ -1,3 +1,4 @@
+﻿Imports System.Text.RegularExpressions
 Imports System
 Imports System.Collections.Generic
 Imports System.IO
@@ -94,8 +95,57 @@ Public Module ProfileLibrary
                   list.FirstOrDefault(Function(p) String.Equals(p.Name, idOrName, StringComparison.OrdinalIgnoreCase)))
     End Function
 
+    ''' <summary>
+    ''' 🧩 The profile the user named for the step running now ("…with the Krea 2 profile, and one with Qwen 2.1"):
+    ''' used instead of the default one while it is set. Nothing = the defaults.
+    ''' </summary>
+    Public Property StepProfile As MediaProfile
+
+    ''' <summary>A profile's name without spaces, dots, dashes and emoji, in lower case ("Krea 2" → "krea2").</summary>
+    Public Function Squash(name As String) As String
+        Return New String(If(name, "").Where(Function(c) Char.IsLetterOrDigit(c)).ToArray()).ToLowerInvariant()
+    End Function
+
+    ''' <summary>A picture, edit or video profile by its name, loosely ("krea 2", "Krea-2", "the Qwen 2.1 profile").</summary>
+    Public Function FindLoose(name As String) As MediaProfile
+        Dim want = Squash(Regex.Replace(If(name, ""), "\b(the|profile|προφίλ)\b", "", RegexOptions.IgnoreCase))
+        If want.Length < 2 Then Return Nothing
+        Dim list = All().Where(Function(p) p.IsVisual).ToList()
+        Return If(list.FirstOrDefault(Function(p) Squash(p.Name) = want),
+                  list.FirstOrDefault(Function(p) Squash(p.Name).Length >= 3 AndAlso (Squash(p.Name).Contains(want) OrElse want.Contains(Squash(p.Name)))))
+    End Function
+
+    ''' <summary>
+    ''' The picture (or edit) / video profiles the message names, in the order it names them: "use the Krea 2 profile
+    ''' and then the same prompt with Qwen 2.1" → Krea 2, Qwen 2.1. A name counts when it stands as a word of its own.
+    ''' </summary>
+    Public Function NamedIn(text As String, video As Boolean) As List(Of MediaProfile)
+        Dim found As New List(Of (P As MediaProfile, At As Integer))()
+        If String.IsNullOrWhiteSpace(text) Then Return New List(Of MediaProfile)()
+        For Each p In All().Where(Function(x) x.IsVisual AndAlso x.IsVideo = video AndAlso Not String.IsNullOrWhiteSpace(x.Name))
+            ' (the name's words with any spacing or punctuation between them; emoji left out; "Krea 2 (photoreal)" also as "Krea 2")
+            For Each nm In {p.Name, Regex.Replace(p.Name, "\(.*?\)|\[.*?\]", "")}.Distinct()
+                Dim words = Regex.Matches(nm, "[\p{L}\p{N}]+").Cast(Of Match)().Select(Function(m) Regex.Escape(m.Value)).ToList()
+                If words.Count = 0 Then Continue For
+                Dim rx = "(?<![\p{L}\p{N}])" & String.Join("[\s._\-]*", words) & "(?![\p{L}\p{N}])"
+                Dim m2 = Regex.Match(text, rx, RegexOptions.IgnoreCase)
+                If m2.Success Then
+                    found.Add((p, m2.Index))
+                    Exit For
+                End If
+            Next
+        Next
+        Return found.OrderBy(Function(f) f.At).Select(Function(f) f.P).ToList()
+    End Function
+
     ''' <summary>The default picture or video profile for the chat, when its model is still downloaded.</summary>
     Public Function ForChat(video As Boolean) As MediaProfile
+        ' (the profile named for this step, when it is of this kind and its model is downloaded)
+        Dim sp = StepProfile
+        If sp IsNot Nothing AndAlso sp.IsVideo = video AndAlso Not sp.IsEdit Then
+            Dim sr = RecipeOf(sp)
+            If sr IsNot Nothing AndAlso MediaStudio.UsableVariant(sr) IsNot Nothing Then Return sp
+        End If
         Dim p = Find(If(video, AppCore.Settings.ChatVideoProfile, AppCore.Settings.ChatImageProfile))
         If p Is Nothing OrElse p.IsVideo <> video OrElse p.IsEdit Then Return Nothing
         Dim r = RecipeOf(p)
@@ -105,6 +155,11 @@ Public Module ProfileLibrary
 
     ''' <summary>The default edit profile for the chat ("change the sky in that picture"), when its model is downloaded.</summary>
     Public Function ForChatEdit() As MediaProfile
+        Dim sp = StepProfile
+        If sp IsNot Nothing AndAlso sp.IsEdit Then
+            Dim sr = RecipeOf(sp)
+            If sr IsNot Nothing AndAlso MediaStudio.UsableVariant(sr) IsNot Nothing Then Return sp
+        End If
         Dim p = Find(AppCore.Settings.ChatEditProfile)
         If p Is Nothing OrElse Not p.IsEdit Then Return Nothing
         Dim r = RecipeOf(p)

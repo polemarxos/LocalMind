@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.26.68
+
+### New
+- **Profiles by name in the chat, and several of a kind.** "…use the Krea 2 profile, and make one with the same
+  prompt using the Qwen 2.1 profile. For each picture, make a 4 s video" now makes two pictures (one with each
+  profile, the second with the first one's prompt) and then two videos, each from its own picture. Picture and video
+  profiles named in a message are used for their steps in the order named; the step window shows them
+  ("🖼 Picture · 🧩 Krea 2", "🎬 Video · from picture 2"), and each result's caption names its profile. A profile
+  name is no longer mistaken for a persona.
+- **New About window.** App icon, name and version, what LocalMind is, the components with their versions, links to
+  GitHub, the changelog and issue reporting, and "Copy details".
+
+### Fixed
+- **Empty box under "Thinking…".** The answer's text box is hidden while it has nothing in it (the thinking shown,
+  the picture still being made).
+
 ## 2.26.67
 
 ### Changed

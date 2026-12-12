@@ -437,6 +437,12 @@ Public Module MarkdownRenderer
     d.innerHTML = '<div><div class=""role"">' + tr('Assistant') + '</div><div class=""bubble"" id=""' + id + '-bubble""></div><div class=""bubble made"" id=""' + id + '-made"" style=""display:none""></div><div class=""wbar"" id=""' + id + '-bar""><i></i></div><div class=""work"" id=""' + id + '-work""><span class=""spin""></span><span class=""wt""></span></div><div class=""meta"" id=""' + id + '-meta""></div></div>';
     return d;
   }
+  // (a bubble with nothing in it yet — the thinking shown, the picture still to come — is hidden, not an empty box)
+  function fitBubble(b) {
+    if (!b) return;
+    var blank = b.textContent.replace(/\s+/g, '') === '' && !b.querySelector('img,video,audio,svg,table,canvas,hr,iframe,.media');
+    b.style.display = blank ? 'none' : '';
+  }
   function appendAssistantStart(id) {
     removeEmpty();
     body().appendChild(assistantNode(id));
@@ -454,6 +460,7 @@ Public Module MarkdownRenderer
     details.innerHTML = '<summary>' + tr('💭 Thinking…') + '</summary><div class=""thinking-content"" id=""' + id + '-thinking-body""></div>';
     bubble.parentElement.insertBefore(details, bubble);
     var w = bubble.querySelector('.waiting'); if (w) w.remove();
+    fitBubble(bubble);
     return details;
   }
   function setThinkingHtml(id, html) {
@@ -475,6 +482,7 @@ Public Module MarkdownRenderer
     var last = b.lastElementChild;
     var caret = document.createElement('span'); caret.className = 'cursor-inline';
     if (last && /^(P|LI|H1|H2|H3|H4|H5|H6|TD|TH)$/.test(last.tagName)) last.appendChild(caret); else b.appendChild(caret);
+    fitBubble(b);
     scroll();
   }
   // Progress of the work (loading a model, drawing 40%…) shown right under the answer, not only in the status bar.
@@ -557,6 +565,7 @@ Public Module MarkdownRenderer
     var wk = document.getElementById(id + '-work'); if (wk) { wk.style.display = 'none'; wk.setAttribute('data-done', '1'); }
     b.innerHTML = html;
     decorate(b);
+    fitBubble(b);
     if (thinkingHtml) {
       var panel = ensureThinkingPanel(id);
       if (panel) {

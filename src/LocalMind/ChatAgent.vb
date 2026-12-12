@@ -108,9 +108,16 @@ Public Module ChatAgent
     ''' The whole plan for the model, numbered, with the step to do now ("1. a picture (generate_image), 2. a video
     ''' (generate_video), 3. a song (make_song). Do step 1 now…"), so it never has to guess which step is first.
     ''' </summary>
-    Private Function PlanNote(plan As List(Of String), now As String) As String
+    Private Function PlanNote(plan As List(Of String), now As String, Optional pics As List(Of MediaProfile) = Nothing, Optional vids As List(Of MediaProfile) = Nothing) As String
         Dim nowAt = Math.Max(0, plan.IndexOf(now))
-        Dim numbered = String.Join(", ", plan.Select(Function(t, i) $"{i + 1}. {StepWords(t)} ({t})"))
+        ' (with the profile named for each step: "1. a picture (generate_image) with profile 'Krea 2', 2. a picture … 'Qwen 2.1'")
+        Dim profileOf = Function(i As Integer) As String
+                            Dim tool = plan(i)
+                            Dim named = If(tool = "generate_image", pics, If(tool = "generate_video", vids, Nothing))
+                            Dim k = plan.Take(i).Where(Function(x) x = tool).Count()
+                            Return If(named IsNot Nothing AndAlso k < named.Count, $" with profile '{named(k).Name}'", "")
+                        End Function
+        Dim numbered = String.Join(", ", plan.Select(Function(t, i) $"{i + 1}. {StepWords(t)} ({t}){profileOf(i)}"))
         Return $"The message asks for {plan.Count} things, in this order: {numbered}. Do step {nowAt + 1} now with {now}, and only that step. " &
                "Each of the other steps comes right after, with its own tool. Never say you can't do them."
     End Function
@@ -181,6 +188,7 @@ Public Module ChatAgent
                 New JObject From {{"prompt", New JObject From {{"type", "string"}, {"description", "Detailed English description of the picture: subject, setting, style, lighting. Keep any text that must appear exactly. Keep every @Name exactly as the user wrote it (saved characters and places)."}}},
                                   {"megapixels", New JObject From {{"type", "number"}, {"description", "Picture size in megapixels when the user asked for one (e.g. 0.5, 1, 2)"}}},
                                   {"edit_last_picture", New JObject From {{"type", "boolean"}, {"description", "true to change the last picture made in this chat (the prompt then says only what to change)"}}},
+                                  {"profile", ProfileArg(False)},
                                   {"persona", PersonaArg()}},
                 {"prompt"}))
             list.Add(Tool("generate_video", "Create a short video clip (a few seconds, with sound on models that make it) with the local video model. If the user attached a photo, it is animated; " &
@@ -191,6 +199,7 @@ Public Module ChatAgent
                                   {"seconds", New JObject From {{"type", "number"}, {"description", "Length in seconds when the user asked for one"}}},
                                   {"megapixels", New JObject From {{"type", "number"}, {"description", "Frame size in megapixels when the user asked for one (e.g. 0.2, 0.4)"}}},
                                   {"voice", New JObject From {{"type", "string"}, {"description", "A saved voice (@name) the people in the video speak with, or 'attached' for the recording the user attached. Write the spoken words in the prompt."}}},
+                                  {"profile", ProfileArg(True)},
                                   {"persona", PersonaArg()}},
                 {"prompt"}))
         End If
@@ -409,7 +418,7 @@ Public Module ChatAgent
             status?.Invoke("🧭 " & Localizer.T("Planning the steps…"))
             Dim reply As String = Nothing
             Try
-                reply = Await askModel(StepPlanner.SystemPrompt(offeredNames), StepPlanner.UserPrompt(StepText(userText)))
+                reply = Await askModel(StepPlanner.SystemPrompt(offeredNames, ProfileNamesForPlanner()), StepPlanner.UserPrompt(StepText(userText)))
             Catch ex As OperationCanceledException When ct.IsCancellationRequested
                 Throw
             Catch
@@ -418,14 +427,22 @@ Public Module ChatAgent
             plan = r.Plan
             unsure = r.Unsure
         End If
+        ' 🧩 profiles the message names ("with the Krea 2 profile … the same prompt with Qwen 2.1"): a picture for each,
+        ' and "for each picture, a video" → a video for each picture
+        Dim namedPictureProfiles = ProfileLibrary.NamedIn(userText, False)
+        Dim namedVideoProfiles = ProfileLibrary.NamedIn(userText, True)
+        plan = StepPlanner.Expand(plan, userText, namedPictureProfiles.Count)
+        PlanLabels = StepLabelsFor(plan, namedPictureProfiles, namedVideoProfiles)
         ' 🪜 several steps (or one the message gives no hint of): shown first, the user may skip some (Settings → AI tools)
         Dim skipped As New HashSet(Of String)()
         If confirmSteps IsNot Nothing AndAlso AppCore.Settings.ConfirmSteps AndAlso (plan.Count >= 2 OrElse unsure.Count > 0) Then
             Dim keep = Await confirmSteps(plan, unsure)
             If keep Is Nothing Then Throw New OperationCanceledException()
-            For Each stp In plan.Where(Function(x) Not keep.Contains(x))
+            For Each stp In plan.Distinct().Where(Function(x) Not keep.Contains(x)).ToList()
                 skipped.Add(stp)
             Next
+            ' (one of two pictures unticked: the other still runs)
+            plan = keep.ToList()
         Else
             ' (no step window: a step the message gives no hint of isn't run)
             For Each u In unsure
@@ -455,7 +472,7 @@ Public Module ChatAgent
                 '  or the model tells the user it "can't make videos")
                 payload.Insert(payload.Count - 1, New ChatMessage With {.Role = "system",
                     .Content = $"The user's next message asks for something the {forced} tool makes. Think it through as long as you need, then call {forced} (do not answer in words instead)." &
-                               If(laterSteps.Count = 0, "", " " & PlanNote(plan, forced))})
+                               If(laterSteps.Count = 0, "", " " & PlanNote(plan, forced, namedPictureProfiles, namedVideoProfiles))})
             End If
         End If
         Dim result As ChatResult = Nothing
@@ -492,6 +509,10 @@ Public Module ChatAgent
         Dim seen As New HashSet(Of String)()
         Dim songWithVoice = False
         Dim doneTools As New HashSet(Of String)()
+        ' (every step done, repeats too: two pictures, then a video for each)
+        Dim doneList As New List(Of String)()
+        Dim madePictures As New List(Of String)()
+        Dim firstPicturePrompt As String = Nothing
         Dim wanted = plan
         StepCount = Math.Max(1, Math.Max(wanted.Count, result.ToolCalls.Where(Function(t) t.Name <> "set_persona" AndAlso t.Name <> "web_search").Count()))
         StepIndex = 0
@@ -509,8 +530,12 @@ Public Module ChatAgent
                 End Try
                 ' (a step the user chose to skip)
                 If skipped.Contains(tc.Name) Then Continue For
-                ' the same step twice (small models repeat themselves) runs once
-                If Not seen.Add(tc.Name & "|" & args.ToString(Newtonsoft.Json.Formatting.None)) Then Continue For
+                ' the same step twice (small models repeat themselves) runs once, unless more of its kind were asked for
+                If Not seen.Add(tc.Name & "|" & args.ToString(Newtonsoft.Json.Formatting.None)) AndAlso
+                   doneList.Where(Function(t) t = tc.Name).Count() >= wanted.Where(Function(t) t = tc.Name).Count() Then Continue For
+                ' (this step's place among the steps of its kind: picture 1, picture 2…)
+                Dim kindIndex = doneList.Where(Function(t) t = tc.Name).Count()
+                ProfileLibrary.StepProfile = Nothing
                 Try
                     ' 🎭 a persona the user named writes this step's prompt
                     Dim pname = args.Value(Of String)("persona")
@@ -523,12 +548,36 @@ Public Module ChatAgent
                     End If
                     Dim byLine = ""
                     If tc.Name <> "set_persona" AndAlso tc.Name <> "web_search" Then
-                        StepIndex = Math.Min(doneTools.Where(Function(t) t <> "set_persona" AndAlso t <> "web_search").Count(), Math.Max(0, StepCount - 1))
+                        StepIndex = Math.Min(doneList.Where(Function(t) t <> "set_persona" AndAlso t <> "web_search").Count(), Math.Max(0, StepCount - 1))
                     End If
                     Select Case tc.Name
                         Case "generate_image", "generate_video"
                             Dim prompt = If(args.Value(Of String)("prompt"), "")
+                            ' 🧩 the profile for this step: the one the message names for it (in order), else the one the model chose
+                            Dim isVideoStep = tc.Name = "generate_video"
+                            Dim namedForKind = If(isVideoStep, namedVideoProfiles, namedPictureProfiles)
+                            Dim stepProf As MediaProfile = If(kindIndex < namedForKind.Count, namedForKind(kindIndex), Nothing)
+                            If stepProf Is Nothing Then
+                                Dim argProf = ProfileLibrary.FindLoose(args.Value(Of String)("profile"))
+                                If argProf IsNot Nothing AndAlso argProf.IsVideo = isVideoStep Then stepProf = argProf
+                            End If
+                            ' (a profile name given as the persona — "Krea 2" — is the profile, not a role to write as)
+                            If Not String.IsNullOrWhiteSpace(pname) AndAlso Not IsSavedPersona(pname) Then
+                                Dim asProf = ProfileLibrary.FindLoose(pname)
+                                If asProf IsNot Nothing Then
+                                    If stepProf Is Nothing AndAlso asProf.IsVideo = isVideoStep Then stepProf = asProf
+                                    pname = AutoPersona(tc.Name)
+                                End If
+                            End If
+                            ProfileLibrary.StepProfile = stepProf
+                            ' ("…and one with the same prompt using Qwen 2.1": the second picture gets the first one's prompt)
+                            Dim samePrompt = Not isVideoStep AndAlso kindIndex > 0 AndAlso firstPicturePrompt IsNot Nothing AndAlso SamePromptAsked.IsMatch(If(userText, ""))
+                            If samePrompt Then
+                                prompt = firstPicturePrompt
+                                pname = Nothing
+                            End If
                             If Not String.IsNullOrWhiteSpace(pname) Then
+
                                 Dim w = Await WriteWithPersonaAsync(pname, If(tc.Name = "generate_image", "picture", "video"), prompt, userText,
                                                                     String.Join("; ", doneSteps), opts.Model, status, ct)
                                 prompt = w.Prompt
@@ -545,9 +594,16 @@ Public Module ChatAgent
                                     toEdit = LastMadePicture(md.ToString(), payload)
                                 End If
                                 md.AppendLine().AppendLine().Append(Await MakePictureAsync(prompt, toEdit, status, ct, cast, size))
+                                If firstPicturePrompt Is Nothing Then firstPicturePrompt = prompt
+                                Dim madeNow = LastMadePicture(md.ToString(), Nothing)
+                                If madeNow IsNot Nothing AndAlso Not madePictures.Contains(madeNow) Then madePictures.Add(madeNow)
                                 stepsThisRound.Add(If(toEdit IsNot Nothing, "picture changed (", "picture made (") & EscapeAlt(prompt) & ")")
                             Else
                                 Dim photo = LastPhoto(asked)
+                                ' "for each picture, a video": video 1 from picture 1, video 2 from picture 2…
+                                If photo Is Nothing AndAlso madePictures.Count > 1 AndAlso wanted.Where(Function(t) t = "generate_video").Count() > 1 Then
+                                    photo = madePictures(Math.Min(kindIndex, madePictures.Count - 1))
+                                End If
                                 If photo Is Nothing AndAlso (args.Value(Of Boolean?)("use_last_picture") = True OrElse
                                                              ThatPicture.IsMatch(If(userText, ""))) Then
                                     photo = LastMadePicture(md.ToString(), payload)
@@ -628,15 +684,17 @@ Public Module ChatAgent
                     Dim ls = ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).ToList()
                     If ls.Count > 6 Then ls = ls.Take(3).Concat(ls.Skip(ls.Count - 3)).ToList()
                     md.AppendLine().AppendLine().Append("⚠ " & String.Join("  " & vbLf & "⚠ ", ls))
-                    Dim notRun = wanted.Where(Function(t) t <> tc.Name AndAlso Not doneTools.Contains(t)).Select(AddressOf StepLabel).ToList()
+                    Dim notRun = Remaining(wanted, doneList.Concat({tc.Name})).Select(AddressOf StepLabel).ToList()
                     md.AppendLine().AppendLine().Append("_⏹ " & Localizer.T("Stopped because this step failed.") &
                         If(notRun.Count > 0, " " & String.Format(Localizer.T("Not run: {0}."), String.Join(", ", notRun)), "") &
                         " " & Localizer.T("Details are in the failure log (Help → Copy diagnostics).") & "_")
                     stepsThisRound.Add(tc.Name & " failed")
                     stopAll = True
                 End Try
+                ProfileLibrary.StepProfile = Nothing
                 stepNo += 1
                 doneTools.Add(tc.Name)
+                doneList.Add(tc.Name)
                 ' 🖼 show each result as soon as it is made (the next step can take minutes)
                 made?.Invoke(md.ToString())
                 If stopAll Then Exit For
@@ -645,9 +703,9 @@ Public Module ChatAgent
             doneSteps.AddRange(stepsThisRound)
             ' One step at a time: "picture, then a video of it" → the model is asked for the next step after each one.
             ' the steps asked for that haven't run yet (a picture done → the video next)
-            Dim pending = wanted.Where(Function(t) Not doneTools.Contains(t) AndAlso Not (t = "clone_voice" AndAlso songWithVoice)).ToList()
+            Dim pending = Remaining(wanted, doneList).Where(Function(t) Not (t = "clone_voice" AndAlso songWithVoice)).ToList()
             Dim more = (multi OrElse pending.Count > 0 OrElse result.ToolCalls.Any(Function(t) t.Name = "set_persona")) AndAlso Not searched AndAlso
-                       stepsThisRound.Count > 0 AndAlso stepNo < 6
+                       stepsThisRound.Count > 0 AndAlso stepNo < 9
             If Not more Then Exit Do
             ' (what the model said before the next step is dropped: often "I can only make pictures", written when only
             '  the first step's tool was offered)
@@ -656,7 +714,7 @@ Public Module ChatAgent
             payload.Add(New ChatMessage With {.Role = "assistant", .Content = If(result.Content, "").Trim() & If(String.IsNullOrWhiteSpace(result.Content), "", vbLf) & "[Done: " & String.Join("; ", stepsThisRound) & "]"})
             payload.Add(New ChatMessage With {.Role = "user", .Content =
                 "(LocalMind) Done so far: " & String.Join("; ", doneSteps) & ". " &
-                If(pending.Count > 0, $"The next step is {StepWords(pending(0))} ({pending(0)}): do it now by calling that tool ", "If my request above has a next step that is not done yet, do it now by calling its tool ") &
+                If(pending.Count > 0, $"The next step is {StepWords(pending(0))} ({pending(0)}){NextStepDetail(pending(0), doneList, wanted, namedPictureProfiles, namedVideoProfiles, userText)}: do it now by calling that tool ", "If my request above has a next step that is not done yet, do it now by calling its tool ") &
                 "(with the persona I named for that step, and use_last_picture=true if it should use the picture). If everything is done, reply with one short sentence and no tool call."})
             opts.Tools = Without(Tools(opts.Model, offerWebSearch), skipped)
             opts.ToolChoice = Nothing
@@ -674,13 +732,97 @@ Public Module ChatAgent
                 ' the model still answered in words: run the step with the user's own words
                 Dim a As New JObject From {{"prompt", userText}}
                 If nextTool = "generate_video" Then a("use_last_picture") = True
-                If nextTool = "generate_image" AndAlso doneTools.Contains("generate_image") Then a("edit_last_picture") = True
+                ' (another picture asked for — another profile — is a new one with the same prompt, not an edit)
+                If nextTool = "generate_image" AndAlso doneTools.Contains("generate_image") Then
+                    If wanted.Where(Function(t) t = "generate_image").Count() > 1 Then
+                        a("prompt") = If(firstPicturePrompt, userText)
+                        a("step") = doneList.Where(Function(t) t = nextTool).Count() + 1
+                    Else
+                        a("edit_last_picture") = True
+                    End If
+                End If
+                If nextTool = "generate_video" AndAlso doneTools.Contains("generate_video") Then a("step") = doneList.Where(Function(t) t = nextTool).Count() + 1
                 result.ToolCalls.Add(New ToolCall With {.Name = nextTool, .Arguments = a.ToString()})
             End If
             If result.ToolCalls.Count = 0 Then Exit Do
         Loop
         If said.Length > 0 Then result.Content = said.ToString() & If(result.Content, "")
         Return (result, md.ToString(), sources)
+    End Function
+
+    '──────────────── several of a kind: profiles, "for each picture" ────────────────
+    ' "the same prompt", "same description", "το ίδιο prompt"
+    Private ReadOnly SamePromptAsked As New Regex("\bsame (prompt|description|text|words|idea|picture)\b|\bit again\b|ίδι[οα] (prompt|περιγραφή|κείμενο)", RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+
+    ''' <summary>The steps as the step window shows them ("🖼 Picture · 🧩 Krea 2"), in the plan's order.</summary>
+    Public Property PlanLabels As List(Of String)
+
+    Private Function StepLabelsFor(plan As List(Of String), pics As List(Of MediaProfile), vids As List(Of MediaProfile)) As List(Of String)
+        Dim result As New List(Of String)()
+        Dim seenOf As New Dictionary(Of String, Integer)()
+        Dim picsTotal = plan.Where(Function(t) t = "generate_image").Count()
+        For Each stp In plan
+            Dim k = If(seenOf.ContainsKey(stp), seenOf(stp), 0)
+            seenOf(stp) = k + 1
+            Dim label = StepLabel(stp)
+            Dim named = If(stp = "generate_image", pics, If(stp = "generate_video", vids, Nothing))
+            If named IsNot Nothing AndAlso k < named.Count Then label &= "  ·  🧩 " & named(k).Name
+            If stp = "generate_video" AndAlso picsTotal > 1 AndAlso plan.Where(Function(x) x = "generate_video").Count() > 1 Then
+                label &= "  ·  " & String.Format(Localizer.T("from picture {0}"), Math.Min(k, picsTotal - 1) + 1)
+            End If
+            result.Add(label)
+        Next
+        Return result
+    End Function
+
+    ''' <summary>The steps asked for that haven't run yet (repeats counted: two pictures asked, one done → one left).</summary>
+    Private Function Remaining(wanted As IEnumerable(Of String), done As IEnumerable(Of String)) As List(Of String)
+        Dim left = done.ToList()
+        Dim result As New List(Of String)()
+        For Each stp In wanted
+            Dim i = left.IndexOf(stp)
+            If i >= 0 Then left.RemoveAt(i) Else result.Add(stp)
+        Next
+        Return result
+    End Function
+
+    ''' <summary>What the model is told about the next step: its profile, the same prompt, the picture it starts from.</summary>
+    Private Function NextStepDetail(tool As String, done As List(Of String), wanted As List(Of String),
+                                    pics As List(Of MediaProfile), vids As List(Of MediaProfile), userText As String) As String
+        Dim k = done.Where(Function(t) t = tool).Count()
+        Dim parts As New List(Of String)()
+        Dim named = If(tool = "generate_image", pics, If(tool = "generate_video", vids, Nothing))
+        If named IsNot Nothing AndAlso k < named.Count Then parts.Add($"with the profile '{named(k).Name}' (profile = ""{named(k).Name}"")")
+        If tool = "generate_image" AndAlso k > 0 AndAlso SamePromptAsked.IsMatch(If(userText, "")) Then parts.Add("with the same prompt as the first picture")
+        If tool = "generate_video" AndAlso wanted.Where(Function(t) t = "generate_video").Count() > 1 AndAlso wanted.Where(Function(t) t = "generate_image").Count() > 1 Then
+            parts.Add($"made from picture {k + 1} (use_last_picture = true)")
+        End If
+        If k > 0 Then parts.Insert(0, $"number {k + 1} of {wanted.Where(Function(t) t = tool).Count()}")
+        Return If(parts.Count = 0, "", " — " & String.Join(", ", parts))
+    End Function
+
+    ''' <summary>The profile argument of the picture / video tools, with the saved names.</summary>
+    Private Function ProfileArg(video As Boolean) As JObject
+        Dim names = String.Join(", ", ProfileLibrary.All().Where(Function(p) p.IsVisual AndAlso p.IsVideo = video).Select(Function(p) p.Name).Take(20))
+        Return New JObject From {{"type", "string"}, {"description",
+            "The saved " & If(video, "video", "picture") & " profile (a model with its settings) the user named for this step; empty for the default." &
+            If(names <> "", " Saved profiles: " & names, "")}}
+    End Function
+
+    ''' <summary>Profile names for the step planner ("picture: Krea 2, Qwen 2.1; video: …").</summary>
+    Private Function ProfileNamesForPlanner() As String
+        Dim all = ProfileLibrary.All().Where(Function(p) p.IsVisual).ToList()
+        If all.Count = 0 Then Return ""
+        Dim pics = all.Where(Function(p) Not p.IsVideo).Select(Function(p) p.Name)
+        Dim vids = all.Where(Function(p) p.IsVideo).Select(Function(p) p.Name)
+        Return "picture: " & String.Join(", ", pics) & If(vids.Any(), "; video: " & String.Join(", ", vids), "")
+    End Function
+
+    ''' <summary>A persona with this name is saved (an unknown name is not made into one when it is a profile's).</summary>
+    Private Function IsSavedPersona(name As String) As Boolean
+        Dim want = PlainName(name)
+        If want = "" Then Return False
+        Return AppCore.Personas.Load().Any(Function(x) String.Equals(PlainName(x.Name), want, StringComparison.OrdinalIgnoreCase))
     End Function
 
     '──────────────── pictures and songs for the chat ────────────────
@@ -752,7 +894,7 @@ Public Module ChatAgent
             .Steps = If(fast, r.Speed.Steps, r.Steps), .Cfg = If(fast, r.Speed.Cfg, r.Cfg), .Fast = fast, .Strength = 0.6,
             .InputImage = photoFile, .Loras = loras, .Seed = If(PinnedSeed > 0, PinnedSeed, -1)}
         Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
-        Return $"![{EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote()
+        Return $"![{EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}" & If(prof IsNot Nothing, " · 🧩 " & prof.Name, "") & "_" & SkippedLorasNote()
     End Function
 
     ''' <summary>A downloaded video model: with a photo one that animates it (else one that creates from text).</summary>
@@ -839,7 +981,7 @@ Public Module ChatAgent
             .Loras = loras, .Seed = If(PinnedVideoSeed > 0, PinnedVideoSeed, -1)}
         Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
         out = Await ToMp4Async(out, status, ct)
-        Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}_" & SkippedLorasNote() & _voiceNote
+        Return $"[🎬 {EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}" & If(prof IsNot Nothing, " · 🧩 " & prof.Name, "") & "_" & SkippedLorasNote() & _voiceNote
     End Function
 
     ''' <summary>A downloaded video model that takes reference pictures and voices (the video profile's model first).</summary>

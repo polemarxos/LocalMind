@@ -1507,5 +1507,14 @@
 "What changed in {0}": "Τι άλλαξε στο {0}",
 "(the list of changes couldn't be read — use the changelog link above)": "(η λίστα αλλαγών δεν διαβάστηκε — χρησιμοποιήστε τον σύνδεσμο changelog παραπάνω)",
 "changelog ↗": "changelog ↗",
-"Document export (pandoc)": "Εξαγωγή εγγράφων (pandoc)"
+"Document export (pandoc)": "Εξαγωγή εγγράφων (pandoc)",
+"About LocalMind": "Σχετικά με το LocalMind",
+"Version {0}": "Έκδοση {0}",
+"Private AI on your own PC — chat, pictures, video, music and voice, with nothing sent to the cloud.": "Ιδιωτική τεχνητή νοημοσύνη στον υπολογιστή σας — συνομιλία, εικόνες, βίντεο, μουσική και φωνή, χωρίς τίποτα να στέλνεται στο cloud.",
+"COMPONENTS": "ΣΤΟΙΧΕΙΑ",
+"No AI engine is installed yet.": "Δεν έχει εγκατασταθεί ακόμα μηχανή AI.",
+"Changelog ↗": "Αλλαγές ↗",
+"Report a problem ↗": "Αναφορά προβλήματος ↗",
+"Copy details": "Αντιγραφή στοιχείων",
+"from picture {0}": "από την εικόνα {0}"
 }

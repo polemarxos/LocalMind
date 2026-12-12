@@ -381,6 +381,17 @@ Module HarnessMain
             Check(String.Join(",", none.Plan) = "generate_image", "the model seeing nothing where the words ask for a picture: the words win")
             Check(Not StepPlanner.MaybeAsks("tell me a joke", New List(Of String)()) AndAlso StepPlanner.MaybeAsks("a dragon picture and a song for it please", New List(Of String)()),
                   "the model is asked to plan only when the message may ask for something to be made")
+            ' 🧩 several of a kind: a picture per profile named, a video for each picture
+            Dim templars = "generate me a photoreastic image of black templar space marines of warhammer 40k to kill necrons in athens.make it brutal.use krea 2 profile and generate one with same prompt using qwen 2.1 profile for image generation.for each generated image make me a realistic 4sec video"
+            Dim ex2 = StepPlanner.Expand(New List(Of String) From {"generate_image", "generate_video"}, templars, 2)
+            Check(String.Join(",", ex2) = "generate_image,generate_image,generate_video,generate_video", "two profiles named + 'for each image': 2 pictures, then 2 videos", String.Join(",", ex2))
+            Dim ex1 = StepPlanner.Expand(New List(Of String) From {"generate_image", "generate_video"}, "draw a cat then a video of it", 0)
+            Check(String.Join(",", ex1) = "generate_image,generate_video", "a plain picture → video stays one of each", String.Join(",", ex1))
+            Dim rep4 = StepPlanner.Reconcile("{""steps"":[{""tool"":""generate_image"",""profile"":""Krea 2""},{""tool"":""generate_image"",""profile"":""Qwen 2.1""},{""tool"":""generate_video""},{""tool"":""generate_video""}]}",
+                                             templars, offeredP, New List(Of String) From {"generate_image", "generate_video"})
+            Check(String.Join(",", rep4.Plan) = "generate_image,generate_image,generate_video,generate_video", "the model's plan keeps repeated steps when the message asks for several", String.Join(",", rep4.Plan))
+            Dim rep1 = StepPlanner.Reconcile("{""steps"":[{""tool"":""generate_image""},{""tool"":""generate_image""}]}", "draw me a cat", offeredP, New List(Of String) From {"generate_image"})
+            Check(String.Join(",", rep1.Plan) = "generate_image", "a step repeated by mistake (one picture asked) runs once", String.Join(",", rep1.Plan))
             ' a picture size the AI made up by itself is ignored; one the user asked for is kept
             Dim made = MediaSize.From(New JObject From {{"megapixels", 2}}, "generate me an image of two ultra marines")
             Check(made.Megapixels = 0, "size the AI made up is ignored", made.Megapixels.ToString())

@@ -52,7 +52,7 @@ Public Class StepsForm
         For i = 0 To tools.Count - 1
             ' (a step planned without a hint in the message: shown, but not ticked)
             Dim doubtful = unsure IsNot Nothing AndAlso unsure.Contains(tools(i))
-            Dim c As New CheckBox() With {.Text = $"{i + 1}.  {ChatAgent.StepLabel(tools(i))}" & If(doubtful, "   — " & Localizer.T("not sure you asked for this"), ""),
+            Dim c As New CheckBox() With {.Text = $"{i + 1}.  {If(ChatAgent.PlanLabels IsNot Nothing AndAlso ChatAgent.PlanLabels.Count = tools.Count, ChatAgent.PlanLabels(i), ChatAgent.StepLabel(tools(i)))}" & If(doubtful, "   — " & Localizer.T("not sure you asked for this"), ""),
                                           .Checked = Not doubtful, .AutoSize = True,
                                           .Margin = New Padding(6, 2, 0, 2), .ForeColor = Theme.CText}
             AddHandler c.CheckedChanged, Sub() StopCountdown()

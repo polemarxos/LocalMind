@@ -1880,35 +1880,7 @@ Public Class MainForm
     End Sub
 
     Private Sub miAbout_Click(sender As Object, e As EventArgs) Handles miAbout.Click
-        ' (short: the version, the GitHub page and the engine versions)
-        Using f As New Form() With {.Text = "About", .Size = New Size(520, 320), .StartPosition = FormStartPosition.CenterParent,
-                                    .FormBorderStyle = FormBorderStyle.FixedDialog, .MaximizeBox = False, .MinimizeBox = False}
-            Theme.ApplyForm(f)
-            Dim flow As New FlowLayoutPanel() With {.Dock = DockStyle.Fill, .FlowDirection = FlowDirection.TopDown, .WrapContents = False, .Padding = New Padding(20, 16, 20, 8)}
-            Dim title = Theme.MakeLabel("LocalMind " & Updater.CurrentVersion.ToString(3), bold:=True)
-            title.Font = New Font(title.Font.FontFamily, title.Font.Size + 4, FontStyle.Bold)
-            flow.Controls.Add(title)
-            flow.Controls.Add(Theme.MakeLabel(Localizer.T("Private AI on your own PC."), dim_:=True))
-            Dim gh As New LinkLabel() With {.Text = "github.com/polemarxos/LocalMind", .AutoSize = True, .LinkColor = Theme.CAccent, .ActiveLinkColor = Theme.CAccent, .Margin = New Padding(0, 8, 0, 12)}
-            AddHandler gh.LinkClicked, Sub() ModelManagerForm.OpenUrl("https://github.com/polemarxos/LocalMind")
-            flow.Controls.Add(gh)
-            Dim shortName = Function(name As String) As String
-                                If name.Contains("llama") Then Return Localizer.T("Chat")
-                                If name.Contains("stable-diffusion") Then Return Localizer.T("Pictures & video")
-                                If name.Contains("whisper") Then Return Localizer.T("Speech")
-                                If name.Contains("pandoc") Then Return Localizer.T("Documents")
-                                Return name
-                            End Function
-            For Each kv In EngineHistory.InstalledVersions()
-                flow.Controls.Add(Theme.MakeLabel(shortName(kv.Key) & ":  " & kv.Value.Replace("✓", "").Trim(), dim_:=True))
-            Next
-            Dim ok = Theme.MakeButton("OK", primary:=True, width:=100)
-            AddHandler ok.Click, Sub() f.Close()
-            Dim bar As New FlowLayoutPanel() With {.Dock = DockStyle.Bottom, .FlowDirection = FlowDirection.RightToLeft, .AutoSize = True, .Padding = New Padding(8)}
-            bar.Controls.Add(ok)
-            f.AcceptButton = ok
-            f.Controls.Add(flow)
-            f.Controls.Add(bar)
+        Using f As New AboutForm()
             f.ShowDialog(Me)
         End Using
     End Sub
