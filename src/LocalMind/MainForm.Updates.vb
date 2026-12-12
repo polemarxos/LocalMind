@@ -252,17 +252,23 @@ Partial Class MainForm
         End If
 
         ' 3. the list of chat models
-        If manual OrElse ModelCatalog.CacheIsStale() Then
+        ' (the whole list is thousands of models: asked for again at most every 6 hours, also with Check for updates)
+        If ModelCatalog.CacheIsStale() OrElse (manual AndAlso ModelCatalog.CacheAge() > TimeSpan.FromHours(6)) Then
             stepTo("list", UpdatesForm.StepState.Busy, Localizer.T("checking…"))
             Try
                 Dim list = Await ModelCatalog.FetchLiveAsync(CancellationToken.None)
                 If manual Then report.Add(Localizer.T("Model list") & $": {list.Count}")
                 stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), list.Count))
+            Catch ex As ModelCatalog.KeptListException
+                stepTo("list", UpdatesForm.StepState.Later, ex.Message)
             Catch ex As Exception
                 stepTo("list", UpdatesForm.StepState.Failed, ex.Message)
             End Try
         Else
-            stepTo("list", UpdatesForm.StepState.Skipped, "")
+            Dim ageText As String = Nothing
+            Dim saved = ModelCatalog.LoadCachedOrEmbedded(ageText)
+            stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), If(saved?.Count, 0)) & "  ·  " &
+                   String.Format(Localizer.T("refreshed {0}"), EngineChanges.Age(DateTime.Now - ModelCatalog.CacheAge())))
         End If
 
         ' 4. 🔄 updated versions of the downloaded models (weekly, or now with Check for updates): the user decides

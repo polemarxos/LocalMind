@@ -388,6 +388,11 @@ Public Module ModelCatalog
     ''' <summary>Set by the app: whether a catalog model is already downloaded (it stays listed).</summary>
     Public Installed As Func(Of CatalogEntry, Boolean) = Nothing
 
+    ''' <summary>How old the saved model list is (TimeSpan.MaxValue = none saved).</summary>
+    Public Function CacheAge() As TimeSpan
+        Return If(File.Exists(CachePath), DateTime.Now - File.GetLastWriteTime(CachePath), TimeSpan.MaxValue)
+    End Function
+
     Public Function CacheIsStale() As Boolean
         Return Not File.Exists(CachePath) OrElse (DateTime.Now - File.GetLastWriteTime(CachePath)).TotalHours > 24
     End Function
@@ -430,9 +435,24 @@ Public Module ModelCatalog
         Dim list = Dedupe(arrays.SelectMany(Function(a) ParseEntries(a)))
         If list.Count > 50 Then
             File.WriteAllText(CachePath, JsonConvert.SerializeObject(list))
+            Return list
         End If
+        ' (Hugging Face refused — too many questions in a short time: the saved list stays, it isn't replaced by nothing)
+        Dim ageText As String = Nothing
+        Dim saved = LoadCachedOrEmbedded(ageText)
+        If saved IsNot Nothing AndAlso saved.Count > list.Count Then Throw New KeptListException(saved.Count)
         Return list
     End Function
+
+    ''' <summary>The model list couldn't be refreshed (Hugging Face busy): the saved one, with this many models, is kept.</summary>
+    Public Class KeptListException
+        Inherits Exception
+        Public ReadOnly Property Count As Integer
+        Public Sub New(count As Integer)
+            MyBase.New(String.Format(Localizer.T("Hugging Face is busy — kept the saved list of {0} models"), count))
+            Me.Count = count
+        End Sub
+    End Class
 
     ''' <summary>Free-text search across ALL of Hugging Face (any author).</summary>
     Public Async Function SearchHubAsync(query As String, ct As CancellationToken) As Task(Of List(Of CatalogEntry))

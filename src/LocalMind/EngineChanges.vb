@@ -81,16 +81,31 @@ Public Module EngineChanges
     Public Async Function NewestAsync(e As EngineLine, ct As CancellationToken) As Task(Of (Tag As String, Published As DateTime, Installed As Boolean)?)
         Dim n = Locate(e.Name, e.Version)
         If n.Repo Is Nothing Then Return Nothing
+        ' (the project's newest release of the same kind as the one installed — llama.cpp's "b13171", not another tag
+        ' such as "v1.1.1" — that has a Windows build; the same list LocalMind reads to install llama.cpp)
+        Dim kind As String
+        Select Case n.Repo
+            Case "ggml-org/llama.cpp" : kind = "^b\d+$"
+            Case "leejet/stable-diffusion.cpp" : kind = "^master-\d+-[0-9a-f]+$"
+            Case "ggml-org/whisper.cpp" : kind = "^v\d+(\.\d+)+$"
+            Case Else : kind = "^v?\d+(\.\d+)+$"
+        End Select
         Try
-            Dim j = JObject.Parse(Await GitHubApi.GetTextAsync($"https://api.github.com/repos/{n.Repo}/releases/latest", ct))
-            Dim tag = j.Value(Of String)("tag_name")
-            If String.IsNullOrEmpty(tag) Then Return Nothing
-            Dim published = If(j.Value(Of DateTime?)("published_at"), DateTime.MinValue)
-            ' (the same version: the tags match, or the installed one names the newest one's commit)
-            Dim same = String.Equals(tag, n.Tag, StringComparison.OrdinalIgnoreCase) OrElse
-                       (n.Commit IsNot Nothing AndAlso n.Commit.Length >= 7 AndAlso tag.Contains(n.Commit)) OrElse
-                       String.Equals(tag.TrimStart("v"c), n.Tag.TrimStart("v"c), StringComparison.OrdinalIgnoreCase)
-            Return (tag, published.ToLocalTime(), same)
+            Dim list = JArray.Parse(Await GitHubApi.GetTextAsync($"https://api.github.com/repos/{n.Repo}/releases?per_page=20", ct))
+            For Each rel In list
+                If rel.Value(Of Boolean)("draft") OrElse rel.Value(Of Boolean)("prerelease") Then Continue For
+                Dim tag = rel.Value(Of String)("tag_name")
+                If String.IsNullOrEmpty(tag) OrElse Not Regex.IsMatch(tag, kind) Then Continue For
+                Dim assets = TryCast(rel("assets"), JArray)
+                If assets Is Nothing OrElse Not assets.Any(Function(a) If(a.Value(Of String)("name"), "").IndexOf("win", StringComparison.OrdinalIgnoreCase) >= 0) Then Continue For
+                Dim published = If(rel.Value(Of DateTime?)("published_at"), DateTime.MinValue)
+                ' (the same version: the tags match, or the installed one names the newest one's commit)
+                Dim same = String.Equals(tag, n.Tag, StringComparison.OrdinalIgnoreCase) OrElse
+                           (n.Commit IsNot Nothing AndAlso n.Commit.Length >= 7 AndAlso tag.Contains(n.Commit)) OrElse
+                           String.Equals(tag.TrimStart("v"c), n.Tag.TrimStart("v"c), StringComparison.OrdinalIgnoreCase)
+                Return (tag, published.ToLocalTime(), same)
+            Next
+            Return Nothing
         Catch
             Return Nothing
         End Try
@@ -103,6 +118,6 @@ Public Module EngineChanges
         If days <= 0 Then Return Localizer.T("today")
         If days = 1 Then Return Localizer.T("yesterday")
         If days < 31 Then Return String.Format(Localizer.T("{0} days ago"), days)
-        Return d.ToString("d MMM yyyy")
+        Return d.ToString("d MMM yyyy", If(Localizer.T("today") = "σήμερα", Globalization.CultureInfo.GetCultureInfo("el-GR"), Globalization.CultureInfo.InvariantCulture))
     End Function
 End Module

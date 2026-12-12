@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.26.72
+
+### Fixed
+- **"v1.1.1 is out" for llama.cpp.** The newest version is now looked for among the project's releases of the same
+  kind as the one installed (llama.cpp's b-numbers) that have a Windows build, not whatever GitHub marks as latest.
+- **Model list: 0 models.** Asking Hugging Face for thousands of models at every Check for updates got refused, and
+  the list was then counted as empty. The list is now asked for at most every 6 hours; when Hugging Face is busy the
+  saved list is kept ("kept the saved list of 10060 models").
+- **Dates in the Updates window** follow LocalMind's language (no Greek month names in English).
+
 ## 2.26.71
 
 ### Fixed
