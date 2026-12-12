@@ -842,6 +842,47 @@ Public Module MediaStudio
     ''' <summary>Set when the engine refused to read weights from the disk (low-RAM mode then keeps them in RAM).</summary>
     Private _diskParamsFailed As Boolean
 
+    ''' <summary>An 8-bit (INT8 / INT8 ConvRot) model file, by its name.</summary>
+    Private Function IsInt8File(path As String) As Boolean
+        Return Regex.IsMatch(IO.Path.GetFileName(path), "int8", RegexOptions.IgnoreCase)
+    End Function
+
+    Private ReadOnly _forwardMode As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+
+    ''' <summary>
+    ''' The engine's name for applying LoRAs while the model runs: "forward" since December 2026, "at_runtime" before
+    ''' (still accepted by the newer ones). Read once from its --help.
+    ''' </summary>
+    Private Function LoraForwardMode(exe As String) As String
+        If String.IsNullOrEmpty(exe) Then Return "at_runtime"
+        Dim key = exe & "|" & IO.File.GetLastWriteTimeUtc(exe).Ticks
+        SyncLock _forwardMode
+            Dim known As String = Nothing
+            If _forwardMode.TryGetValue(key, known) Then Return known
+        End SyncLock
+        Dim mode = "at_runtime"
+        Try
+            Using p As New Process()
+                p.StartInfo = New ProcessStartInfo(exe, "--help") With {.UseShellExecute = False, .CreateNoWindow = True,
+                    .RedirectStandardOutput = True, .RedirectStandardError = True, .WorkingDirectory = IO.Path.GetDirectoryName(exe)}
+                p.Start()
+                Dim errTask = p.StandardError.ReadToEndAsync()
+                Dim outTask = p.StandardOutput.ReadToEndAsync()
+                If p.WaitForExit(15000) Then
+                    Dim help = outTask.Result & errTask.Result
+                    If Regex.IsMatch(help, "forward\s*\(apply", RegexOptions.IgnoreCase) Then mode = "forward"
+                Else
+                    Try : p.Kill(True) : Catch : End Try
+                End If
+            End Using
+        Catch
+        End Try
+        SyncLock _forwardMode
+            _forwardMode(key) = mode
+        End SyncLock
+        Return mode
+    End Function
+
     Private Async Function GenerateOnceAsync(req As GenerateRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
         Dim r = req.Recipe
         Dim v = req.Variant
@@ -975,6 +1016,10 @@ Public Module MediaStudio
                 If v.High IsNot Nothing Then tags.Append(FormattableString.Invariant($"<lora:|high_noise|{u.Name}:{u.Weight}>"))
             Next
             If tags.Length > 0 Then a.Append($"--lora-model-dir {Q(LoraLibrary.Folder)} ")
+            ' (8-bit models: the engine merges LoRAs into the 8-bit weights by default, and with INT8 ConvRot models
+            '  like the MiniMax H3 merges that gave black videos with every LoRA tried. Applied while the model
+            '  runs instead: "forward" in newer engines, "at_runtime" in older ones)
+            If tags.Length > 0 AndAlso IsInt8File(If(v.Path, "")) Then a.Append($"--lora-apply-mode {LoraForwardMode(exe)} ")
             a.Append($"-p {Q(prompt & tags.ToString())} ")
             If Not String.IsNullOrWhiteSpace(req.Negative) Then a.Append($"-n {Q(req.Negative)} ")
             a.Append(FormattableString.Invariant($"--cfg-scale {req.Cfg} --steps {req.Steps} --sampling-method {If(r.Sampler, "euler")} "))

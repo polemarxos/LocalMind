@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.59
+
+### Fixed
+- **Black videos with LoRAs on 8-bit models.** With INT8 models (like the MiniMax H3 Singularity merges), LoRAs are
+  now applied while the model runs, instead of being merged into its 8-bit weights first — the merge gave black
+  videos with every LoRA tried. Newer engines call this "forward", older ones "at_runtime"; LocalMind uses the name
+  the installed engine knows.
+
 ## 2.26.58
 
 ### Fixed
