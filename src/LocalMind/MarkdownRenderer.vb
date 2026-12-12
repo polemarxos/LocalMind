@@ -57,6 +57,7 @@ Public Module MarkdownRenderer
             sb.Append(a($"download?f={f}", "⬇ " & Localizer.T("Download"), Localizer.T("Save in your Downloads folder")))
         End If
         sb.Append(a($"export?f={f}", "💾 " & Localizer.T("Save as…"), Localizer.T("Choose the folder, name and format")))
+        sb.Append(a($"prompt?f={f}", "📝 " & Localizer.T("Prompt"), Localizer.T("See the prompt and settings this was made with; copy it or use it again")))
         If isPicture Then
             ' 🔁 the same picture again with other seeds · 📌 this seed for the next pictures (same composition)
             sb.Append(a($"variations?f={f}", "🔁 " & Localizer.T("More like this"), Localizer.T("4 more pictures with the same prompt, model and size, each with a different seed")))

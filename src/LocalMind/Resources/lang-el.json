@@ -1,4 +1,4 @@
-{
+﻿{
 "   API key / PIN": "   Κλειδί API / PIN",
 "   Fixed size (tokens)": "   Σταθερό μέγεθος (tokens)",
 "   Minimum (auto)": "   Ελάχιστο (αυτόματο)",
@@ -1474,5 +1474,17 @@
 "The page file on this PC is small for models this big. Let Windows manage it: Start → type \"advanced system settings\" → Performance: Settings → Advanced → Virtual memory: Change → tick \"Automatically manage paging file size\", then restart the PC.": "Το αρχείο σελιδοποίησης αυτού του υπολογιστή είναι μικρό για τόσο μεγάλα μοντέλα. Αφήστε τα Windows να το διαχειρίζονται: Έναρξη → πληκτρολογήστε «προηγμένες ρυθμίσεις συστήματος» → Επιδόσεις: Ρυθμίσεις → Για προχωρημένους → Εικονική μνήμη: Αλλαγή → επιλέξτε «Αυτόματη διαχείριση μεγέθους αρχείου σελιδοποίησης» και κάντε επανεκκίνηση του υπολογιστή.",
 "Closing other programs (browsers, games) also helps, or use a smaller edition of this model.": "Βοηθά επίσης να κλείσετε άλλα προγράμματα (φυλλομετρητές, παιχνίδια) ή να χρησιμοποιήσετε μικρότερη έκδοση αυτού του μοντέλου.",
 "Planning the steps…": "Σχεδιασμός των βημάτων…",
-"not sure you asked for this": "δεν είναι σίγουρο ότι το ζητήσατε"
+"not sure you asked for this": "δεν είναι σίγουρο ότι το ζητήσατε",
+"Words": "Λόγια",
+"Speech": "Ομιλία",
+"steps": "βήματα",
+"seed": "seed",
+"strength": "ένταση",
+"Pictures used": "Εικόνες που χρησιμοποιήθηκαν",
+"Voices used": "Φωνές που χρησιμοποιήθηκαν",
+"Close": "Κλείσιμο",
+"Copy prompt": "Αντιγραφή prompt",
+"Copied ✓": "Αντιγράφηκε ✓",
+"See the prompt and settings this was made with; copy it or use it again": "Δείτε το prompt και τις ρυθμίσεις με τις οποίες φτιάχτηκε· αντιγράψτε το ή χρησιμοποιήστε το ξανά",
+"No prompt was saved with this file.": "Δεν αποθηκεύτηκε prompt με αυτό το αρχείο."
 }

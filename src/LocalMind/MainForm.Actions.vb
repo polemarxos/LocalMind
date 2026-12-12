@@ -28,6 +28,8 @@ Partial Class MainForm
                 MakeVariations(q("f"))
             Case "pinseed"
                 PinSeed(q("f"))
+            Case "prompt"
+                ShowPrompt(q("f"))
         End Select
         Return True
     End Function
@@ -331,6 +333,23 @@ Partial Class MainForm
             Await Toast("📌 " & String.Format(Localizer.T("Seed {0} kept: the next pictures keep this composition. Change a few words and send. Press 📌 again (or Pictures menu) to release it."), s.Seed),
                         ms:=8000)
         End If
+    End Sub
+
+    ''' <summary>📝 The prompt and settings a result was made with; "Use in chat" puts the prompt in the chat box.</summary>
+    Private Async Sub ShowPrompt(name As String)
+        Dim f = OutputFile(name)
+        Dim s = If(f Is Nothing, Nothing, MediaStudio.LoadSettingsFor(f))
+        If s Is Nothing OrElse (String.IsNullOrWhiteSpace(s.Prompt) AndAlso String.IsNullOrWhiteSpace(s.Lyrics)) Then
+            Await Toast(Localizer.T("No prompt was saved with this file."), True)
+            Return
+        End If
+        Using dlg As New PromptInfoForm(f, s)
+            If dlg.ShowDialog(Me) = DialogResult.OK AndAlso Not String.IsNullOrEmpty(dlg.UseText) Then
+                txtInput.Text = dlg.UseText
+                txtInput.Focus()
+                txtInput.SelectionStart = txtInput.TextLength
+            End If
+        End Using
     End Sub
 
     ''' <summary>💾 Saves a copy of a result where the user chooses.</summary>

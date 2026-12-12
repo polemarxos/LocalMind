@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.65
+
+### New
+- **📝 Prompt button under every result.** Pictures, videos, songs and speech in the chat get a "📝 Prompt" button. It
+  shows the prompt that was sent to the model (a song's style and lyrics, the words of speech, a negative prompt), the
+  model, size, steps, seed, LoRAs and the pictures and voices used. "Copy prompt" copies it; "Use in chat" puts it in
+  the chat box to change and send again.
+
 ## 2.26.64
 
 ### Changed
