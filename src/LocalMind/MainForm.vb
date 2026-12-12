@@ -213,10 +213,12 @@ Public Class MainForm
 
         ' Help → Check for updates / Update everything now, plus a quiet daily round that updates
         ' LocalMind, the engines and the model list by itself.
+        ' (one item: LocalMind, the engines, the model list and your models' updates, with every version in the answer)
         Dim miUpdate As New ToolStripMenuItem(Localizer.T("Check for updates…"))
-        AddHandler miUpdate.Click, Async Sub() Await CheckUpdatesAsync(manual:=True)
-        Dim miUpdateAll As New ToolStripMenuItem(Localizer.T("Update everything now (app, engines, model list)"))
-        AddHandler miUpdateAll.Click, Sub() Task.Run(Function() UpdateEverythingAsync(manual:=True))
+        AddHandler miUpdate.Click, Sub()
+                                       SetStatus(Localizer.T("Checking for updates…"))
+                                       Task.Run(Function() UpdateEverythingAsync(manual:=True))
+                                   End Sub
         ' 📋 what is needed to understand a problem on this PC, ready to paste in a message
         Dim miDiag As New ToolStripMenuItem(Localizer.T("📋 Copy diagnostics"))
         AddHandler miDiag.Click, Sub()
@@ -250,7 +252,6 @@ Public Class MainForm
         menuHelp.DropDownItems.Insert(0, New ToolStripSeparator())
         menuHelp.DropDownItems.Insert(0, miFailLog)
         menuHelp.DropDownItems.Insert(0, miDiag)
-        menuHelp.DropDownItems.Insert(0, miUpdateAll)
         menuHelp.DropDownItems.Insert(0, miUpdate)
         ' 🔄 model updates and 🧹 disk space (Models menu)
         Dim miModelUpdates As New ToolStripMenuItem("🔄 " & Localizer.T("Model updates…"))
@@ -1870,11 +1871,13 @@ Public Class MainForm
     End Sub
 
     Private Sub miAbout_Click(sender As Object, e As EventArgs) Handles miAbout.Click
-        Dim engine = AppCore.Engine.InstalledVersion()
+        ' (every installed engine with its version; ✓ = it has worked on this PC)
+        Dim engines = EngineHistory.InstalledVersions()
         Localizer.Box("LocalMind " & Application.ProductVersion.Split("+"c)(0) & vbCrLf &
-                        "Private AI for Windows: chat, pictures, video, music and voice, all on your own PC." & vbCrLf & vbCrLf &
-                        "Backend: " & AppCore.Backend.DisplayName & vbCrLf &
-                        "Engine: " & If(engine, "not installed") & vbCrLf &
+                        Localizer.T("Private AI for Windows: chat, pictures, video, music and voice, all on your own PC.") & vbCrLf & vbCrLf &
+                        Localizer.T("Backend:") & " " & AppCore.Backend.DisplayName & vbCrLf & vbCrLf &
+                        Localizer.T("Engines:") & vbCrLf &
+                        If(engines.Count = 0, "  " & Localizer.T("(none installed yet)"), String.Join(vbCrLf, engines.Select(Function(kv) "  " & kv.Key & ": " & kv.Value))) & vbCrLf & vbCrLf &
                         HardwareInfo.Current().Summary,
                         "About", MessageBoxButtons.OK, MessageBoxIcon.Information)
     End Sub

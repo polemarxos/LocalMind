@@ -335,7 +335,7 @@ Public Class SettingsForm
         Row(t, "", chkAutoInstall)
         chkEngUpd = New CheckBox() With {.Text = "Keep the AI engines and the model list up to date automatically", .Checked = _s.AutoUpdateEngines, .AutoSize = True}
         Row(t, "", chkEngUpd)
-        chkKeepEng = New CheckBox() With {.Text = "Stay on the engine versions that work on this PC (update them only with Help → Update everything now)", .Checked = _s.KeepWorkingEngines, .AutoSize = True}
+        chkKeepEng = New CheckBox() With {.Text = "Stay on the engine versions that work on this PC (update them only with Help → Check for updates)", .Checked = _s.KeepWorkingEngines, .AutoSize = True}
         Row(t, "", chkKeepEng)
         chkModelUpd = New CheckBox() With {.Text = "Look for updated versions of my downloaded models once a week (I choose what to update)", .Checked = _s.CheckModelUpdates, .AutoSize = True}
         Row(t, "", chkModelUpd)

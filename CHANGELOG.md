@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.26.63
+
+### Changed
+- **One "Check for updates" in Help.** It now does what "Update everything now" did (LocalMind, the engines, the
+  model list and your models' updates), and its answer lists LocalMind's version, every engine with its version
+  (marked when it was just updated), the model list and how many model updates are waiting.
+- **About shows every engine and its version** (chat, pictures & video, speech to text, FFmpeg, document export),
+  with ✓ when it has worked on this PC.
+
+### Fixed
+- **Disk space ticked Real-ESRGAN as unused.** Upscalers and tools (background removal) aren't in profiles; they now
+  show as used by 🔍 Upscale / 🛠 tool, so "Tick the unused ones" leaves them alone.
+
 ## 2.26.62
 
 ### Added

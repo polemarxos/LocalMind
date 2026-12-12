@@ -79,7 +79,7 @@ Public Class AppSettings
     ''' <summary>🔄 Look for updated versions of downloaded models once a week.</summary>
     Public Property CheckModelUpdates As Boolean = True
     Public Property LastModelUpdateCheck As DateTime = DateTime.MinValue
-    ''' <summary>Automatic updates leave the AI engines alone once they work (Help → Update everything now still updates them).</summary>
+    ''' <summary>Automatic updates leave the AI engines alone once they work (Help → Check for updates still updates them).</summary>
     Public Property KeepWorkingEngines As Boolean = False
     ''' <summary>Engine versions that failed on this PC and were swapped back ("sd/cuda13=tag"); not installed again.</summary>
     Public Property BadEngineVersions As New System.Collections.Generic.List(Of String)()

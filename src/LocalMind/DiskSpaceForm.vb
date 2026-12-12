@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.IO
@@ -96,6 +96,10 @@ Public Class DiskSpaceForm
             Dim r As New Row With {.Kind = If(rc.IsVideo, "🎬 " & Localizer.T("Video"), "🖼 " & Localizer.T("Picture")), .Name = rc.Name & " · " & v.Label,
                                    .Files = files, .Bytes = SizeOf(files), .UsedKey = "media:" & rc.Id}
             r.UsedBy.AddRange(profiles.Where(Function(p) p.Model = rc.Id).Select(Function(p) "⭐ " & p.Name))
+            ' (tools aren't in profiles: upscaling and background removal use them directly)
+            If rc.Kind = "upscale" Then r.UsedBy.Add(Localizer.T("🔍 Upscale"))
+            If rc.Kind = "tool" Then r.UsedBy.Add(Localizer.T("🛠 tool") & " · " & rc.Name)
+            If rc.Kind = "upscale" OrElse rc.Kind = "tool" Then r.Kind = "🛠 " & Localizer.T("Tool")
             Dim kr = rc, kv = v
             r.Delete = Sub() MediaStudio.DeleteVariant(kr, kv)
             rows.Add(r)
