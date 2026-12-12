@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.26.58
+
+### Fixed
+- **New picture/video engine failed to save videos with sound** ("WebM audio encoding requires FFmpeg"). Newer
+  stable-diffusion.cpp builds write videos with sound through FFmpeg: the engine is now told where LocalMind's FFmpeg
+  is. Engine builds that were skipped because of this get another chance at the next start.
+
+### Added
+- **Engine versions in Settings → Built-in engine.** One line for each installed engine (chat, pictures & video,
+  speech to text, FFmpeg, document export) with its version, and ✓ when it has worked on this PC.
+
 ## 2.26.57
 
 ### Changed

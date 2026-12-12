@@ -1104,9 +1104,21 @@ Public Module MediaStudio
                 GC.WaitForPendingFinalizers()
             Catch
             End Try
+            ' 🎞 newer engines write a video with sound through FFmpeg ("WebM audio encoding requires FFmpeg"):
+            ' they are told where LocalMind's copy is (older ones ignore it)
+            Dim ffmpegForEngine As String = Nothing
+            If r.IsVideo Then
+                Try
+                    ffmpegForEngine = Await VideoTools.EnsureFfmpegAsync(Sub(t) progress?.Invoke(0, t), ct)
+                Catch ex As OperationCanceledException
+                    Throw
+                Catch
+                End Try
+            End If
             Dim psi As New ProcessStartInfo(exe, a.ToString()) With {
                 .UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardOutput = True, .RedirectStandardError = True,
                 .WorkingDirectory = Path.GetDirectoryName(exe), .StandardOutputEncoding = Encoding.UTF8, .StandardErrorEncoding = Encoding.UTF8}
+            If Not String.IsNullOrEmpty(ffmpegForEngine) Then psi.Environment("SD_FFMPEG_PATH") = ffmpegForEngine
             ' Reduce system RAM usage: no pinned (page-locked) RAM for the weights. Pinned RAM streams a little faster,
             ' but Windows can't page it out, so on 16 GB cards it fills the RAM and stalls video generation.
             If AppCore.Settings.LowRamActive(hw.VramGB) AndAlso pkg.Flavor IsNot Nothing AndAlso pkg.Flavor.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) Then

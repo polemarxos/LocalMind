@@ -195,6 +195,8 @@ Public Class SettingsForm
                                  End Sub
         AddHandler cmbVariant.SelectedIndexChanged, Sub() UpdateEngineLabel()
         UpdateEngineLabel()
+        ' 🔎 every installed engine and its version (chat, pictures & video, speech, ffmpeg)
+        Row(t, "Engine versions", Theme.MakeLabel(EngineVersionsText(), dim_:=True))
 
         txtModels = New TextBox() With {.Text = _s.EffectiveModelsFolder, .Width = 360}
         Dim btnBrowse = Theme.MakeButton("…", width:=34)
@@ -259,6 +261,32 @@ Public Class SettingsForm
 
     Private Function SelectedVariant() As String
         Return cmbVariant.SelectedItem.ToString().Split(" "c)(0)
+    End Function
+
+    ''' <summary>One line per installed engine: what it does, its version, and whether it has worked on this PC.</summary>
+    Private Shared Function EngineVersionsText() As String
+        Dim lines As New List(Of String)()
+        Try
+            Dim root = AppPaths.EngineFolder
+            If Not IO.Directory.Exists(root) Then Return Localizer.T("(none installed yet)")
+            For Each vf In IO.Directory.EnumerateFiles(root, "version.txt", IO.SearchOption.AllDirectories).OrderBy(Function(x) x)
+                Dim d = IO.Path.GetDirectoryName(vf)
+                Dim rel = IO.Path.GetRelativePath(root, d)
+                If rel.EndsWith(".prev", StringComparison.OrdinalIgnoreCase) OrElse rel.EndsWith(".bad", StringComparison.OrdinalIgnoreCase) OrElse
+                   rel.EndsWith(".new", StringComparison.OrdinalIgnoreCase) Then Continue For
+                Dim first = rel.Split(IO.Path.DirectorySeparatorChar)(0).ToLowerInvariant()
+                Dim what = If(first = "sd", Localizer.T("Pictures & video (stable-diffusion.cpp)"),
+                           If(first = "whisper", Localizer.T("Speech to text (whisper.cpp)"),
+                           If(first = "ffmpeg", "FFmpeg", If(first = "pandoc", Localizer.T("Document export (pandoc)"),
+                           Localizer.T("Chat (llama.cpp)") & " · " & rel))))
+                ' (the zips of LocalMind's own builds: just the version part of the name)
+                Dim ver = System.Text.RegularExpressions.Regex.Replace(If(EngineHistory.Version(d), "?"), "^engines-[^/]+/|^(sd|whisper)-|-bin-win-.*\.zip$", "")
+                lines.Add($"{what}: {ver}" & If(EngineHistory.Works(d), "  ✓", ""))
+            Next
+        Catch ex As Exception
+            lines.Add("(" & ex.Message & ")")
+        End Try
+        Return If(lines.Count = 0, Localizer.T("(none installed yet)"), String.Join(Environment.NewLine, lines))
     End Function
 
     Private Sub UpdateEngineLabel()

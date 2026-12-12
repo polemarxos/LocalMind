@@ -36,9 +36,11 @@ Partial Class MainForm
         Dim unused = Task.Run(Async Function()
                                   Try
                                       Await Task.Delay(TimeSpan.FromSeconds(3))
-                                      If Not Settings.BadEnginesRetried Then
+                                      ' (once per fix that made skipped engine builds work: they get another chance)
+                                      If Not Settings.BadEnginesRetried OrElse Settings.BadEnginesRetriedFor <> "sd-ffmpeg" Then
                                           Settings.BadEngineVersions?.Clear()
                                           Settings.BadEnginesRetried = True
+                                          Settings.BadEnginesRetriedFor = "sd-ffmpeg"
                                           AppCore.SaveSettings()
                                       End If
                                       Dim found As New List(Of String)()

@@ -84,6 +84,7 @@ Public Class AppSettings
     Public Property ConfirmSteps As Boolean = True
     ''' <summary>(2.26.34: versions skipped by the first rollback rule, which didn't try twice, get another chance once)</summary>
     Public Property BadEnginesRetried As Boolean = False
+    Public Property BadEnginesRetriedFor As String = ""
     ''' <summary>Civitai API key (optional; some downloads need a signed-in account).</summary>
     Public Property CivitaiApiKey As String = ""
     ''' <summary>Search civitai.red (full catalogue, 18+) instead of civitai.com.</summary>
