@@ -479,7 +479,7 @@ Public Module Theme
 
     Public Function MakeLabel(caption As String, Optional bold As Boolean = False, Optional dim_ As Boolean = False) As Label
         Return New Label() With {
-            .Text = caption, .AutoSize = True,
+            .Text = caption, .AutoSize = True, .UseMnemonic = False,
             .Font = If(bold, BoldFont, UiFont),
             .ForeColor = If(dim_, CDim, CText),
             .Margin = New Padding(3, 8, 3, 3)

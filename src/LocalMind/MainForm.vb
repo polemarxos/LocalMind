@@ -223,7 +223,7 @@ Public Class MainForm
                                            Return
                                        End If
                                        SetStatus(Localizer.T("Checking for updates…"))
-                                       Dim ui = UpdatesForm.Checking()
+                                       Dim ui = New UpdatesForm()
                                        _updatesUi = ui
                                        ui.Show(Me)
                                        Task.Run(Function() UpdateEverythingAsync(manual:=True, ui:=ui))

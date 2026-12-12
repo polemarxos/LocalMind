@@ -1499,5 +1499,13 @@
 "You can close this window: the check goes on in the background.": "Μπορείτε να κλείσετε αυτό το παράθυρο: ο έλεγχος συνεχίζεται στο παρασκήνιο.",
 "{0} found — waiting until the AI is idle…": "Βρέθηκε το {0} — αναμονή μέχρι να μείνει ελεύθερο το AI…",
 "downloading {0}…": "λήψη {0}…",
-"Checking for updates…": "Έλεγχος για ενημερώσεις…"
+"Checking for updates…": "Έλεγχος για ενημερώσεις…",
+"{0} engine(s) updated": "ενημερώθηκαν {0} μηχανές",
+"some checks failed": "κάποιοι έλεγχοι απέτυχαν",
+"everything is up to date": "όλα είναι ενημερωμένα",
+"To choose which models to update: Models → Model updates.": "Για να επιλέξετε ποια μοντέλα θα ενημερωθούν: Μοντέλα → Ενημερώσεις μοντέλων.",
+"What changed in {0}": "Τι άλλαξε στο {0}",
+"(the list of changes couldn't be read — use the changelog link above)": "(η λίστα αλλαγών δεν διαβάστηκε — χρησιμοποιήστε τον σύνδεσμο changelog παραπάνω)",
+"changelog ↗": "changelog ↗",
+"Document export (pandoc)": "Εξαγωγή εγγράφων (pandoc)"
 }

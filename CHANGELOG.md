@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.26.67
+
+### Changed
+- **Updates window keeps its list.** When the check ends, the same list stays (no switch to another layout): the
+  title says the outcome, and every line — LocalMind, Chat, Pictures & video, Speech, FFmpeg and now Document export
+  (pandoc) — gets a "changelog ↗" link, whether it was updated or not. Under the list, what changed in each engine
+  that was just updated. The daily round's notice uses the same window.
+
+### Fixed
+- **Updates window opens in the middle of LocalMind's window.**
+- **"Pictures & video" showed as "Pictures _video"** in some windows (the & was taken as a keyboard shortcut).
+
 ## 2.26.66
 
 ### Changed

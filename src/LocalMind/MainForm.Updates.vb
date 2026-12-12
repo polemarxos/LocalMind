@@ -91,10 +91,15 @@ Partial Class MainForm
     ''' <summary>Updates the app, the engines and the model list. Manual = Help → Check for updates; ui = its checklist window.</summary>
     Private Async Function UpdateEverythingAsync(manual As Boolean, Optional ui As UpdatesForm = Nothing) As Task
         Dim report As New List(Of String)
-        Dim engineChanges As New List(Of String)()
+        Dim engChanged As New List(Of String)()
         Dim oldOf As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
         Dim s = Settings
+        ' (every line's last state is kept: the daily round's notice shows the same list)
+        Dim states As New Dictionary(Of String, (State As UpdatesForm.StepState, Detail As String))()
         Dim stepTo = Sub(key As String, st As UpdatesForm.StepState, detail As String)
+                         SyncLock states
+                             states(key) = (st, detail)
+                         End SyncLock
                          If ui IsNot Nothing AndAlso Not ui.IsDisposed Then ui.SetStep(key, st, detail)
                      End Sub
         ' (an engine's version from the list of installed ones: llama / stable-diffusion / whisper / ffmpeg)
@@ -183,6 +188,9 @@ Partial Class MainForm
                     stepTo(key, UpdatesForm.StepState.Failed, ex.Message)
                 End Try
             Next
+            ' (pandoc isn't updated here: only its version)
+            Dim pandoc = versionOf(EngineHistory.InstalledVersions(), "pandoc")
+            stepTo("pandoc", If(pandoc = "", UpdatesForm.StepState.Skipped, UpdatesForm.StepState.UpToDate), If(pandoc = "", Localizer.T("not installed"), pandoc))
             s.LastEngineCheck = DateTime.Now
             ' 🔧 what changed, said even in the quiet daily round (e.g. to try LoRAs again on a new engine)
             Dim engAfter = EngineHistory.InstalledVersions()
@@ -190,11 +198,11 @@ Partial Class MainForm
                 Dim was As String = Nothing
                 engBefore.TryGetValue(kv.Key, was)
                 If Strip(was) <> Strip(kv.Value) Then
-                    engineChanges.Add($"{kv.Key}: {If(Strip(was) = "", "—", Strip(was))} → {Strip(kv.Value)}")
+                    engChanged.Add($"{kv.Key}: {If(Strip(was) = "", "—", Strip(was))} → {Strip(kv.Value)}")
                     If Strip(was) <> "" Then oldOf(kv.Key) = Strip(was)
                 End If
             Next
-            report.AddRange(engineChanges)
+            report.AddRange(engChanged)
         Else
             For Each k In {"llama", "sd", "whisper", "ffmpeg"}
                 stepTo(k, UpdatesForm.StepState.Skipped, Localizer.T("not checked (Settings)"))
@@ -239,33 +247,48 @@ Partial Class MainForm
 
         AppCore.SaveSettings()
         ' Don't overwrite the "LocalMind … is installed" message.
-        If _updatedExe Is Nothing Then SetStatus(If(engineChanges.Count > 0, "🔧 " & String.Join(" · ", engineChanges), Localizer.T("Everything is up to date")))
+        If _updatedExe Is Nothing Then SetStatus(If(engChanged.Count > 0, "🔧 " & String.Join(" · ", engChanged), Localizer.T("Everything is up to date")))
         ' 📋 the answer (Help → Check for updates), and the notice when the daily round installed a new engine:
         ' LocalMind, every engine with its version, release notes / what changed, model list and model updates
-        If manual OrElse engineChanges.Count > 0 Then
+        If manual OrElse engChanged.Count > 0 Then
             Dim appLine = report.FirstOrDefault(Function(r) r.StartsWith("LocalMind "))
-            Dim head = "LocalMind " & Updater.CurrentVersion.ToString(3) &
-                       If(_updatedExe IsNot Nothing, "  →  " & Localizer.T("a new version is installed: restart to use it"),
-                       If(appLine IsNot Nothing, "  →  " & String.Format(Localizer.T("{0} is available"), appLine), "  ✓ " & Localizer.T("latest")))
-            Dim engines = EngineHistory.InstalledVersions().Select(Function(kv) New EngineChanges.EngineLine With {
-                              .Name = kv.Key, .Version = kv.Value, .OldVersion = If(oldOf.ContainsKey(kv.Key), oldOf(kv.Key), Nothing)}).ToList()
-            Dim footer As New List(Of String)()
-            footer.AddRange(report.Where(Function(r) r.StartsWith("⚠")))
-            footer.AddRange(report.Where(Function(r) r.StartsWith(Localizer.T("Model list"))))
-            If manual Then
-                footer.Add(If(modelUpdates Is Nothing, Localizer.T("Model updates: not checked (Settings → Chat)"),
-                              If(modelUpdates.Count = 0, Localizer.T("Your downloaded models are up to date."),
-                                 String.Format(Localizer.T("{0} model update(s) waiting — Models → Model updates"), modelUpdates.Count))))
-            Else
-                footer.Add(Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked."))
-            End If
+            Dim installed = EngineHistory.InstalledVersions()
+            ' each program's changelog: LocalMind's CHANGELOG, an engine's release notes (or, when it was just
+            ' updated, GitHub's comparison of the two versions)
+            Dim links As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase) From {
+                {"app", "https://github.com/polemarxos/LocalMind/blob/main/CHANGELOG.md"}}
+            Dim changes As New List(Of (Name As String, Line As EngineChanges.EngineLine))()
+            For Each k In {("llama", "llama"), ("sd", "stable-diffusion"), ("whisper", "whisper"), ("ffmpeg", "ffmpeg"), ("pandoc", "pandoc")}
+                Dim kv = installed.FirstOrDefault(Function(x) x.Key.IndexOf(k.Item2, StringComparison.OrdinalIgnoreCase) >= 0)
+                If kv.Key Is Nothing Then Continue For
+                Dim line As New EngineChanges.EngineLine With {.Name = kv.Key, .Version = kv.Value, .OldVersion = If(oldOf.ContainsKey(kv.Key), oldOf(kv.Key), Nothing)}
+                links(k.Item1) = EngineChanges.PageUrl(line)
+                If line.OldVersion IsNot Nothing AndAlso k.Item1 <> "ffmpeg" Then changes.Add((kv.Key, line))
+            Next
+            Dim failed = states.Values.Where(Function(x) x.State = UpdatesForm.StepState.Failed).Count()
+            Dim title = "LocalMind " & Updater.CurrentVersion.ToString(3) & "  —  " &
+                        If(_updatedExe IsNot Nothing, Localizer.T("a new version is installed: restart to use it"),
+                        If(appLine IsNot Nothing, String.Format(Localizer.T("{0} is available"), appLine),
+                        If(engChanged.Count > 0, String.Format(Localizer.T("{0} engine(s) updated"), engChanged.Count),
+                        If(failed > 0, Localizer.T("some checks failed"), Localizer.T("everything is up to date")))))
+            Dim note = If(Not manual OrElse engChanged.Count > 0,
+                          Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked."),
+                          If(modelUpdates IsNot Nothing AndAlso modelUpdates.Count > 0, Localizer.T("To choose which models to update: Models → Model updates."), ""))
             If ui IsNot Nothing AndAlso Not ui.IsDisposed Then
-                ' (the checklist window becomes the answer)
-                ui.ShowResult(head, engines, footer)
-            ElseIf Not manual OrElse engineChanges.Count > 0 Then
-                ' (closed while checking: only an engine change is worth opening it again)
+                ' (the same list becomes the answer)
+                ui.Finish(title, links, changes, note)
+            ElseIf Not manual OrElse engChanged.Count > 0 Then
+                ' (the daily round, or closed while checking: only an engine change is worth opening it again)
+                Dim snapshot As List(Of KeyValuePair(Of String, (State As UpdatesForm.StepState, Detail As String)))
+                SyncLock states
+                    snapshot = states.ToList()
+                End SyncLock
                 Me.Post(Sub()
-                            Using f As New UpdatesForm(head, engines, footer)
+                            Using f As New UpdatesForm()
+                                For Each st In snapshot
+                                    f.SetStep(st.Key, st.Value.State, st.Value.Detail)
+                                Next
+                                f.Finish(title, links, changes, note)
                                 f.ShowDialog(Me)
                             End Using
                         End Sub)
