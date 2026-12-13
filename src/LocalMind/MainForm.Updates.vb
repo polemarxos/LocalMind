@@ -15,17 +15,28 @@ Partial Class MainForm
     Private _autoUpdateStarted As Boolean
     Private _updatesUi As UpdatesForm
 
-    ''' <summary>Starts the quiet update round shortly after every start.</summary>
+    ''' <summary>
+    ''' The quiet update round: shortly after every start, and again every 6 hours while LocalMind stays open (it often
+    ''' runs for days in the tray, and a new engine would otherwise wait for the next start).
+    ''' </summary>
     Private Sub AutoUpdateEverythingLater()
         If _autoUpdateStarted Then Return
         _autoUpdateStarted = True
         Dim unused = Task.Run(Async Function()
-                                  Try
-                                      Await Task.Delay(TimeSpan.FromSeconds(15))
-                                      Await WaitUntilIdleAsync()
-                                      Await UpdateEverythingAsync(manual:=False)
-                                  Catch
-                                  End Try
+                                  Await Task.Delay(TimeSpan.FromSeconds(15))
+                                  Do
+                                      Try
+                                          Await WaitUntilIdleAsync()
+                                          ' (not while Check for updates is running by hand)
+                                          If _updatesUi Is Nothing OrElse _updatesUi.IsDisposed OrElse _updatesUi.Finished Then
+                                              Await UpdateEverythingAsync(manual:=False)
+                                          End If
+                                      Catch
+                                      End Try
+                                      ' (a LocalMind update installed: it is used after a restart, nothing more to do now)
+                                      If _updatedExe IsNot Nothing Then Exit Do
+                                      Await Task.Delay(TimeSpan.FromHours(6))
+                                  Loop
                               End Function)
     End Sub
 

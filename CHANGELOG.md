@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.75
+
+### Changed
+- **Updates while LocalMind stays open.** The automatic update round ran only once, shortly after LocalMind started;
+  left open (or in the tray) for days, a new engine waited for the next start. It now also runs every 6 hours, when
+  the AI is idle.
+
 ## 2.26.74
 
 ### Fixed
