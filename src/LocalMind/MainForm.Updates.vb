@@ -267,9 +267,7 @@ Partial Class MainForm
                 stepTo("list", UpdatesForm.StepState.Failed, If(GitHubApi.ConnectionProblem(ex), ex.Message))
             End Try
         Else
-            Dim ageText As String = Nothing
-            Dim saved = ModelCatalog.LoadCachedOrEmbedded(ageText)
-            stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), If(saved?.Count, 0)) & "  ·  " &
+            stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), ModelCatalog.SavedCount()) & "  ·  " &
                    String.Format(Localizer.T("refreshed {0}"), EngineChanges.Age(DateTime.Now - ModelCatalog.CacheAge())))
         End If
 

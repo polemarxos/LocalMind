@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.74
+
+### Fixed
+- **"v1.9.2 is out" for whisper.cpp when v1.9.6 is installed.** An older release is no longer shown as a newer one,
+  and for the engines LocalMind builds itself (pictures & video, speech) any release of the project counts, not only
+  ones with a Windows download.
+- **Model list count** shows all saved models (it showed only the chat models that fit the list's filter), and a
+  refresh that Hugging Face only partly answered no longer replaces a much longer saved list.
+
 ## 2.26.73
 
 ### Changed

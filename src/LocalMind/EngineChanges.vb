@@ -96,19 +96,34 @@ Public Module EngineChanges
                 If rel.Value(Of Boolean)("draft") OrElse rel.Value(Of Boolean)("prerelease") Then Continue For
                 Dim tag = rel.Value(Of String)("tag_name")
                 If String.IsNullOrEmpty(tag) OrElse Not Regex.IsMatch(tag, kind) Then Continue For
+                ' (llama.cpp is downloaded from the project: only a release with its Windows build counts. stable-diffusion.cpp
+                ' and whisper.cpp are built from the source for CUDA 13, so any release counts.)
                 Dim assets = TryCast(rel("assets"), JArray)
-                If assets Is Nothing OrElse Not assets.Any(Function(a) If(a.Value(Of String)("name"), "").IndexOf("win", StringComparison.OrdinalIgnoreCase) >= 0) Then Continue For
+                If n.Repo = "ggml-org/llama.cpp" AndAlso (assets Is Nothing OrElse Not assets.Any(Function(a) If(a.Value(Of String)("name"), "").IndexOf("win", StringComparison.OrdinalIgnoreCase) >= 0)) Then Continue For
                 Dim published = If(rel.Value(Of DateTime?)("published_at"), DateTime.MinValue)
                 ' (the same version: the tags match, or the installed one names the newest one's commit)
                 Dim same = String.Equals(tag, n.Tag, StringComparison.OrdinalIgnoreCase) OrElse
                            (n.Commit IsNot Nothing AndAlso n.Commit.Length >= 7 AndAlso tag.Contains(n.Commit)) OrElse
-                           String.Equals(tag.TrimStart("v"c), n.Tag.TrimStart("v"c), StringComparison.OrdinalIgnoreCase)
+                           String.Equals(tag.TrimStart("v"c), n.Tag.TrimStart("v"c), StringComparison.OrdinalIgnoreCase) OrElse
+                           Not IsNewer(tag, n.Tag)
                 Return (tag, published.ToLocalTime(), same)
             Next
             Return Nothing
         Catch
             Return Nothing
         End Try
+    End Function
+
+    ''' <summary>True when version tag a comes after b ("b13200" > "b13171", "master-1236-…" > "master-1226-…", "v1.9.6" > "v1.9.2").</summary>
+    Public Function IsNewer(a As String, b As String) As Boolean
+        Dim nums = Function(t As String) Regex.Match(If(t, ""), "\d+(\.\d+)*").Value.Split("."c).Where(Function(w) w <> "").Select(Function(w) CLng(Math.Min(Long.MaxValue, Double.Parse(w)))).ToList()
+        Dim x = nums(a), y = nums(b)
+        If x.Count = 0 OrElse y.Count = 0 Then Return Not String.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+        For i = 0 To Math.Max(x.Count, y.Count) - 1
+            Dim p = If(i < x.Count, x(i), 0L), q = If(i < y.Count, y(i), 0L)
+            If p <> q Then Return p > q
+        Next
+        Return False
     End Function
 
     ''' <summary>"today", "yesterday", "3 days ago", "on 2 Dec".</summary>

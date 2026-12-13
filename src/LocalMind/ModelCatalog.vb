@@ -393,6 +393,17 @@ Public Module ModelCatalog
         Return If(File.Exists(CachePath), DateTime.Now - File.GetLastWriteTime(CachePath), TimeSpan.MaxValue)
     End Function
 
+    ''' <summary>How many models the saved list has, all of them (0 = none saved).</summary>
+    Public Function SavedCount() As Integer
+        Try
+            If Not File.Exists(CachePath) Then Return 0
+            Dim list = JsonConvert.DeserializeObject(Of List(Of CatalogEntry))(File.ReadAllText(CachePath))
+            Return If(list?.Count, 0)
+        Catch
+            Return 0
+        End Try
+    End Function
+
     Public Function CacheIsStale() As Boolean
         Return Not File.Exists(CachePath) OrElse (DateTime.Now - File.GetLastWriteTime(CachePath)).TotalHours > 24
     End Function
@@ -433,14 +444,14 @@ Public Module ModelCatalog
                                    End Function).ToList()
         Dim arrays = Await Task.WhenAll(tasks)
         Dim list = Dedupe(arrays.SelectMany(Function(a) ParseEntries(a)))
-        If list.Count > 50 Then
+        ' (Hugging Face refused some or all of it — too many questions in a short time: a list much shorter than the
+        ' saved one doesn't replace it)
+        Dim saved = SavedCount()
+        If list.Count > 50 AndAlso list.Count >= saved \ 2 Then
             File.WriteAllText(CachePath, JsonConvert.SerializeObject(list))
             Return list
         End If
-        ' (Hugging Face refused — too many questions in a short time: the saved list stays, it isn't replaced by nothing)
-        Dim ageText As String = Nothing
-        Dim saved = LoadCachedOrEmbedded(ageText)
-        If saved IsNot Nothing AndAlso saved.Count > list.Count Then Throw New KeptListException(saved.Count)
+        If saved > list.Count Then Throw New KeptListException(saved)
         Return list
     End Function
 
