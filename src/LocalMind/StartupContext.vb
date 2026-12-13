@@ -35,12 +35,12 @@ Public Class StartupContext
         ' 1. LocalMind update
         _splash.Begin(0)
         Try
-            If s.CheckForUpdates AndAlso Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") Is Nothing Then
+            If Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") Is Nothing Then
                 Dim check = Updater.CheckAsync(CancellationToken.None)
                 If Await Within(check, 10) Then
                     Dim info = check.Result
                     s.LastUpdateCheck = DateTime.Now
-                    If info IsNot Nothing AndAlso AppPaths.IsPortable AndAlso s.AutoInstallUpdates Then
+                    If info IsNot Nothing AndAlso AppPaths.IsPortable Then
                         _splash.Detail(String.Format(Localizer.T("Installing LocalMind {0}…"), info.Tag))
                         Dim exe = Await Updater.InstallAsync(info, Sub(p) _splash.Post(Sub() _splash.Sub_(p, String.Format(Localizer.T("Downloading LocalMind {0}…"), info.Tag) & $" {p}%")), CancellationToken.None)
                         AppCore.SaveSettings()

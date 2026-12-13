@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.76
+
+### Changed
+- **Updates are always on.** The update choices in Settings (check at start, install by themselves, keep the engines
+  up to date, stay on working engine versions) are gone: LocalMind, its AI engines and the model list always check
+  and update by themselves at every start and every 6 hours. A new engine that fails is still replaced by the version
+  that worked.
+
 ## 2.26.75
 
 ### Changed

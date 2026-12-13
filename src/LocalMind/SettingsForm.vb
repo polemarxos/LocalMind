@@ -25,7 +25,7 @@ Public Class SettingsForm
     Private numCtx, numSlots, numIdle, numMinCtx As NumericUpDown
     Private cmbTheme As ComboBox
     Private chkSplash As CheckBox
-    Private chkAutoCtx, chkUpdates, chkMinTray, chkCloseTray, chkImages, chkAudio, chkEngUpd, chkAgent, chkAutoInstall, chkKeepEng, chkConfirmSteps, chkModelUpd As CheckBox
+    Private chkAutoCtx, chkMinTray, chkCloseTray, chkImages, chkAudio, chkAgent, chkConfirmSteps, chkModelUpd As CheckBox
     Private cmbLang As ComboBox
     Private cmbContent As ComboBox
     Private txtHotkey As TextBox
@@ -329,14 +329,10 @@ Public Class SettingsForm
         chkAudio = New CheckBox() With {.Text = "🎵 Music & voice (songs, speech, voice cloning)", .Checked = _s.EnableAudio, .AutoSize = True}
         Row(t, "Extra abilities", chkImages, "Off = hidden, and nothing for it is downloaded")
         Row(t, "", chkAudio)
-        chkUpdates = New CheckBox() With {.Text = "Check for LocalMind updates at every start", .Checked = _s.CheckForUpdates, .AutoSize = True}
-        Row(t, "Updates", chkUpdates)
-        chkAutoInstall = New CheckBox() With {.Text = "Install LocalMind updates by themselves (used from the next start)", .Checked = _s.AutoInstallUpdates, .AutoSize = True}
-        Row(t, "", chkAutoInstall)
-        chkEngUpd = New CheckBox() With {.Text = "Keep the AI engines and the model list up to date automatically", .Checked = _s.AutoUpdateEngines, .AutoSize = True}
-        Row(t, "", chkEngUpd)
-        chkKeepEng = New CheckBox() With {.Text = "Stay on the engine versions that work on this PC (update them only with Help → Check for updates)", .Checked = _s.KeepWorkingEngines, .AutoSize = True}
-        Row(t, "", chkKeepEng)
+        ' (always on: LocalMind, its engines and the model list update by themselves; nothing to choose)
+        Dim updNote = Theme.MakeLabel("LocalMind, its AI engines and the model list update by themselves at every start and every 6 hours.", dim_:=True)
+        updNote.MaximumSize = New Size(520, 0)
+        Row(t, "Updates", updNote)
         chkModelUpd = New CheckBox() With {.Text = "Look for updated versions of my downloaded models once a week (I choose what to update)", .Checked = _s.CheckModelUpdates, .AutoSize = True}
         Row(t, "", chkModelUpd)
         chkAgent = New CheckBox() With {.Text = "The AI may draw, make videos, compose and search the web by itself when you ask", .Checked = _s.AgentTools, .AutoSize = True}
@@ -453,12 +449,8 @@ Public Class SettingsForm
         _s.ContextSize = CInt(numCtx.Value)
         _s.AutoContext = chkAutoCtx.Checked
         _s.MinAutoContext = CInt(numMinCtx.Value)
-        _s.CheckForUpdates = chkUpdates.Checked
-        _s.AutoUpdateEngines = chkEngUpd.Checked
         _s.CheckModelUpdates = chkModelUpd.Checked
-        _s.KeepWorkingEngines = chkKeepEng.Checked
         _s.ConfirmSteps = chkConfirmSteps.Checked
-        _s.AutoInstallUpdates = chkAutoInstall.Checked
         _s.ShowStartupScreen = chkSplash.Checked
         Dim newTheme = ThemePresets.All(Math.Max(0, cmbTheme.SelectedIndex)).Name
         If newTheme <> Theme.PresetName Then

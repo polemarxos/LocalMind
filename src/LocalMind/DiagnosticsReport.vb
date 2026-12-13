@@ -94,7 +94,7 @@ Public NotInheritable Class DiagnosticsReport
         Section(sb, "Settings")
         Line(sb, "Backend", s.Backend.ToString())
         Line(sb, "Engine", $"{s.EngineVariant} → {AppCore.Engine.EffectiveVariant}")
-        Line(sb, "Engine updates", If(Not s.AutoUpdateEngines, "off", If(s.KeepWorkingEngines, "stay on working versions", "automatic")))
+        Line(sb, "Engine updates", "automatic (always)")
         Line(sb, "Pictures / music", $"{If(s.EnableImages, "on", "off")} / {If(s.EnableAudio, "on", "off")}")
         Line(sb, "Content", If(s.UncensoredContent, "Uncensored", "Standard"))
         Line(sb, "Engine state", AppCore.Engine.State.ToString() & " · " & AppCore.Engine.StateMessage)
