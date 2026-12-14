@@ -136,7 +136,7 @@ Public Module Voice
         Dim model = Path.Combine(AppCore.Library.Folder, "Voice", ModelFile())
         If Not File.Exists(model) Then
             Await Downloader.DownloadFileAsync($"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{Path.GetFileName(model)}", model, Nothing,
-                Sub(d, t, s) progress?.Invoke($"Downloading speech model… {If(t > 0, d * 100 \ t, 0)}%"), ct)
+                Sub(d, t, s) progress?.Invoke(Downloader.ProgressText("speech model", d, t, s)), ct)
         End If
         Return (pkg, model)
     End Function

@@ -1,13 +1,13 @@
 {
   "Name": "16 GB graphics card",
   "Vram": 16,
-  "Version": 7,
+  "Version": 8,
   "Items": [
     {
       "Kind": "llm",
       "Id": "",
       "Repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
-      "Quant": "UD-IQ3_S",
+      "Quant": "Auto",
       "Variant": "",
       "Name": "Huihui-Qwen3.8-27B-abliterated · UD-IQ3_S",
       "About": "",
@@ -17,21 +17,22 @@
       "Triggers": "",
       "MainChat": true,
       "Recommended": true,
-      "Standard": {
-        "Kind": "llm",
-        "Id": "",
-        "Repo": "unsloth/Qwen3.8-27B-GGUF",
-        "Quant": "UD-IQ3_S",
-        "Variant": "",
-        "Name": "Qwen3.8-27B (official) · UD-IQ3_S",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true,
-        "MainChat": true
-      }
+      "BaseModel": ""
+    },
+    {
+      "Kind": "media",
+      "Id": "qwen-image-edit-2511",
+      "Repo": "",
+      "Quant": "Auto",
+      "Variant": "INT8 ConvRot",
+      "Name": "Qwen-Image Edit 2511",
+      "About": "",
+      "Url": "",
+      "FileName": "",
+      "Family": "",
+      "Triggers": "",
+      "Recommended": true,
+      "BaseModel": ""
     },
     {
       "Kind": "media",
@@ -45,7 +46,8 @@
       "FileName": "",
       "Family": "",
       "Triggers": "",
-      "Recommended": true
+      "Recommended": true,
+      "BaseModel": ""
     },
     {
       "Kind": "media",
@@ -60,68 +62,7 @@
       "Family": "",
       "Triggers": "",
       "Recommended": true,
-      "NotNvidia": {
-        "Kind": "media",
-        "Id": "10eros-max-h3-turbo",
-        "Variant": "Q4_K_M",
-        "Name": "10Eros Max Turbo · MiniMax H3 (NSFW, 8 steps) · Q4_K_M — for AMD / Intel cards"
-      },
-      "Standard": {
-        "Kind": "media",
-        "Id": "hyperflow-h3-flash",
-        "Repo": "",
-        "Quant": "Auto",
-        "Variant": "Q6_K",
-        "Name": "HyperFlow H3 Flash 14B (fast, sound) · Q6_K",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true
-      }
-    },
-    {
-      "Kind": "media",
-      "Id": "noct-q-v4",
-      "Repo": "",
-      "Quant": "Auto",
-      "Variant": "INT8 ConvRot",
-      "Name": "Noct Q V4 · Qwen Image 2.1 (uncensored) · INT8",
-      "About": "",
-      "Url": "",
-      "FileName": "",
-      "Family": "",
-      "Triggers": "",
-      "Recommended": true,
-      "Standard": {
-        "Kind": "media",
-        "Id": "qwen-image-2.1",
-        "Repo": "",
-        "Quant": "Auto",
-        "Variant": "INT8 ConvRot",
-        "Name": "Qwen-Image 2.1 · INT8",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true,
-        "NotNvidia": {
-          "Kind": "media",
-          "Id": "qwen-image-2.1",
-          "Repo": "",
-          "Quant": "Auto",
-          "Variant": "Q8_0",
-          "Name": "Qwen-Image 2.1 · Q8_0 — for AMD / Intel cards",
-          "About": "",
-          "Url": "",
-          "FileName": "",
-          "Family": "",
-          "Triggers": "",
-          "Recommended": true
-        }
-      }
+      "BaseModel": ""
     },
     {
       "Kind": "media",
@@ -129,55 +70,14 @@
       "Repo": "",
       "Quant": "Auto",
       "Variant": "INT8 ConvRot",
-      "Name": "krea2EditSNOFSMerge v16 · KREA2 Edit SNOFS Merge · INT8",
+      "Name": "krea2EditSNOFSMerge v16 · KREA2 Edit SNOFS Merge",
       "About": "",
       "Url": "",
       "FileName": "",
       "Family": "",
       "Triggers": "",
       "Recommended": true,
-      "NotNvidia": {
-        "Kind": "media",
-        "Id": "hf-fronyax-krea2-edit-snofs-merge-krea2editsnofsmerge-v15",
-        "Repo": "",
-        "Quant": "Auto",
-        "Variant": "Q6_K",
-        "Name": "krea2EditSNOFSMerge v15 · KREA2 Edit SNOFS Merge · Q6_K — for AMD / Intel cards",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true
-      },
-      "Standard": {
-        "Kind": "media",
-        "Id": "krea2-turbo",
-        "Repo": "",
-        "Quant": "Auto",
-        "Variant": "INT8 ConvRot",
-        "Name": "Krea 2 Turbo · INT8",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true,
-        "NotNvidia": {
-          "Kind": "media",
-          "Id": "krea2-turbo",
-          "Repo": "",
-          "Quant": "Auto",
-          "Variant": "Q8_0",
-          "Name": "Krea 2 Turbo · Q8_0 — for AMD / Intel cards",
-          "About": "",
-          "Url": "",
-          "FileName": "",
-          "Family": "",
-          "Triggers": "",
-          "Recommended": true
-        }
-      }
+      "BaseModel": ""
     },
     {
       "Kind": "audio",
@@ -191,7 +91,8 @@
       "FileName": "",
       "Family": "",
       "Triggers": "",
-      "Recommended": true
+      "Recommended": true,
+      "BaseModel": ""
     },
     {
       "Kind": "audio",
@@ -205,23 +106,71 @@
       "FileName": "",
       "Family": "",
       "Triggers": "",
-      "Recommended": true
+      "Recommended": true,
+      "BaseModel": ""
+    },
+    {
+      "Kind": "lora",
+      "Id": "",
+      "Repo": "",
+      "Quant": "Auto",
+      "Variant": "",
+      "Name": "DaSiWa-MMH3-Motion-Combat-Reasoning_r128",
+      "About": "",
+      "Url": "https://civitai.com/api/download/models/3377709",
+      "FileName": "DaSiWa-MMH3-Motion-Combat-Reasoning_r128.safetensors",
+      "Family": "MiniMax-H3",
+      "Triggers": "",
+      "Recommended": true,
+      "BaseModel": ""
+    },
+    {
+      "Kind": "lora",
+      "Id": "",
+      "Repo": "",
+      "Quant": "Auto",
+      "Variant": "",
+      "Name": "Motion_Repair_V2",
+      "About": "",
+      "Url": "https://civitai.com/api/download/models/3366092",
+      "FileName": "Motion_Repair_V2.safetensors",
+      "Family": "MiniMax-H3",
+      "Triggers": "",
+      "Recommended": true,
+      "BaseModel": ""
+    },
+    {
+      "Kind": "lora",
+      "Id": "",
+      "Repo": "",
+      "Quant": "Auto",
+      "Variant": "",
+      "Name": "Qwen_Snofs_1_3",
+      "About": "",
+      "Url": "https://civitai.com/api/download/models/2474488?fileId=2362948",
+      "FileName": "Qwen_Snofs_1_3.safetensors",
+      "Family": "Qwen-Image",
+      "Triggers": "",
+      "Recommended": true,
+      "BaseModel": ""
+    },
+    {
+      "Kind": "lora",
+      "Id": "",
+      "Repo": "",
+      "Quant": "Auto",
+      "Variant": "",
+      "Name": "SuperHunman",
+      "About": "",
+      "Url": "https://civitai.com/api/download/models/3415263",
+      "FileName": "SuperHunman.safetensors",
+      "Family": "MiniMax-H3",
+      "Triggers": "",
+      "Recommended": true,
+      "BaseModel": ""
     }
   ],
   "Profiles": [
-    {
-      "Id": "b13fcb486d",
-      "Name": "Qwen 2.1",
-      "Kind": "edit",
-      "Model": "noct-q-v4",
-      "Loras": [],
-      "Triggers": "",
-      "DefaultPrompt": "",
-      "Positive": "",
-      "Negative": "",
-      "Fast": true,
-      "Voice": ""
-    },
     {
       "Id": "72fd943581",
       "Name": "Fish Audio",
@@ -249,10 +198,10 @@
       "Voice": ""
     },
     {
-      "Id": "f31b6760c4",
-      "Name": "MiniMax H3",
-      "Kind": "video",
-      "Model": "singularity-10eros-prism-dmad",
+      "Id": "1c97fc7faf",
+      "Name": "krea 2",
+      "Kind": "picture",
+      "Model": "hf-fronyax-krea2-edit-snofs-merge-krea2editsnofsmerge-v16",
       "Loras": [],
       "Triggers": "",
       "DefaultPrompt": "",
@@ -262,11 +211,42 @@
       "Voice": ""
     },
     {
-      "Id": "1c97fc7faf",
-      "Name": "krea 2",
-      "Kind": "picture",
-      "Model": "hf-fronyax-krea2-edit-snofs-merge-krea2editsnofsmerge-v16",
-      "Loras": [],
+      "Id": "f31b6760c4",
+      "Name": "MiniMax H3",
+      "Kind": "video",
+      "Model": "singularity-10eros-prism-dmad",
+      "Loras": [
+        {
+          "Name": "DaSiWa-MMH3-Motion-Combat-Reasoning_r128",
+          "Weight": 1.0
+        },
+        {
+          "Name": "Motion_Repair_V2",
+          "Weight": 1.0
+        },
+        {
+          "Name": "SuperHunman",
+          "Weight": 1.0
+        }
+      ],
+      "Triggers": "",
+      "DefaultPrompt": "",
+      "Positive": "",
+      "Negative": "",
+      "Fast": true,
+      "Voice": ""
+    },
+    {
+      "Id": "b13fcb486d",
+      "Name": "Qwen 2511 edit",
+      "Kind": "edit",
+      "Model": "qwen-image-edit-2511",
+      "Loras": [
+        {
+          "Name": "Qwen_Snofs_1_3",
+          "Weight": 1.0
+        }
+      ],
       "Triggers": "",
       "DefaultPrompt": "",
       "Positive": "",
@@ -317,7 +297,7 @@
     "AutoReadAnswers": false,
     "SpeedUpMode": "auto",
     "DownloadSpeedUpFiles": true,
-    "CivitaiRed": true
+    "CivitaiRed": false
   },
   "Personas": [
     {

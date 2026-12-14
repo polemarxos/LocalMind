@@ -24,7 +24,6 @@ Public Class SettingsForm
     Private txtModels As TextBox
     Private numCtx, numSlots, numIdle, numMinCtx As NumericUpDown
     Private cmbTheme As ComboBox
-    Private chkSplash As CheckBox
     Private chkAutoCtx, chkMinTray, chkCloseTray, chkImages, chkAudio, chkAgent, chkConfirmSteps, chkModelUpd As CheckBox
     Private cmbLang As ComboBox
     Private cmbContent As ComboBox
@@ -145,8 +144,6 @@ Public Class SettingsForm
                                  End Sub
         AddHandler cmbTheme.SelectedIndexChanged, Sub() swatch.Invalidate()
         Row(t, "Preview", swatch)
-        chkSplash = New CheckBox() With {.Text = "Show the loading screen at start (updates, model list)", .Checked = _s.ShowStartupScreen, .AutoSize = True}
-        Row(t, "Start", chkSplash)
     End Sub
 
     '──────────────── Backend tab ────────────────
@@ -451,7 +448,6 @@ Public Class SettingsForm
         _s.MinAutoContext = CInt(numMinCtx.Value)
         _s.CheckModelUpdates = chkModelUpd.Checked
         _s.ConfirmSteps = chkConfirmSteps.Checked
-        _s.ShowStartupScreen = chkSplash.Checked
         Dim newTheme = ThemePresets.All(Math.Max(0, cmbTheme.SelectedIndex)).Name
         If newTheme <> Theme.PresetName Then
             _s.ThemeName = newTheme

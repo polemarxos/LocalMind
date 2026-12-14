@@ -23,7 +23,13 @@ Partial Class MainForm
         If _autoUpdateStarted Then Return
         _autoUpdateStarted = True
         Dim unused = Task.Run(Async Function()
-                                  Await Task.Delay(TimeSpan.FromSeconds(15))
+                                  ' (the start screen already checked everything: what it updated is shown, the next round is in 6 hours)
+                                  If StartupUpdates.Ran Then
+                                      If StartupUpdates.Changed.Count > 0 Then Me.Post(Sub() ShowStartupChanges())
+                                      Await Task.Delay(TimeSpan.FromHours(6))
+                                  Else
+                                      Await Task.Delay(TimeSpan.FromSeconds(15))
+                                  End If
                                   Do
                                       Try
                                           Await WaitUntilIdleAsync()
@@ -148,102 +154,11 @@ Partial Class MainForm
             failStep("app", "LocalMind", ex)
         End Try
 
-        ' 2. AI engines (only the ones that are installed; always)
-        Dim engBefore = EngineHistory.InstalledVersions()
-        ' after each engine: up to date, updated (old → new) or not installed
-        Dim finish = Sub(key As String, word As String)
-                         Dim was = versionOf(engBefore, word), now = versionOf(EngineHistory.InstalledVersions(), word)
-                         If now = "" Then
-                             stepTo(key, UpdatesForm.StepState.Skipped, Localizer.T("not installed"))
-                         ElseIf was <> now Then
-                             stepTo(key, UpdatesForm.StepState.Updated, If(was = "", now, was & "  →  " & now))
-                         Else
-                             stepTo(key, UpdatesForm.StepState.UpToDate, now)
-                         End If
-                     End Sub
-        stepTo("llama", UpdatesForm.StepState.Busy, Localizer.T("checking…"))
-        Try
-            If s.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.IsInstalled() Then
-                Dim before = AppCore.Engine.InstalledVersion(AppCore.Engine.EffectiveVariant)
-                Dim prog As New Progress(Of (Text As String, Percent As Integer))(Sub(p)
-                                                                                     SetStatus(p.Text)
-                                                                                     stepTo("llama", UpdatesForm.StepState.Busy, p.Text)
-                                                                                 End Sub)
-                Dim tag = Await AppCore.Engine.InstallAsync(prog, CancellationToken.None)
-                If tag <> before Then report.Add("llama.cpp " & tag)
-                finish("llama", "llama")
-            Else
-                stepTo("llama", UpdatesForm.StepState.Skipped, Localizer.T("not used (another chat backend)"))
-            End If
-        Catch ex As Exception
-            failStep("llama", "llama.cpp", ex)
-        End Try
-        For Each u In {("sd", "stable-diffusion", "stable-diffusion.cpp", CType(Function(st As Action(Of String)) If(s.EnableImages, MediaStudio.UpdateEngineAsync(st, CancellationToken.None), Task.CompletedTask), Func(Of Action(Of String), Task))),
-                       ("whisper", "whisper", "whisper.cpp", CType(Function(st As Action(Of String)) Voice.UpdateWhisperAsync(st, CancellationToken.None), Func(Of Action(Of String), Task))),
-                       ("ffmpeg", "ffmpeg", "ffmpeg", CType(Function(st As Action(Of String)) VideoTools.UpdateAsync(st, CancellationToken.None), Func(Of Action(Of String), Task)))}
-            Dim key = u.Item1
-            If key = "sd" AndAlso Not s.EnableImages Then
-                stepTo(key, UpdatesForm.StepState.Skipped, Localizer.T("pictures are turned off"))
-                Continue For
-            End If
-            stepTo(key, UpdatesForm.StepState.Busy, Localizer.T("checking…"))
-            Try
-                Await u.Item4(Sub(t)
-                                  SetStatus(t)
-                                  stepTo(key, UpdatesForm.StepState.Busy, t)
-                              End Sub)
-                finish(key, u.Item2)
-            Catch ex As Exception
-                failStep(key, u.Item3, ex)
-            End Try
-        Next
-        ' (pandoc isn't updated here: only its version)
-        Dim pandoc = versionOf(EngineHistory.InstalledVersions(), "pandoc")
-        stepTo("pandoc", If(pandoc = "", UpdatesForm.StepState.Skipped, UpdatesForm.StepState.UpToDate), If(pandoc = "", Localizer.T("not installed"), pandoc))
-        ' 📅 when each engine's project last put out a version, and whether a newer one is out than the one here
-        ' ("stable-diffusion.cpp released master-1240 today: its CUDA 13 build follows within a day")
-        Try
-            Dim nowInstalled = EngineHistory.InstalledVersions()
-            Dim lookups As New List(Of Task)()
-            For Each k In {("llama", "llama"), ("sd", "stable-diffusion"), ("whisper", "whisper"), ("pandoc", "pandoc")}
-                Dim st As (State As UpdatesForm.StepState, Detail As String) = Nothing
-                SyncLock states
-                    If Not states.TryGetValue(k.Item1, st) Then Continue For
-                End SyncLock
-                If st.State <> UpdatesForm.StepState.UpToDate AndAlso st.State <> UpdatesForm.StepState.Updated Then Continue For
-                Dim kv = nowInstalled.FirstOrDefault(Function(x) x.Key.IndexOf(k.Item2, StringComparison.OrdinalIgnoreCase) >= 0)
-                If kv.Key Is Nothing Then Continue For
-                Dim key = k.Item1, before = st
-                Dim line As New EngineChanges.EngineLine With {.Name = kv.Key, .Version = kv.Value}
-                lookups.Add(Task.Run(Async Function() As Task
-                                         Dim up = Await EngineChanges.NewestAsync(line, CancellationToken.None)
-                                         If up Is Nothing Then Return
-                                         Dim u = up.Value
-                                         If u.Installed Then
-                                             stepTo(key, before.State, before.Detail & "  ·  " & String.Format(Localizer.T("released {0}"), EngineChanges.Age(u.Published)))
-                                         Else
-                                             ' (LocalMind's own CUDA 13 builds — "-r8" at the end — follow the project's release)
-                                             Dim ours = System.Text.RegularExpressions.Regex.IsMatch(kv.Value, "-r\d+\b")
-                                             stepTo(key, UpdatesForm.StepState.Newer,
-                                                    Strip(kv.Value) & "  ·  " & String.Format(Localizer.T("{0} is out ({1})"), u.Tag, EngineChanges.Age(u.Published)) &
-                                                    If(ours, " — " & Localizer.T("its CUDA 13 build follows within a day"), " — " & Localizer.T("not installed yet")))
-                                         End If
-                                     End Function))
-            Next
-            Await Task.WhenAll(lookups)
-        Catch
-        End Try
-        s.LastEngineCheck = DateTime.Now
-        ' 🔧 what changed, said even in the quiet daily round (e.g. to try LoRAs again on a new engine)
-        Dim engAfter = EngineHistory.InstalledVersions()
-        For Each kv In engAfter
-            Dim was As String = Nothing
-            engBefore.TryGetValue(kv.Key, was)
-            If Strip(was) <> Strip(kv.Value) Then
-                engChanged.Add($"{kv.Key}: {If(Strip(was) = "", "—", Strip(was))} → {Strip(kv.Value)}")
-                UpdateHistory.Add(engChanged.Last())
-                If Strip(was) <> "" Then oldOf(kv.Key) = Strip(was)
-            End If
+        ' 2. AI engines (the same steps as on the start screen)
+        Dim eng = Await EngineUpdater.RunAsync(stepTo, failStep, Sub(t) SetStatus(t))
+        engChanged.AddRange(eng.Changed)
+        For Each kv In eng.OldOf
+            oldOf(kv.Key) = kv.Value
         Next
         report.AddRange(engChanged)
 
@@ -338,6 +253,33 @@ Partial Class MainForm
             End If
         End If
     End Function
+
+    ''' <summary>The engines the start screen updated: the Updates window with what changed in each.</summary>
+    Private Sub ShowStartupChanges()
+        Dim installed = EngineHistory.InstalledVersions()
+        Dim links As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase) From {
+            {"app", "https://github.com/polemarxos/LocalMind/blob/main/CHANGELOG.md"}}
+        Dim changes As New List(Of (Name As String, Line As EngineChanges.EngineLine))()
+        For Each k In {("llama", "llama"), ("sd", "stable-diffusion"), ("whisper", "whisper"), ("ffmpeg", "ffmpeg"), ("pandoc", "pandoc")}
+            Dim kv = installed.FirstOrDefault(Function(x) x.Key.IndexOf(k.Item2, StringComparison.OrdinalIgnoreCase) >= 0)
+            If kv.Key Is Nothing Then Continue For
+            Dim old As String = Nothing
+            StartupUpdates.OldOf.TryGetValue(kv.Key, old)
+            Dim line As New EngineChanges.EngineLine With {.Name = kv.Key, .Version = kv.Value, .OldVersion = old}
+            links(k.Item1) = EngineChanges.PageUrl(line)
+            If old IsNot Nothing AndAlso k.Item1 <> "ffmpeg" Then changes.Add((kv.Key, line))
+        Next
+        Dim title = "LocalMind " & Updater.CurrentVersion.ToString(3) & "  —  " & String.Format(Localizer.T("{0} engine(s) updated"), StartupUpdates.Changed.Count)
+        Using f As New UpdatesForm()
+            SyncLock StartupUpdates.States
+                For Each st In StartupUpdates.States.Where(Function(x) x.Key <> "ui")
+                    f.SetStep(st.Key, st.Value.State, st.Value.Detail)
+                Next
+            End SyncLock
+            f.Finish(title, links, changes, Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked."))
+            f.ShowDialog(Me)
+        End Using
+    End Sub
 
     Private _btnModelUpdates As ToolStripButton
     Private _modelUpdatesFound As List(Of ModelUpdate)

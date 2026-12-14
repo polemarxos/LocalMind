@@ -261,7 +261,7 @@ Public Class LlamaEngine
                 Await Downloader.DownloadFileAsync(item.Item1, zip, Nothing,
                     Sub(done As Long, size As Long, speed As Double)
                         Dim pct = If(total > 0, CInt((before + done) * 100 \ total), 0)
-                        progress?.Report(($"Downloading {item.Item3}… {Downloader.FormatBytes(before + done)} / {Downloader.FormatBytes(total)}", Math.Min(99, pct)))
+                        progress?.Report((Downloader.ProgressText(item.Item3, before + done, total, speed), Math.Min(99, pct)))
                     End Sub, ct)
                 progress?.Report(("Extracting " & item.Item3 & "…", CInt((doneBefore + item.Item2) * 100 \ Math.Max(1, total))))
                 ZipFile.ExtractToDirectory(zip, staging, True)

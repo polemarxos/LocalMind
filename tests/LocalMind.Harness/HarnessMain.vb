@@ -213,6 +213,16 @@ Module HarnessMain
                   GitHubApi.ConnectionProblem(New Exception("other")) Is Nothing, "a firewall blocking LocalMind is said plainly")
             Check(EngineChanges.IsNewer("v1.9.6", "v1.9.2") AndAlso Not EngineChanges.IsNewer("v1.9.2", "v1.9.6") AndAlso EngineChanges.IsNewer("master-1236-da52b0f", "master-1226-8dfbec8") AndAlso
                   EngineChanges.IsNewer("b13200", "b13171") AndAlso Not EngineChanges.IsNewer("b13171", "b13171"), "engine versions compared (an older release is not 'newer')")
+            ' ✂ edits keep the picture's shape; "keep the same resolution" keeps its size
+            Dim keep = MediaSize.From(Nothing, "remove the car, keep same resolution")
+            Dim kd = keep.EditDims(1920, 1080, 1024, 1024)
+            Check(keep.KeepOriginal AndAlso kd.W = 1920 AndAlso Math.Abs(kd.H - 1080) <= 8, "keep same resolution: made at about 1920x1080, then scaled to exactly 1920x1080", $"{kd.W}x{kd.H}")
+            Dim big = keep.EditDims(4000, 3000, 1024, 1024)
+            Check(big.W * big.H <= 2_500_000 AndAlso Math.Abs(big.W / CDbl(big.H) - 4 / 3.0) < 0.02, "a 12 MP photo is made at about 2.4 MP in its shape", $"{big.W}x{big.H}")
+            Dim plain = MediaSize.From(Nothing, "make her hair red")
+            Dim pd = plain.EditDims(1920, 1080, 1024, 1024)
+            Check(Not plain.KeepOriginal AndAlso Math.Abs(pd.W / CDbl(pd.H) - 16 / 9.0) < 0.05 AndAlso Math.Abs(pd.W * pd.H - 1024 * 1024) < 120_000, "an edit keeps the input's shape at the model's size", $"{pd.W}x{pd.H}")
+            Check(MediaSize.KeepAsked("κράτα την ίδια ανάλυση") AndAlso MediaSize.KeepAsked("at its original size") AndAlso Not MediaSize.KeepAsked("a big castle"), "keep-size words (English, Greek)")
             ' 📅 how long ago an engine version came out
             Check(EngineChanges.Age(DateTime.Now) = "today" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-1)) = "yesterday" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-3)) = "3 days ago",
                   "release age: today / yesterday / 3 days ago")
@@ -1111,7 +1121,7 @@ Module HarnessMain
             Check(onNv.Items.Any(Function(i) i.Id = "singularity-10eros-turbo") AndAlso onNv.Profiles.Any(Function(p) p.Model = "singularity-10eros-turbo"), "NVIDIA: INT8 video model kept")
             Check(onAmd.Items.Any(Function(i) i.Id = "10eros-max-h3-turbo" AndAlso i.Variant = "Q4_K_M") AndAlso Not onAmd.Items.Any(Function(i) i.Id = "singularity-10eros-turbo") AndAlso
                   onAmd.Profiles.Any(Function(p) p.Kind = "video" AndAlso p.Model = "10eros-max-h3-turbo"), "AMD: GGUF video model, profile follows")
-            Check(Not s16.Items.Any(Function(i) i.Kind = "civitai") AndAlso onAmd.Items.Any(Function(i) i.Id = "noct-q-v4"), "16 GB setup: nothing from Civitai, Noct Q from Hugging Face")
+            Check(Not s16.Items.Any(Function(i) i.Kind = "civitai") AndAlso s16.Profiles.Any(Function(p) p.Kind = "edit" AndAlso p.Model = "qwen-image-edit-2511") AndAlso s16.Items.Any(Function(i) i.Id = "qwen-image-edit-2511") AndAlso s16.Items.Where(Function(i) i.Kind = "lora").Count() = 4, "16 GB setup: no Civitai models, edit = Qwen-Image Edit 2511, 4 LoRAs")
             Check(onAmd.Profiles.Any(Function(p) p.Kind = "picture" AndAlso p.Model.EndsWith("v15")) AndAlso onAmd.Items.Any(Function(i) i.Id.EndsWith("v15") AndAlso i.Variant = "Q6_K") AndAlso
                   onNv.Items.Any(Function(i) i.Id.EndsWith("v16") AndAlso i.Variant = "INT8 ConvRot"), "picture: SNOFS v16 INT8 on NVIDIA, v15 Q6_K on AMD")
             Dim hw12 As New HardwareInfo() With {.RamBytes = 32L << 30}

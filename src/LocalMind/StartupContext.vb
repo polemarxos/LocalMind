@@ -1,13 +1,24 @@
 ﻿Imports System
+Imports System.Collections.Generic
 Imports System.Drawing
+Imports System.Text.RegularExpressions
 Imports System.Linq
 Imports System.Threading
 Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
+''' <summary>What the start screen updated, for the main window (it shows what changed, and waits 6 hours for the next round).</summary>
+Public Module StartupUpdates
+    Public Property Ran As Boolean
+    Public Property Changed As New List(Of String)()
+    Public Property OldOf As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+    Public Property States As New Dictionary(Of String, (State As UpdatesForm.StepState, Detail As String))()
+End Module
+
 ''' <summary>
-''' The loading screen at start: 1. checks for a LocalMind update (and installs it), 2. updates the model list,
-''' 3. loads the interface — then shows the main window. The chat model is loaded only when it is needed.
+''' The start screen: LocalMind does not open until it has checked and installed its updates — LocalMind itself, each
+''' AI engine, the model list — each shown on its own line with what it is doing (downloading 45 % · 54 MB of 120 MB ·
+''' 8 MB/s · 8 s left). Without an internet connection the checks are skipped and LocalMind opens at once.
 ''' </summary>
 Public Class StartupContext
     Inherits ApplicationContext
@@ -15,8 +26,7 @@ Public Class StartupContext
     Private ReadOnly _splash As SplashForm
 
     Public Sub New()
-        Dim skip = Not AppCore.Settings.ShowStartupScreen OrElse Environment.GetEnvironmentVariable("LOCALMIND_NOSPLASH") = "1"
-        If skip Then
+        If Environment.GetEnvironmentVariable("LOCALMIND_NOSPLASH") = "1" Then
             MainForm = New MainForm()
             Return
         End If
@@ -30,55 +40,105 @@ Public Class StartupContext
         Return done Is t AndAlso Not t.IsFaulted
     End Function
 
+    ''' <summary>Can GitHub be reached? (a connection to github.com in at most 4 seconds)</summary>
+    Private Shared Async Function OnlineAsync() As Task(Of Boolean)
+        Try
+            Using c As New Net.Sockets.TcpClient()
+                Dim connect = c.ConnectAsync("github.com", 443)
+                Return Await Within(connect, 4) AndAlso c.Connected
+            End Using
+        Catch
+            Return False
+        End Try
+    End Function
+
     Private Async Function RunAsync() As Task
         Dim s = AppCore.Settings
-        ' 1. LocalMind update
-        _splash.Begin(0)
-        Try
-            If Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") Is Nothing Then
-                Dim check = Updater.CheckAsync(CancellationToken.None)
-                If Await Within(check, 10) Then
-                    Dim info = check.Result
-                    s.LastUpdateCheck = DateTime.Now
-                    If info IsNot Nothing AndAlso AppPaths.IsPortable Then
-                        _splash.Detail(String.Format(Localizer.T("Installing LocalMind {0}…"), info.Tag))
-                        Dim exe = Await Updater.InstallAsync(info, Sub(p) _splash.Post(Sub() _splash.Sub_(p, String.Format(Localizer.T("Downloading LocalMind {0}…"), info.Tag) & $" {p}%")), CancellationToken.None)
-                        AppCore.SaveSettings()
-                        _splash.Detail(Localizer.T("Starting the new version…"))
-                        Await Task.Delay(600)
-                        Updater.Restart(exe)
-                        ExitThread()
-                        Return
-                    End If
-                    _splash.Done(0, If(info Is Nothing, Localizer.T("up to date"), String.Format(Localizer.T("{0} available"), info.Tag)))
-                Else
-                    _splash.Done(0, Localizer.T("skipped (no answer)"))
-                End If
-            Else
-                _splash.Done(0, Localizer.T("off"))
-            End If
-        Catch
-            _splash.Done(0, Localizer.T("skipped (offline?)"))
-        End Try
+        Dim preview = Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") IsNot Nothing
+        Dim stepTo = Sub(key As String, st As UpdatesForm.StepState, detail As String)
+                         SyncLock StartupUpdates.States
+                             StartupUpdates.States(key) = (st, detail)
+                         End SyncLock
+                         _splash.SetStep(key, st, detail)
+                     End Sub
+        Dim failStep = Sub(key As String, name As String, ex As Exception)
+                           If GitHubApi.IsRateLimit(ex) Then
+                               stepTo(key, UpdatesForm.StepState.Later, ex.Message)
+                           Else
+                               stepTo(key, UpdatesForm.StepState.Failed, If(GitHubApi.ConnectionProblem(ex), ex.Message))
+                           End If
+                       End Sub
 
-        ' 2. model list
-        _splash.Begin(1)
-        Try
-            If ModelCatalog.CacheIsStale() AndAlso Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") Is Nothing Then
-                Dim fetch = ModelCatalog.FetchLiveAsync(CancellationToken.None)
-                Dim ok = Await Within(fetch, 25)
-                _splash.Done(1, If(ok, String.Format(Localizer.T("{0} models"), fetch.Result.Count), Localizer.T("continues in the background")))
+        _splash.Headline(Localizer.T("Checking for updates…"))
+        stepTo("app", UpdatesForm.StepState.Busy, Localizer.T("checking the internet connection…"))
+        Dim online = Not preview AndAlso Await OnlineAsync()
+        If Not online Then
+            ' (no internet: nothing to check — LocalMind opens straight away)
+            Dim why = If(preview, Localizer.T("off (preview)"), Localizer.T("skipped — no internet connection"))
+            For Each k In {"app", "llama", "sd", "whisper", "ffmpeg", "list"}
+                stepTo(k, UpdatesForm.StepState.Skipped, why)
+            Next
+        Else
+            StartupUpdates.Ran = True
+            ' 1. LocalMind
+            stepTo("app", UpdatesForm.StepState.Busy, Localizer.T("checking…"))
+            Try
+                Dim info = Await Updater.CheckAsync(CancellationToken.None)
+                s.LastUpdateCheck = DateTime.Now
+                If info IsNot Nothing AndAlso AppPaths.IsPortable Then
+                    Dim exe = Await Updater.InstallAsync(info, Sub(p) stepTo("app", UpdatesForm.StepState.Busy,
+                                                                             String.Format(Localizer.T("downloading {0}…"), info.Tag) & $" {p}%"), CancellationToken.None)
+                    UpdateHistory.Add($"LocalMind: {Updater.CurrentVersion.ToString(3)} → {info.Tag.TrimStart("v"c)}")
+                    AppCore.SaveSettings()
+                    stepTo("app", UpdatesForm.StepState.Updated, String.Format(Localizer.T("{0} installed — starting it…"), info.Tag))
+                    Await Task.Delay(800)
+                    Updater.Restart(exe)
+                    ExitThread()
+                    Return
+                ElseIf info IsNot Nothing Then
+                    stepTo("app", UpdatesForm.StepState.Newer, String.Format(Localizer.T("{0} is available"), info.Tag))
+                ElseIf Updater.LastLimit IsNot Nothing Then
+                    stepTo("app", UpdatesForm.StepState.Later, Updater.LastLimit)
+                Else
+                    stepTo("app", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} — up to date"), Updater.CurrentVersion.ToString(3)))
+                End If
+            Catch ex As Exception
+                failStep("app", "LocalMind", ex)
+            End Try
+
+            ' 2. the AI engines (only the ones installed)
+            Try
+                Dim eng = Await EngineUpdater.RunAsync(stepTo, failStep, Nothing)
+                StartupUpdates.Changed = eng.Changed
+                StartupUpdates.OldOf = eng.OldOf
+            Catch
+            End Try
+
+            ' 3. the model list (the whole list at most every 6 hours)
+            If ModelCatalog.CacheIsStale() OrElse ModelCatalog.CacheAge() > TimeSpan.FromHours(6) Then
+                stepTo("list", UpdatesForm.StepState.Busy, Localizer.T("downloading the list of models…"))
+                Try
+                    Dim fetch = ModelCatalog.FetchLiveAsync(CancellationToken.None)
+                    If Await Within(fetch, 40) Then
+                        stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), fetch.Result.Count))
+                    ElseIf fetch.IsFaulted AndAlso TypeOf fetch.Exception?.InnerException Is ModelCatalog.KeptListException Then
+                        stepTo("list", UpdatesForm.StepState.Later, fetch.Exception.InnerException.Message)
+                    Else
+                        stepTo("list", UpdatesForm.StepState.Skipped, Localizer.T("continues in the background"))
+                    End If
+                Catch ex As Exception
+                    stepTo("list", UpdatesForm.StepState.Failed, If(GitHubApi.ConnectionProblem(ex), ex.Message))
+                End Try
             Else
-                _splash.Done(1, Localizer.T("up to date"))
+                stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), ModelCatalog.SavedCount()) & "  ·  " &
+                       String.Format(Localizer.T("refreshed {0}"), EngineChanges.Age(DateTime.Now - ModelCatalog.CacheAge())))
             End If
-        Catch
-            _splash.Done(1, Localizer.T("skipped (offline?)"))
-        End Try
+            AppCore.SaveSettings()
+        End If
 
         ' first start: the recommended models (or "set up myself") before the app opens; closing it closes LocalMind
         Dim openModels = False
-        If Not s.FirstRunDone AndAlso s.Backend = BackendKind.BuiltIn AndAlso AppCore.Library.All().Count = 0 AndAlso
-           Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") Is Nothing Then
+        If Not s.FirstRunDone AndAlso s.Backend = BackendKind.BuiltIn AndAlso AppCore.Library.All().Count = 0 AndAlso Not preview Then
             _splash.Hide()
             If Not s.FeaturesAsked Then
                 Using ff As New FeaturesForm()
@@ -102,12 +162,13 @@ Public Class StartupContext
             _splash.Show()
         End If
 
-        ' 3. interface
-        _splash.Begin(2)
+        ' 4. the interface
+        _splash.Headline(Localizer.T("Opening LocalMind…"))
+        stepTo("ui", UpdatesForm.StepState.Busy, Localizer.T("loading…"))
         Dim main As New MainForm() With {.Opacity = 0, .OpenModelsAfterLoad = openModels}
         main.Show()
         Await Within(main.LoadDone.Task, 90)
-        _splash.Done(2)
+        stepTo("ui", UpdatesForm.StepState.UpToDate, Localizer.T("ready"))
         If main.IsDisposed Then
             ' (closed while loading)
             _splash.Close()
@@ -124,23 +185,30 @@ Public Class StartupContext
     End Function
 End Class
 
-''' <summary>The loading screen (logo, the four steps, a progress bar).</summary>
+''' <summary>The start screen: logo, then one line for each thing checked, with its state and what it is doing.</summary>
 Public Class SplashForm
     Inherits Form
 
-    Private ReadOnly _steps As String() = {"Checking for updates", "Updating the model list", "Loading the interface"}
-    Private ReadOnly _state(2) As Integer          ' 0 waiting, 1 running, 2 done
-    Private ReadOnly _notes(2) As String
-    Private _detail As String = ""
-    Private _sub As Integer
-    Private _current As Integer
+    Private Class Line
+        Public Key As String
+        Public Name As String
+        Public State As UpdatesForm.StepState = UpdatesForm.StepState.Waiting
+        Public Detail As String = ""
+        Public Percent As Integer = -1
+    End Class
+
+    Private ReadOnly _lines As New List(Of Line)()
+    Private _headline As String = ""
     Private ReadOnly _spin As New System.Windows.Forms.Timer() With {.Interval = 80}
     Private _tick As Integer
+    Private Shared ReadOnly PercentRx As New Regex("(\d{1,3})\s?%", RegexOptions.Compiled)
+
+    Private Const RowH As Integer = 40
+    Private Const Top0 As Integer = 112
 
     Public Sub New()
         FormBorderStyle = FormBorderStyle.None
         StartPosition = FormStartPosition.CenterScreen
-        Size = New Size(560, 330)
         BackColor = Theme.CPanel
         ShowInTaskbar = True
         Text = "LocalMind"
@@ -149,12 +217,14 @@ Public Class SplashForm
             Icon = Theme.AppIcon()
         Catch
         End Try
-        For i = 0 To _steps.Length - 1
-            _steps(i) = Localizer.T(_steps(i))
+        For Each k In {("app", "LocalMind"), ("llama", "Chat (llama.cpp)"), ("sd", "Pictures & video (stable-diffusion.cpp)"),
+                       ("whisper", "Speech to text (whisper.cpp)"), ("ffmpeg", "FFmpeg"), ("list", "Model list"), ("ui", "Interface")}
+            _lines.Add(New Line With {.Key = k.Item1, .Name = If(k.Item1 = "app" OrElse k.Item1 = "ffmpeg", k.Item2, Localizer.T(k.Item2))})
         Next
+        Size = New Size(720, Top0 + _lines.Count * RowH + 70)
         AddHandler _spin.Tick, Sub()
                                    _tick += 1
-                                   Invalidate()
+                                   If _lines.Any(Function(l) l.State = UpdatesForm.StepState.Busy) Then Invalidate()
                                End Sub
         _spin.Start()
     End Sub
@@ -167,36 +237,36 @@ Public Class SplashForm
         End Get
     End Property
 
-    Public Sub Begin(i As Integer)
-        Ui(Sub()
-               _current = i : _state(i) = 1 : _sub = 0 : _detail = ""
-           End Sub)
+    Public Sub Headline(text As String)
+        Ui(Sub() _headline = text)
     End Sub
 
-    Public Sub Done(i As Integer, Optional note As String = Nothing)
+    ''' <summary>Thread-safe: one line's state and what it is doing (a "45%" in it draws its progress bar).</summary>
+    Public Sub SetStep(key As String, state As UpdatesForm.StepState, detail As String)
         Ui(Sub()
-               _state(i) = 2 : _notes(i) = note : _sub = 0 : _detail = ""
-           End Sub)
-    End Sub
-
-    Public Sub Detail(text As String)
-        Ui(Sub() _detail = text)
-    End Sub
-
-    Public Sub Sub_(percent As Integer, text As String)
-        Ui(Sub()
-               _sub = Math.Max(0, Math.Min(100, percent)) : _detail = text
+               Dim l = _lines.FirstOrDefault(Function(x) x.Key = key)
+               If l Is Nothing Then Return
+               l.State = state
+               l.Detail = If(detail, "").Replace(vbCr, " ").Replace(vbLf, " ")
+               Dim m = PercentRx.Match(l.Detail)
+               l.Percent = If(state = UpdatesForm.StepState.Busy AndAlso m.Success, Math.Min(100, Integer.Parse(m.Groups(1).Value)), -1)
            End Sub)
     End Sub
 
     Private Sub Ui(a As Action)
         If IsDisposed Then Return
-        If InvokeRequired Then
-            BeginInvoke(a)
-        Else
-            a()
-        End If
-        Invalidate()
+        Try
+            If InvokeRequired Then
+                BeginInvoke(Sub()
+                                a()
+                                Invalidate()
+                            End Sub)
+            Else
+                a()
+                Invalidate()
+            End If
+        Catch
+        End Try
     End Sub
 
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
@@ -208,41 +278,68 @@ Public Class SplashForm
         Using p As New Pen(Theme.CBorder) : g.DrawRectangle(p, 0, 0, Width - 1, Height - 1) : End Using
         Try
             Using ic = Theme.AppIcon(48)
-                g.DrawIcon(ic, New Rectangle(32, 34, 48, 48))
+                g.DrawIcon(ic, New Rectangle(32, 30, 48, 48))
             End Using
         Catch
         End Try
         Using big As New Font(Theme.UiFont.FontFamily, 20, FontStyle.Bold)
-            TextRenderer.DrawText(g, "LocalMind", big, New Point(92, 30), Theme.CText)
+            TextRenderer.DrawText(g, "LocalMind", big, New Point(92, 26), Theme.CText)
         End Using
-        TextRenderer.DrawText(g, Localizer.T("Private AI on your PC") & "  ·  " & Application.ProductVersion.Split("+"c)(0), Theme.UiFont, New Point(95, 66), Theme.CDim)
+        TextRenderer.DrawText(g, Localizer.T("Private AI on your PC") & "  ·  " & Updater.CurrentVersion.ToString(3), Theme.UiFont, New Point(95, 62), Theme.CDim)
+        TextRenderer.DrawText(g, _headline, Theme.BoldFont, New Point(34, Top0 - 26), Theme.CText)
 
-        Dim y = 122
-        For i = 0 To _steps.Length - 1
+        Dim nameW = 290
+        Dim y = Top0
+        For Each l In _lines
             Dim glyph As String, col As Color
-            Select Case _state(i)
-                Case 2 : glyph = "✔" : col = Theme.CGood
-                Case 1 : glyph = "◐◓◑◒"(_tick \ 2 Mod 4) : col = Theme.CAccent
+            Select Case l.State
+                Case UpdatesForm.StepState.Busy : glyph = "◐◓◑◒"(_tick \ 2 Mod 4) : col = Theme.CAccent
+                Case UpdatesForm.StepState.UpToDate : glyph = "✓" : col = Theme.CGood
+                Case UpdatesForm.StepState.Updated : glyph = "⬆" : col = Theme.CGood
+                Case UpdatesForm.StepState.Newer : glyph = "●" : col = Theme.CAccent
+                Case UpdatesForm.StepState.Failed : glyph = "⚠" : col = Theme.CWarn
+                Case UpdatesForm.StepState.Later : glyph = "⏳" : col = Theme.CDim
+                Case UpdatesForm.StepState.Skipped : glyph = "–" : col = Theme.CDim
                 Case Else : glyph = "○" : col = Theme.CDim
             End Select
-            TextRenderer.DrawText(g, glyph, Theme.BoldFont, New Rectangle(34, y, 24, 24), col, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
-            TextRenderer.DrawText(g, _steps(i), If(_state(i) = 1, Theme.BoldFont, Theme.UiFont), New Point(64, y + 3), If(_state(i) = 0, Theme.CDim, Theme.CText))
-            If Not String.IsNullOrEmpty(_notes(i)) Then
-                TextRenderer.DrawText(g, _notes(i), Theme.SmallFont, New Rectangle(290, y + 3, Width - 320, 20), Theme.CDim, TextFormatFlags.Right Or TextFormatFlags.EndEllipsis)
+            Dim busy = l.State = UpdatesForm.StepState.Busy
+            TextRenderer.DrawText(g, glyph, Theme.BoldFont, New Rectangle(30, y, 24, 22), col, TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+            TextRenderer.DrawText(g, l.Name, If(busy, Theme.BoldFont, Theme.UiFont), New Rectangle(60, y + 2, nameW - 10, 20),
+                                  If(l.State = UpdatesForm.StepState.Waiting, Theme.CDim, Theme.CText), TextFormatFlags.EndEllipsis)
+            Dim detailRect As New Rectangle(60 + nameW, y + 3, Width - 60 - nameW - 30, 18)
+            TextRenderer.DrawText(g, If(l.State = UpdatesForm.StepState.Waiting, Localizer.T("waiting"), l.Detail), Theme.SmallFont, detailRect,
+                                  If(busy OrElse l.State = UpdatesForm.StepState.Updated OrElse l.State = UpdatesForm.StepState.Newer, Theme.CText, Theme.CDim),
+                                  TextFormatFlags.EndEllipsis)
+            ' the download's progress under its line
+            If busy Then
+                Dim bar As New Rectangle(60 + nameW, y + 24, detailRect.Width, 5)
+                Using p = Theme.Rounded(bar, 2), b As New SolidBrush(Theme.CRaised) : g.FillPath(b, p) : End Using
+                Dim w As Single
+                Dim x0 As Single = bar.X
+                If l.Percent >= 0 Then
+                    w = CSng(bar.Width * l.Percent / 100.0)
+                Else
+                    ' (no percentage yet: a moving piece)
+                    w = bar.Width * 0.25F
+                    x0 = bar.X + CSng((bar.Width - w) * (0.5 + 0.5 * Math.Sin(_tick / 8.0)))
+                End If
+                If w > 1 Then
+                    Using p = Theme.Rounded(New RectangleF(x0, bar.Y, w, bar.Height), 2), b As New SolidBrush(Theme.CAccent) : g.FillPath(b, p) : End Using
+                End If
             End If
-            y += 34
+            y += RowH
         Next
 
-        ' progress bar: one part per step, plus the progress inside the running step
-        Dim doneSteps = _state.Count(Function(x) x = 2)
-        Dim running = If(_state(_current) = 1, If(_sub > 0, _sub / 100.0, 0.35 + 0.15 * Math.Sin(_tick / 6.0)), 0)
-        Dim pct = Math.Min(1.0, (doneSteps + Math.Max(0, running)) / _steps.Length)
-        Dim bar As New Rectangle(34, Height - 70, Width - 68, 8)
-        Using p = Theme.Rounded(bar, 4), b As New SolidBrush(Theme.CRaised) : g.FillPath(b, p) : End Using
+        ' how far the whole start is
+        Dim finished = _lines.Where(Function(l) l.State <> UpdatesForm.StepState.Waiting AndAlso l.State <> UpdatesForm.StepState.Busy).Count()
+        Dim running = _lines.FirstOrDefault(Function(l) l.State = UpdatesForm.StepState.Busy)
+        Dim part = If(running Is Nothing, 0.0, If(running.Percent >= 0, running.Percent / 100.0, 0.3))
+        Dim pct = Math.Min(1.0, (finished + part) / _lines.Count)
+        Dim total As New Rectangle(34, Height - 40, Width - 68, 8)
+        Using p = Theme.Rounded(total, 4), b As New SolidBrush(Theme.CRaised) : g.FillPath(b, p) : End Using
         If pct > 0.01 Then
-            Using p = Theme.Rounded(New RectangleF(bar.X, bar.Y, CSng(bar.Width * pct), bar.Height), 4), b As New SolidBrush(Theme.CAccent) : g.FillPath(b, p) : End Using
+            Using p = Theme.Rounded(New RectangleF(total.X, total.Y, CSng(total.Width * pct), total.Height), 4), b As New SolidBrush(Theme.CAccent) : g.FillPath(b, p) : End Using
         End If
-        TextRenderer.DrawText(g, If(_detail, ""), Theme.SmallFont, New Rectangle(34, Height - 54, Width - 68, 22), Theme.CDim, TextFormatFlags.EndEllipsis)
     End Sub
 
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)

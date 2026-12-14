@@ -885,6 +885,10 @@ Public Module ChatAgent
         Dim loras = If(prof IsNot Nothing, ProfileLibrary.LorasOf(prof), LoraLibrary.ForFamily(r.Family).Where(Function(l) l.Enabled).ToList())
         loras.AddRange(CastLibrary.LorasFor(cast, r.Family).Where(Function(l) Not loras.Any(Function(x) x.Name = l.Name)))
         Dim wh = If(size, New MediaSize()).Dims(If(r.Width > 0, r.Width, 1024), If(r.Height > 0, r.Height, 1024))
+        ' ✂ an edit keeps the picture's shape; "keep the same resolution" keeps its exact size too
+        Dim original = If(photoFile IsNot Nothing AndAlso Not combine, ImageSizeOf(photoFile), (W:=0, H:=0))
+        If original.W > 0 Then wh = If(size, New MediaSize()).EditDims(original.W, original.H, If(r.Width > 0, r.Width, 1024), If(r.Height > 0, r.Height, 1024))
+        Dim keepExact = original.W > 0 AndAlso size IsNot Nothing AndAlso size.KeepOriginal
         status?.Invoke(If(photoFile IsNot Nothing, "Editing the picture…", "Drawing…") & If(prof IsNot Nothing, " 🧩 " & prof.Name, ""))
         Dim req As New MediaStudio.GenerateRequest With {
             .Recipe = r, .Variant = v, .Prompt = If(String.IsNullOrWhiteSpace(composed.Prompt), "a beautiful picture", composed.Prompt), .Negative = composed.Negative,
@@ -894,8 +898,43 @@ Public Module ChatAgent
             .Steps = If(fast, r.Speed.Steps, r.Steps), .Cfg = If(fast, r.Speed.Cfg, r.Cfg), .Fast = fast, .Strength = 0.6,
             .InputImage = photoFile, .Loras = loras, .Seed = If(PinnedSeed > 0, PinnedSeed, -1)}
         Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
+        If keepExact Then ResizeTo(out, original.W, original.H)
         Return $"![{EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}" & If(prof IsNot Nothing, " · 🧩 " & prof.Name, "") & "_" & SkippedLorasNote()
     End Function
+
+    ''' <summary>A picture's width and height (0, 0 when it can't be read).</summary>
+    Private Function ImageSizeOf(file As String) As (W As Integer, H As Integer)
+        Try
+            Using fs = IO.File.OpenRead(file), img = Drawing.Image.FromStream(fs, False, False)
+                Return (img.Width, img.Height)
+            End Using
+        Catch
+            Return (0, 0)
+        End Try
+    End Function
+
+    ''' <summary>Scales a made picture to exactly w×h (the input's size, for "keep the same resolution"), in place.</summary>
+    Private Sub ResizeTo(file As String, w As Integer, h As Integer)
+        Try
+            Dim cur = ImageSizeOf(file)
+            If cur.W = w AndAlso cur.H = h OrElse cur.W = 0 Then Return
+            Dim resized As Drawing.Bitmap
+            Using fs = IO.File.OpenRead(file), src = Drawing.Image.FromStream(fs)
+                resized = New Drawing.Bitmap(w, h)
+                Using g = Drawing.Graphics.FromImage(resized)
+                    g.InterpolationMode = Drawing.Drawing2D.InterpolationMode.HighQualityBicubic
+                    g.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.HighQuality
+                    g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.HighQuality
+                    g.DrawImage(src, 0, 0, w, h)
+                End Using
+            End Using
+            Using resized
+                resized.Save(file, Drawing.Imaging.ImageFormat.Png)
+            End Using
+        Catch ex As Exception
+            Diagnostics.Debug.WriteLine("keep the original size: " & ex.Message)
+        End Try
+    End Sub
 
     ''' <summary>A downloaded video model: with a photo one that animates it (else one that creates from text).</summary>
     Public Function PickVideoRecipe(withPhoto As Boolean) As MediaRecipe

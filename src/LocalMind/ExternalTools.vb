@@ -79,7 +79,7 @@ Public Module ExternalTools
             Dim zip = Path.Combine(staging, Path.GetFileName(New Uri(u.Url).LocalPath))
             Dim b = before
             Await Downloader.DownloadFileAsync(u.Url, zip, Nothing,
-                Sub(done, size, speed) progress?.Invoke($"Downloading {p.Name}… {If(total > 0, (b + done) * 100 \ total, 0)}%"), ct, u.Size)
+                Sub(done, size, speed) progress?.Invoke(Downloader.ProgressText($"{p.Name} {tag}", b + done, total, speed)), ct, u.Size)
             ZipFile.ExtractToDirectory(zip, staging, True)
             File.Delete(zip)
             before += u.Size

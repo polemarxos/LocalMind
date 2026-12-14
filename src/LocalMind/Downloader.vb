@@ -147,6 +147,19 @@ Public Module Downloader
         End Using
     End Function
 
+    ''' <summary>"Downloading sd-master-1239… 45% · 54.0 MB of 120.0 MB · 8.1 MB/s · 8 s left".</summary>
+    Public Function ProgressText(what As String, done As Long, total As Long, bytesPerSecond As Double) As String
+        Dim t = $"Downloading {what}… "
+        If total <= 0 Then Return t & FormatBytes(done)
+        t &= $"{Math.Min(100, done * 100 \ total)}% · {FormatBytes(done)} of {FormatBytes(total)}"
+        If bytesPerSecond > 1024 Then
+            t &= $" · {FormatBytes(CLng(bytesPerSecond))}/s"
+            Dim left = (total - done) / bytesPerSecond
+            If left >= 1 Then t &= " · " & If(left < 60, $"{CInt(left)} s left", If(left < 3600, $"{CInt(left / 60)} min left", $"{left / 3600:0.0} h left"))
+        End If
+        Return t
+    End Function
+
     Public Function FormatBytes(bytes As Long) As String
         If bytes < 1024 Then Return bytes & " B"
         If bytes < 1024L * 1024 Then Return (bytes / 1024.0).ToString("0.0") & " KB"

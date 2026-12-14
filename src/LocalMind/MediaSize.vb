@@ -35,6 +35,7 @@ Public Class MediaSize
             Dim lm = LinesRx.Match(t)
             If lm.Success Then m.Lines = If(lm.Groups(1).Success, CInt(lm.Groups(1).Value), If(lm.Groups(2).Value = "2", 1440, If(lm.Groups(2).Value = "4", 2160, 4320)))
         End If
+        m.KeepOriginal = KeepAsked(t)
         m.Seconds = Math.Min(Math.Max(0, m.Seconds), 20)
         m.Megapixels = Math.Min(Math.Max(0, m.Megapixels), 4)
         Return m
@@ -68,6 +69,43 @@ Public Class MediaSize
         Dim h = Math.Sqrt(Megapixels * 1_000_000 / aspect)
         Dim w = h * aspect
         Return (Snap(w), Snap(h))
+    End Function
+
+    ''' <summary>"keep the same resolution", "original size", "ίδια ανάλυση": an edited picture comes out at the input's exact size.</summary>
+    Public Property KeepOriginal As Boolean
+
+    Private Shared ReadOnly KeepRx As New Regex("\b(keep|same|original|unchanged|don'?t change( the)?)\s+(the\s+)?(same\s+|original\s+)?(resolution|size|dimensions?|aspect( ratio)?)\b|" &
+                                                "\b(same|original)\s+(resolution|size|dimensions?)\b|\bat (its|the) original (size|resolution)\b|" &
+                                                "(ίδια|ίδιο|αρχική|αρχικό|ιδια|ιδιο|αρχικη|αρχικο)\s+(ανάλυση|αναλυση|μέγεθος|μεγεθος|διαστάσεις|διαστασεις)|κράτα\w*\s+(την\s+|το\s+)?(ανάλυση|αναλυση|μέγεθος|μεγεθος)",
+                                                RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+
+    Public Shared Function KeepAsked(userText As String) As Boolean
+        Return Not String.IsNullOrEmpty(userText) AndAlso KeepRx.IsMatch(userText)
+    End Function
+
+    ''' <summary>
+    ''' The size to edit a picture of inW×inH at. Keep original: the input's own size (at most maxMp megapixels to make,
+    ''' the result is then scaled to the exact size). Otherwise the model's size (or the one asked for) in the input's shape,
+    ''' so an edited picture isn't squeezed into a square.
+    ''' </summary>
+    Public Function EditDims(inW As Integer, inH As Integer, modelW As Integer, modelH As Integer, Optional maxMp As Double = 2.4) As (W As Integer, H As Integer)
+        If inW <= 0 OrElse inH <= 0 Then Return Dims(modelW, modelH)
+        Dim aspect = inW / CDbl(inH)
+        If KeepOriginal Then
+            Dim scale = Math.Min(1.0, Math.Sqrt(maxMp * 1_000_000 / (CDbl(inW) * inH)))
+            Return (Snap16(inW * scale), Snap16(inH * scale))
+        End If
+        ' (the model's area, or the asked one, in the input's shape)
+        Dim area = If(Megapixels > 0, Megapixels * 1_000_000, CDbl(Math.Max(256, modelW)) * Math.Max(256, modelH))
+        If Lines > 0 AndAlso Megapixels <= 0 Then
+            Return If(aspect >= 1, (Snap(Lines * aspect), Snap(Lines)), (Snap(Lines), Snap(Lines / aspect)))
+        End If
+        Dim h = Math.Sqrt(area / aspect)
+        Return (Snap(h * aspect), Snap(h))
+    End Function
+
+    Private Shared Function Snap16(x As Double) As Integer
+        Return Math.Max(256, CInt(Math.Round(x / 16)) * 16)
     End Function
 
     Private Shared Function Snap(x As Double) As Integer

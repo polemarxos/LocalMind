@@ -1534,5 +1534,14 @@
 "refreshed {0}": "ανανεώθηκε {0}",
 "Blocked by a firewall — allow LocalMind.exe to connect to the internet": "Αποκλείστηκε από τείχος προστασίας — επιτρέψτε στο LocalMind.exe να συνδέεται στο internet",
 "No internet connection": "Δεν υπάρχει σύνδεση στο internet",
-"The server didn't answer — try again later": "Ο διακομιστής δεν απάντησε — δοκιμάστε ξανά αργότερα"
+"The server didn't answer — try again later": "Ο διακομιστής δεν απάντησε — δοκιμάστε ξανά αργότερα",
+"checking the internet connection…": "έλεγχος σύνδεσης στο internet…",
+"skipped — no internet connection": "παραλείφθηκε — δεν υπάρχει σύνδεση στο internet",
+"off (preview)": "ανενεργό (προεπισκόπηση)",
+"{0} installed — starting it…": "Το {0} εγκαταστάθηκε — ξεκινά…",
+"downloading the list of models…": "λήψη της λίστας μοντέλων…",
+"Opening LocalMind…": "Άνοιγμα του LocalMind…",
+"loading…": "φόρτωση…",
+"ready": "έτοιμο",
+"Interface": "Περιβάλλον"
 }

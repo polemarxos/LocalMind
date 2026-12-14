@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.26.77
+
+### New
+- **Start screen with every update.** LocalMind no longer opens before it has checked and installed its updates. The
+  start screen lists LocalMind, Chat, Pictures & video, Speech, FFmpeg, the model list and the interface, each with
+  what it is doing and its own progress bar ("Downloading sd master-1239… 45% · 54 MB of 120 MB · 8.1 MB/s · 8 s
+  left"), and a bar for the whole start. Without an internet connection the checks are skipped and LocalMind opens
+  at once. When an engine was updated, the Updates window with what changed opens once LocalMind is open. The
+  "Show the loading screen at start" setting is gone (it is always shown).
+- **Edits keep the picture's shape, and its size when asked.** An edited picture comes out in the shape of the one
+  edited (no longer squeezed into a square). Say "keep the same resolution" (or "original size", "ίδια ανάλυση")
+  and it comes out at exactly the original size; very large photos are made at about 2.4 MP and then scaled to it.
+- **16 GB setup, version 8.** Edits with Qwen-Image Edit 2511 and the Qwen_Snofs LoRA (instead of Noct Q V4), and
+  the recommended MiniMax H3 LoRAs (Motion Combat Reasoning, Motion Repair V2, SuperHuman) are downloaded and put on
+  the video profile at strength 1. Civitai mature content is off by default.
+
 ## 2.26.76
 
 ### Changed
