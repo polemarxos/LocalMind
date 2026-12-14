@@ -161,6 +161,44 @@ Public NotInheritable Class EngineHistory
         End Try
     End Function
 
+    ''' <summary>
+    ''' By hand (Updates window → "↩ previous version"): the previous build, which worked here, goes back in place, also
+    ''' when the new one works but is worse (slower, different results). The new version isn't installed again; the next
+    ''' newer one is. False when there is no previous build that worked.
+    ''' </summary>
+    Public Shared Function GoBack(dir As String, name As String) As Boolean
+        Dim prev = PrevDir(dir)
+        If String.IsNullOrEmpty(dir) OrElse Not Directory.Exists(dir) OrElse Not Directory.Exists(prev) OrElse Not Works(prev) Then Return False
+        Try
+            Dim newTag = Version(dir)
+            Dim bad = BadDir(dir)
+            If Directory.Exists(bad) Then Directory.Delete(bad, True)
+            Directory.Move(dir, bad)
+            Directory.Move(prev, dir)
+            If Not String.IsNullOrEmpty(newTag) Then
+                Dim list = AppCore.Settings.BadEngineVersions
+                If list Is Nothing Then
+                    list = New Collections.Generic.List(Of String)()
+                    AppCore.Settings.BadEngineVersions = list
+                End If
+                If Not list.Contains(Key(name, newTag)) Then list.Add(Key(name, newTag))
+                While list.Count > 20
+                    list.RemoveAt(0)
+                End While
+                AppCore.SaveSettings()
+            End If
+            UpdateHistory.Add($"{name}: {newTag} → {Version(dir)} (went back by hand)")
+            Return True
+        Catch
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>There is a previous build that worked here, to go back to by hand.</summary>
+    Public Shared Function HasPrevious(dir As String) As Boolean
+        Return Not String.IsNullOrEmpty(dir) AndAlso Directory.Exists(dir) AndAlso Works(PrevDir(dir))
+    End Function
+
     ''' <summary>The previous build failed as well: the new one goes back in place and is not counted as failed.</summary>
     Public Shared Sub UndoRollBack(dir As String, name As String)
         Try

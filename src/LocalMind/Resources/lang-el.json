@@ -1543,5 +1543,11 @@
 "Opening LocalMind…": "Άνοιγμα του LocalMind…",
 "loading…": "φόρτωση…",
 "ready": "έτοιμο",
-"Interface": "Περιβάλλον"
+"Interface": "Περιβάλλον",
+"previous version": "προηγούμενη έκδοση",
+"Previous version": "Προηγούμενη έκδοση",
+"went back": "επέστρεψε",
+"Go back to {0}?{2}{2}{1} will not be installed again; the next newer version will be.": "Επιστροφή στο {0};{2}{2}Το {1} δεν θα εγκατασταθεί ξανά· θα εγκατασταθεί η επόμενη νεότερη έκδοση.",
+"The AI is working right now. Try again when it has finished.": "Το AI δουλεύει αυτή τη στιγμή. Δοκιμάστε ξανά όταν τελειώσει.",
+"Couldn't go back: the engine's files are in use. Close LocalMind's other windows and try again.": "Δεν ήταν δυνατή η επιστροφή: τα αρχεία της μηχανής χρησιμοποιούνται. Κλείστε τα άλλα παράθυρα του LocalMind και δοκιμάστε ξανά."
 }

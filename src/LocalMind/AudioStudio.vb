@@ -366,6 +366,17 @@ Public Module AudioStudio
             End Try
             Dim code = _proc.ExitCode
             _proc = Nothing
+            ' (kept for Help → Diagnostics: a song that suddenly takes much longer shows why)
+            Try
+                Dim lines = log.ToString().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Select(Function(l) l.TrimEnd()).
+                                Where(Function(l) Not l.Contains("|#") AndAlso Not l.Contains("|=")).ToList()
+                File.WriteAllText(Path.Combine(AppPaths.Roaming, "audio-last-job.log"),
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} · {m.Name} · {If(m.IsMusic, $"song of {req.Seconds} s", "speech")} · took {CInt(clock.Elapsed.TotalMinutes)}:{clock.Elapsed.Seconds:00} · exit {code}" & vbLf &
+                    "Engine: " & exe & "  (" & AppCore.Engine.InstalledVersion(AppCore.Engine.EffectiveVariant) & ")" & vbLf &
+                    "Command: " & a.ToString() & vbLf & "--" & vbLf &
+                    String.Join(vbLf, lines.Take(80).Concat({"…"}).Concat(lines.Skip(Math.Max(80, lines.Count - 60)))))
+            Catch
+            End Try
             If code <> 0 OrElse Not File.Exists(out) Then
                 Dim tail = String.Join(Environment.NewLine, log.ToString().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Reverse().Take(12).Reverse())
                 Dim hint = ""

@@ -223,6 +223,15 @@ Module HarnessMain
             Dim pd = plain.EditDims(1920, 1080, 1024, 1024)
             Check(Not plain.KeepOriginal AndAlso Math.Abs(pd.W / CDbl(pd.H) - 16 / 9.0) < 0.05 AndAlso Math.Abs(pd.W * pd.H - 1024 * 1024) < 120_000, "an edit keeps the input's shape at the model's size", $"{pd.W}x{pd.H}")
             Check(MediaSize.KeepAsked("κράτα την ίδια ανάλυση") AndAlso MediaSize.KeepAsked("at its original size") AndAlso Not MediaSize.KeepAsked("a big castle"), "keep-size words (English, Greek)")
+            ' ↩ going back to an engine's previous version by hand
+            Dim gbRoot = Path.Combine(Path.GetTempPath(), "lm-goback-" & Guid.NewGuid().ToString("N"))
+            Dim gbDir = Path.Combine(gbRoot, "cuda13")
+            Directory.CreateDirectory(gbDir) : Directory.CreateDirectory(gbDir & ".prev")
+            File.WriteAllText(Path.Combine(gbDir, "version.txt"), "b2") : File.WriteAllText(Path.Combine(gbDir, "works.txt"), "")
+            File.WriteAllText(Path.Combine(gbDir & ".prev", "version.txt"), "b1") : File.WriteAllText(Path.Combine(gbDir & ".prev", "works.txt"), "")
+            Dim wentBack = EngineHistory.GoBack(gbDir, "llama/test")
+            Check(wentBack AndAlso EngineHistory.Version(gbDir) = "b1" AndAlso EngineHistory.IsBad("llama/test", "b2"), "going back by hand: b1 in place, b2 not installed again")
+            Try : Directory.Delete(gbRoot, True) : Catch : End Try
             ' 📅 how long ago an engine version came out
             Check(EngineChanges.Age(DateTime.Now) = "today" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-1)) = "yesterday" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-3)) = "3 days ago",
                   "release age: today / yesterday / 3 days ago")

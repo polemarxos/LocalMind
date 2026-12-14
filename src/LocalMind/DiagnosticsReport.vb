@@ -57,6 +57,37 @@ Public NotInheritable Class DiagnosticsReport
             sb.AppendLine("  (could not read: " & ex.Message & ")")
         End Try
 
+        ' 🎵 the last song / speech job: model, how long it took, the engine's settings and its last lines
+        Section(sb, "Last song/voice job")
+        Try
+            Dim af = Path.Combine(AppPaths.Roaming, "audio-last-job.log")
+            If Not File.Exists(af) Then
+                sb.AppendLine("  (none yet)")
+            Else
+                Dim all = File.ReadAllLines(af).Select(Function(l) l.TrimEnd()).Where(Function(l) l.Trim() <> "").ToList()
+                For Each l In all.Take(4)
+                    sb.AppendLine("  " & If(l.Length > 1500, l.Substring(0, 1500) & "…", l))
+                Next
+                Dim body = all.Skip(4).ToList()
+                Dim keep = body.Where(Function(l) l.Contains("[W]") OrElse l.Contains("[E]") OrElse l.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+                                                   l.IndexOf("offload", StringComparison.OrdinalIgnoreCase) >= 0 OrElse l.IndexOf("CUDA", StringComparison.Ordinal) >= 0 OrElse
+                                                   l.IndexOf("t/s", StringComparison.Ordinal) >= 0 OrElse l.IndexOf("tokens per second", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+                                                   l.IndexOf("n_ctx", StringComparison.Ordinal) >= 0 OrElse l.IndexOf("flash", StringComparison.OrdinalIgnoreCase) >= 0).Distinct().ToList()
+                If keep.Count > 0 Then
+                    sb.AppendLine("  Engine lines:")
+                    For Each l In keep.Skip(Math.Max(0, keep.Count - 30))
+                        sb.AppendLine("    " & l.Trim())
+                    Next
+                End If
+                sb.AppendLine("  End:")
+                For Each l In body.Skip(Math.Max(0, body.Count - 15))
+                    sb.AppendLine("    " & l.Trim())
+                Next
+            End If
+        Catch ex As Exception
+            sb.AppendLine("  (could not read: " & ex.Message & ")")
+        End Try
+
         Section(sb, "PC")
         Try
             Dim hw = HardwareInfo.Current()

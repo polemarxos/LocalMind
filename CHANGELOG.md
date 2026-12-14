@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.26.79
+
+### New
+- **↩ Previous engine version, by hand.** In the Updates window, the chat engine (llama.cpp — it also makes songs
+  and speech) and the picture & video engine get a "↩ previous version" link when the version before the current
+  one worked on this PC. It puts that version back, for a new one that works but is worse (slower songs, different
+  results); the new version isn't installed again, the next newer one is.
+- **Last song/voice job in Diagnostics.** Model, song length, how long it took, the engine version and settings,
+  and the engine's last lines — to see why a song suddenly takes much longer.
+
 ## 2.26.78
 
 ### Changed

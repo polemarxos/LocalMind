@@ -566,6 +566,11 @@ Public Module MediaStudio
         Return ExternalTools.RepairIfBrokenAsync(EnginePackage(), progress, ct)
     End Function
 
+    ''' <summary>The folder of the picture/video engine in use (for going back to its previous version).</summary>
+    Public Function EngineDir() As String
+        Return ExternalTools.ToolDir(EnginePackage())
+    End Function
+
     Private Function EnginePackage(Optional allowCuda13 As Boolean = True) As ExternalTools.ToolPackage
         Dim v = AppCore.Engine.EffectiveVariant
         ' CUDA 13: stable-diffusion.cpp publishes CUDA 12 builds only, so LocalMind builds its own (engines-cuda13 release).

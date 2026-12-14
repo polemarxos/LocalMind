@@ -33,7 +33,7 @@ Public Class UpdatesForm
     Private Class Row
         Public Icon As Label
         Public Detail As Label
-        Public LinkCell As Panel
+        Public LinkCell As FlowLayoutPanel
         Public State As StepState = StepState.Waiting
     End Class
 
@@ -51,7 +51,7 @@ Public Class UpdatesForm
 
     Public Sub New()
         Text = Localizer.T("Updates")
-        Size = New Size(840, 480)
+        Size = New Size(920, 480)
         MinimumSize = New Size(640, 380)
         StartPosition = FormStartPosition.Manual
         ShowInTaskbar = False
@@ -77,7 +77,7 @@ Public Class UpdatesForm
             Dim detail = Theme.MakeLabel(Localizer.T("waiting"), dim_:=True)
             detail.Margin = New Padding(0, 7, 8, 5)
             detail.MaximumSize = New Size(330, 0)
-            Dim cell As New Panel() With {.AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .Margin = New Padding(0, 4, 0, 0)}
+            Dim cell As New FlowLayoutPanel() With {.AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False, .Margin = New Padding(0, 4, 0, 0)}
             grid.Controls.AddRange({icon, name, detail, cell})
             _rows(k) = New Row With {.Icon = icon, .Detail = detail, .LinkCell = cell}
         Next
@@ -191,6 +191,20 @@ Public Class UpdatesForm
             row.LinkCell.Controls.Clear()
             row.LinkCell.Controls.Add(Link(Localizer.T("changelog ↗"), kv.Value))
         Next
+        ' ↩ an engine with a previous version that worked here: it can be put back by hand (a new one that works
+        ' but is worse — slower songs, different pictures)
+        For Each k In {"llama", "sd"}
+            Dim row As Row = Nothing
+            If Not _rows.TryGetValue(k, row) Then Continue For
+            Dim info = PreviousOf(k)
+            If info.Dir Is Nothing OrElse Not EngineHistory.HasPrevious(info.Dir) Then Continue For
+            Dim prevVer = Strip(EngineHistory.Version(EngineHistory.PrevDir(info.Dir)))
+            Dim key = k
+            Dim back As LinkLabel = Nothing
+            back = Link("↩ " & Localizer.T("previous version"), Nothing)
+            AddHandler back.LinkClicked, Async Sub() Await GoBackAsync(key, info.Dir, info.Name, prevVer, back)
+            row.LinkCell.Controls.Add(back)
+        Next
 
         _t.SuspendLayout()
         _t.Controls.Remove(_note)
@@ -244,10 +258,55 @@ Public Class UpdatesForm
         End Using
     End Sub
 
+    Private Shared Function Strip(v As String) As String
+        Return If(v, "").Replace("✓", "").Trim()
+    End Function
+
+    ''' <summary>An engine's folder and its name in the version history (llama/cuda13, sd/cuda13).</summary>
+    Private Shared Function PreviousOf(key As String) As (Dir As String, Name As String)
+        Try
+            Select Case key
+                Case "llama"
+                    Return (AppCore.Engine.VariantDir(), "llama/" & AppCore.Engine.EffectiveVariant)
+                Case "sd"
+                    Dim d = MediaStudio.EngineDir()
+                    Return (d, "sd/" & IO.Path.GetFileName(d))
+            End Select
+        Catch
+        End Try
+        Return (Nothing, Nothing)
+    End Function
+
+    ''' <summary>↩ Puts the engine's previous version back (asks first; not while it is working).</summary>
+    Private Async Function GoBackAsync(key As String, dir As String, name As String, prevVer As String, link As LinkLabel) As Task
+        Dim cur = Strip(EngineHistory.Version(dir))
+        If MessageBox.Show(Me, String.Format(Localizer.T("Go back to {0}?{2}{2}{1} will not be installed again; the next newer version will be."), prevVer, cur, Environment.NewLine),
+                           Localizer.T("Previous version"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) <> DialogResult.OK Then Return
+        If MediaStudio.IsBusy OrElse AudioStudio.IsBusy OrElse AppCore.Engine.ActiveRequests > 0 Then
+            MessageBox.Show(Me, Localizer.T("The AI is working right now. Try again when it has finished."), Localizer.T("Previous version"), MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+        link.Enabled = False
+        ' (the chat engine is stopped first: its files are in use while it runs; it starts again with the next message)
+        If key = "llama" Then
+            Try
+                Await AppCore.Engine.StopAsync()
+            Catch
+            End Try
+        End If
+        If EngineHistory.GoBack(dir, name) Then
+            SetStep(key, StepState.Updated, cur & "  →  " & prevVer & "  ·  " & Localizer.T("went back"))
+            link.Text = "✓ " & Localizer.T("went back")
+        Else
+            link.Enabled = True
+            MessageBox.Show(Me, Localizer.T("Couldn't go back: the engine's files are in use. Close LocalMind's other windows and try again."), Localizer.T("Previous version"), MessageBoxButtons.OK, MessageBoxIcon.Warning)
+        End If
+    End Function
+
     Private Shared Function Link(text As String, url As String) As LinkLabel
         Dim l As New LinkLabel() With {.Text = text, .AutoSize = True, .UseMnemonic = False, .LinkColor = Theme.CAccent, .ActiveLinkColor = Theme.CAccentHover,
-                                       .Margin = New Padding(0), .Location = New Point(0, 3)}
-        AddHandler l.LinkClicked, Sub() ModelManagerForm.OpenUrl(url)
+                                       .Margin = New Padding(0, 0, 14, 0)}
+        If url IsNot Nothing Then AddHandler l.LinkClicked, Sub() ModelManagerForm.OpenUrl(url)
         Return l
     End Function
 End Class
