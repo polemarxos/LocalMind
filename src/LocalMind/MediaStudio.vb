@@ -1127,7 +1127,11 @@ Public Module MediaStudio
             End If
             Dim offloading = Not keepOnCard OrElse req.SafeMemory > 0
             If offloading Then
-                a.Append(If(lowRam AndAlso Not _diskParamsFailed, "--params-backend disk ", "--offload-to-cpu "))
+                ' ⬛ with LoRAs the weights are not read from the disk: the engine then turns videos black now and then
+                '  (MiniMax H3 8-bit + LoRAs, Dec 2026 — the same job with the weights in RAM is fine)
+                Dim withLoras = tags.Length > 0
+                If lowRam AndAlso withLoras Then progress?.Invoke(0, Localizer.T("LoRAs in use: the model waits in RAM instead of on the disk this time"))
+                a.Append(If(lowRam AndAlso Not withLoras AndAlso Not _diskParamsFailed, "--params-backend disk ", "--offload-to-cpu "))
             End If
             ' (weights outside the card: read through the file, so parts larger than the free RAM come from the disk as
             '  needed; weights on the card: read once and not kept mapped, so the file doesn't stay in RAM)

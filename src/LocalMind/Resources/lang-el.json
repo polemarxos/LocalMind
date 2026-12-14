@@ -1556,5 +1556,6 @@
 "Save {0} file(s) as a ZIP": "Αποθήκευση {0} αρχείων ως ZIP",
 "Saved {0} file(s): {1}": "Αποθηκεύτηκαν {0} αρχεία: {1}",
 "Save files": "Αποθήκευση αρχείων",
-"pictures & video {0}, chat {1}": "εικόνες & βίντεο {0}, συνομιλία {1}"
+"pictures & video {0}, chat {1}": "εικόνες & βίντεο {0}, συνομιλία {1}",
+"LoRAs in use: the model waits in RAM instead of on the disk this time": "Χρησιμοποιούνται LoRA: το μοντέλο περιμένει αυτή τη φορά στη μνήμη RAM αντί για τον δίσκο"
 }

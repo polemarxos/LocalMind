@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.87
+
+### Fixed
+- **Black videos with LoRAs and "Reduce system RAM usage".** With the model's weights read from the disk
+  (--params-backend disk), the engine now and then made black videos when LoRAs were used. When a job uses LoRAs,
+  the weights now wait in RAM instead (as with the setting off), which works; jobs without LoRAs still read them from
+  the disk.
+
 ## 2.26.86
 
 ### Fixed
