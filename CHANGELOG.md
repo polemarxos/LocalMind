@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.83
+
+### Fixed
+- **Song progress for YuE2.** The engine reports "frames generated: 4167" with no total, so the progress stayed at
+  2%. LocalMind now remembers how many frames the last song of the same length had with that model and shows
+  "Composing… 4167 / ~4305 frames" with the percentage from it; for the very first song the time estimate is used,
+  and a song length you ask for gives the total right away.
+
 ## 2.26.82
 
 ### New

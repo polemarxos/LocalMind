@@ -384,6 +384,14 @@ Public Module AudioStudio
                              ' (whole minutes: rounding showed 1:29 → 2:30 → 2:00, the time jumping back)
                              progress?.Invoke(p, $"{t} · {CInt(Math.Floor(clock.Elapsed.TotalMinutes))}:{clock.Elapsed.Seconds:00}")
                          End Sub
+            ' (no counter from the engine: the progress is estimated from how long this model took last time)
+            Dim speedKey = m.Id & "|" & If(m.IsMusic, req.Seconds.ToString(), "speech")
+            Dim expected = If(m.IsMusic, ExpectedSeconds(speedKey), 0)
+            ' (frames of the last song of this length; a length asked for is its frames, 25 a second, as passed with -n)
+            Dim expectedFrames = If(m.IsMusic, ExpectedSeconds("frames|" & speedKey), 0)
+            If expectedFrames <= 0 AndAlso m.IsMusic AndAlso req.Seconds > 0 Then expectedFrames = req.Seconds * 25
+            Dim genRx As New Regex("frames generated:\s*(\d+)", RegexOptions.IgnoreCase)
+            Dim framesSeen = 0.0
             Dim stage = 0, shownPct = 0
             Dim stageTotal = 0.0
             Dim stageTotals As New HashSet(Of Double)()
@@ -394,6 +402,24 @@ Public Module AudioStudio
                              SyncLock log
                                  log.AppendLine(line)
                              End SyncLock
+                             ' (YuE2 and other llama-tts songs: "frames generated: 4167, speed: 173 frames/s" with no total — the
+                             '  total is the song's length, or the frames of the last song of this length with this model)
+                             Dim gm = genRx.Match(line)
+                             If gm.Success Then
+                                 IsLoading = False
+                                 Dim done = CDbl(gm.Groups(1).Value)
+                                 framesSeen = done
+                                 Dim frameTotal = If(expectedFrames > 0, expectedFrames, 0.0)
+                                 If frameTotal > 0 Then
+                                     shownPct = Math.Max(shownPct, CInt(Math.Min(95, done * 95 / frameTotal)))
+                                     report(shownPct, $"{If(m.IsMusic, "Composing", "Speaking")}… {CInt(done)} / ~{CInt(frameTotal)} frames")
+                                 ElseIf expected <= 0 Then
+                                     report(Math.Max(shownPct, 2), $"{If(m.IsMusic, "Composing", "Speaking")}… {CInt(done)} frames")
+                                 End If
+                                 ' (with a total the frames show the progress; without one, the time estimate goes on)
+                                 If frameTotal > 0 Then stageTotals.Add(-1)
+                                 Return
+                             End If
                              Dim mm = frameRx.Match(line)
                              ' (a progress bar such as "|=====>   | 300/1500 - 12.3it/s" counts too)
                              If Not mm.Success Then mm = barRx.Match(line)
@@ -430,9 +456,6 @@ Public Module AudioStudio
             Dim readers = {ReadPiecesAsync(_proc.StandardOutput, onLine), ReadPiecesAsync(_proc.StandardError, onLine)}
             report(2, If(m.IsMusic, "Composing…", "Speaking…"))
             Dim beatStop As New CancellationTokenSource()
-            ' (no counter from the engine: the progress is estimated from how long this model took last time)
-            Dim speedKey = m.Id & "|" & If(m.IsMusic, req.Seconds.ToString(), "speech")
-            Dim expected = If(m.IsMusic, ExpectedSeconds(speedKey), 0)
             Dim beat = Task.Run(Async Function()
                                     While Not beatStop.IsCancellationRequested
                                         Try : Await Task.Delay(1000, beatStop.Token) : Catch : Exit While : End Try
@@ -469,7 +492,13 @@ Public Module AudioStudio
                     String.Join(vbLf, lines.Take(80).Concat({"…"}).Concat(lines.Skip(Math.Max(80, lines.Count - 60)))))
             Catch
             End Try
-            If code = 0 AndAlso File.Exists(out) AndAlso m.IsMusic Then RememberSeconds(speedKey, clock.Elapsed.TotalSeconds)
+            If code = 0 AndAlso File.Exists(out) AndAlso m.IsMusic Then
+                RememberSeconds(speedKey, clock.Elapsed.TotalSeconds)
+                ' ("generated 4305 frames": the total for the next song of this length)
+                Dim fm = Regex.Match(log.ToString(), "generated\s+(\d+)\s+frames", RegexOptions.IgnoreCase)
+                Dim frames = If(fm.Success, CDbl(fm.Groups(1).Value), framesSeen)
+                If frames > 0 Then RememberSeconds("frames|" & speedKey, frames)
+            End If
             If code <> 0 OrElse Not File.Exists(out) Then
                 Dim tail = String.Join(Environment.NewLine, log.ToString().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Reverse().Take(12).Reverse())
                 Dim hint = ""
