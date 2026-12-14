@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.82
+
+### New
+- **📦 Save files (ZIP).** Under every answer with code there is a "Save files (ZIP)" button: all its code blocks
+  are saved as files in one ZIP, named by the path written before each one ("`src/main.py`", "**index.html**",
+  "```js title=app.js") with their folders, else file1.py, file2.js… by language. When you ask for an app, a
+  program, a website or a script, the AI is told to write every file complete, each in its own block with its path.
+
 ## 2.26.81
 
 ### Fixed

@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Linq
 Imports System.Threading
@@ -57,8 +57,18 @@ Public Module AppCore
     ''' </summary>
     Public Function BuildPayload(session As ChatSession, persona As Persona) As List(Of ChatMessage)
         Dim payload As New List(Of ChatMessage)
-        If persona IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(persona.SystemPrompt) Then
-            payload.Add(New ChatMessage With {.Role = "system", .Content = persona.SystemPrompt})
+        Dim sysText = If(persona IsNot Nothing, persona.SystemPrompt, "")
+        ' 📦 asked for an app, a program, a site or a script: each file in its own code block with its path before it,
+        '  so "Save files (ZIP)" under the answer gets them all, with their names and folders
+        Dim lastAsk = session.Messages.LastOrDefault(Function(m) m.Role = "user")?.Content
+        If CodeFiles.AsksForCode(lastAsk) Then
+            sysText = If(String.IsNullOrWhiteSpace(sysText), "", sysText & vbLf & vbLf) &
+                      "When your answer has the files of a program, app, website or script, write every file complete, each in its own " &
+                      "fenced code block, with the file's path on its own line just before it, like `src/main.py`. The user can save " &
+                      "all the files of your answer as one ZIP."
+        End If
+        If Not String.IsNullOrWhiteSpace(sysText) Then
+            payload.Add(New ChatMessage With {.Role = "system", .Content = sysText})
         End If
 
         Dim limit = Math.Max(2, Settings.HistoryMessages)

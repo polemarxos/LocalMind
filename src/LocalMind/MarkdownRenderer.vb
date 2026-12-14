@@ -592,6 +592,12 @@ Public Module MarkdownRenderer
         } catch (e) {}
       };
       m.appendChild(r);
+      // 📦 an answer with code: all its files in one ZIP
+      if (b.querySelector('pre')) {
+        var zb = document.createElement('button'); zb.textContent = tr('📦 Save files (ZIP)'); zb.title = tr('Save every code block of this answer as files, in one ZIP');
+        zb.onclick = function () { try { window.chrome.webview.postMessage({ type: 'zipfiles', index: msgIndex(document.getElementById(id)) }); } catch (e) {} };
+        m.appendChild(zb);
+      }
       var ex = document.createElement('button'); ex.textContent = tr('💾 Export'); ex.title = tr('Save this answer as PDF, Word, Excel, LibreOffice…');
       ex.onclick = function () { try { window.chrome.webview.postMessage({ type: 'exportmsg', index: msgIndex(document.getElementById(id)) }); } catch (e) {} };
       m.appendChild(ex);

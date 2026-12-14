@@ -175,6 +175,40 @@ Partial Class MainForm
         End Try
     End Sub
 
+    ''' <summary>📦 Every code block of an answer as files (named by the paths written before them), in one ZIP.</summary>
+    Private Async Sub SaveAnswerFiles(displayIndex As Integer)
+        If _session Is Nothing OrElse displayIndex < 0 Then Return
+        Dim n = -1, pos = -1
+        For k = 0 To _session.Messages.Count - 1
+            Dim role = _session.Messages(k).Role
+            If role = "user" OrElse role = "assistant" Then
+                n += 1
+                If n = displayIndex Then pos = k : Exit For
+            End If
+        Next
+        If pos < 0 OrElse _session.Messages(pos).Role <> "assistant" Then Return
+        Dim files = CodeFiles.FromAnswer(_session.Messages(pos).Content)
+        If files.Count = 0 Then
+            Await Toast(Localizer.T("This answer has no code to save."), True)
+            Return
+        End If
+        ' (named after the question: "make me a snake game in python" → make-me-a-snake-game.zip)
+        Dim question = If(_session.Messages.Take(pos).LastOrDefault(Function(m) m.Role = "user")?.Content, "files")
+        Dim baseName = System.Text.RegularExpressions.Regex.Replace(question.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(), "[^\p{L}\p{N}]+", "-").Trim("-"c).ToLowerInvariant()
+        If baseName.Length > 40 Then baseName = baseName.Substring(0, 40).TrimEnd("-"c)
+        Using dlg As New SaveFileDialog() With {.Filter = "ZIP|*.zip", .FileName = If(baseName = "", "files", baseName) & ".zip",
+                                                .Title = String.Format(Localizer.T("Save {0} file(s) as a ZIP"), files.Count)}
+            If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
+            Try
+                CodeFiles.SaveZip(files, dlg.FileName)
+                Await Toast("📦 " & String.Format(Localizer.T("Saved {0} file(s): {1}"), files.Count, String.Join(", ", files.Select(Function(f) f.Path).Take(6))) &
+                            If(files.Count > 6, ", …", ""))
+            Catch ex As Exception
+                Localizer.Box(Me, ex.Message, Localizer.T("Save files"), MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
+        End Using
+    End Sub
+
     Private Function Toast(text As String, Optional warn As Boolean = False, Optional ms As Integer = -1) As Task(Of String)
         Return Js($"toast({Newtonsoft.Json.JsonConvert.SerializeObject(text)}, {If(warn, "true", "false")}{If(ms >= 0, ", " & ms, "")});")
     End Function

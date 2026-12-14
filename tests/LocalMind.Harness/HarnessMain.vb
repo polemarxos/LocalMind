@@ -232,6 +232,20 @@ Module HarnessMain
             Dim wentBack = EngineHistory.GoBack(gbDir, "llama/test")
             Check(wentBack AndAlso EngineHistory.Version(gbDir) = "b1" AndAlso EngineHistory.IsBad("llama/test", "b2"), "going back by hand: b1 in place, b2 not installed again")
             Try : Directory.Delete(gbRoot, True) : Catch : End Try
+            ' 📦 the files of an answer, by the paths written before them
+            Dim answer = "Here is the app." & vbLf & vbLf & "`src/main.py`" & vbLf & "```python" & vbLf & "print('hi')" & vbLf & "```" & vbLf & vbLf &
+                         "**index.html**" & vbLf & "```html" & vbLf & "<p>x</p>" & vbLf & "```" & vbLf & vbLf &
+                         "```js title=""static/app.js""" & vbLf & "alert(1)" & vbLf & "```" & vbLf & vbLf & "Run it with:" & vbLf & "```bash" & vbLf & "python src/main.py" & vbLf & "```"
+            Dim cf = CodeFiles.FromAnswer(answer)
+            Check(String.Join(",", cf.Select(Function(f) f.Path)) = "src/main.py,index.html,static/app.js,file1.sh" AndAlso cf(0).Text = "print('hi')",
+                  "answer files: named by the line before / the fence, else by language", String.Join(",", cf.Select(Function(f) f.Path)))
+            Dim zp = Path.Combine(Path.GetTempPath(), "lm-files-" & Guid.NewGuid().ToString("N") & ".zip")
+            CodeFiles.SaveZip(cf, zp)
+            Using z = IO.Compression.ZipFile.OpenRead(zp)
+                Check(z.Entries.Count = 4 AndAlso z.Entries.Any(Function(e) e.FullName = "src/main.py"), "the ZIP keeps the folders")
+            End Using
+            File.Delete(zp)
+            Check(CodeFiles.AsksForCode("make me a snake game in python") AndAlso CodeFiles.AsksForCode("φτιάξε μου μια εφαρμογή") AndAlso Not CodeFiles.AsksForCode("how are you?"), "asks for code")
             ' 📅 how long ago an engine version came out
             Check(EngineChanges.Age(DateTime.Now) = "today" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-1)) = "yesterday" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-3)) = "3 days ago",
                   "release age: today / yesterday / 3 days ago")

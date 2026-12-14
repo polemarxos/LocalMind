@@ -813,6 +813,12 @@ Public Class MainForm
                 StartEdit(idx, txt)
                 Return
             End If
+            If obj("type")?.ToString() = "zipfiles" Then
+                Dim zi As Integer = -1
+                Integer.TryParse(If(obj("index")?.ToString(), ""), zi)
+                SaveAnswerFiles(zi)
+                Return
+            End If
             If obj("type")?.ToString() = "exportmsg" Then
                 Dim ei As Integer = -1
                 Integer.TryParse(If(obj("index")?.ToString(), ""), ei)

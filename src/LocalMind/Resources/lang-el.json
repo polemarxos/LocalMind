@@ -1549,5 +1549,11 @@
 "went back": "επέστρεψε",
 "Go back to {0}?{2}{2}{1} will not be installed again; the next newer version will be.": "Επιστροφή στο {0};{2}{2}Το {1} δεν θα εγκατασταθεί ξανά· θα εγκατασταθεί η επόμενη νεότερη έκδοση.",
 "The AI is working right now. Try again when it has finished.": "Το AI δουλεύει αυτή τη στιγμή. Δοκιμάστε ξανά όταν τελειώσει.",
-"Couldn't go back: the engine's files are in use. Close LocalMind's other windows and try again.": "Δεν ήταν δυνατή η επιστροφή: τα αρχεία της μηχανής χρησιμοποιούνται. Κλείστε τα άλλα παράθυρα του LocalMind και δοκιμάστε ξανά."
+"Couldn't go back: the engine's files are in use. Close LocalMind's other windows and try again.": "Δεν ήταν δυνατή η επιστροφή: τα αρχεία της μηχανής χρησιμοποιούνται. Κλείστε τα άλλα παράθυρα του LocalMind και δοκιμάστε ξανά.",
+"📦 Save files (ZIP)": "📦 Αποθήκευση αρχείων (ZIP)",
+"Save every code block of this answer as files, in one ZIP": "Αποθήκευση κάθε κώδικα αυτής της απάντησης ως αρχεία, σε ένα ZIP",
+"This answer has no code to save.": "Αυτή η απάντηση δεν έχει κώδικα για αποθήκευση.",
+"Save {0} file(s) as a ZIP": "Αποθήκευση {0} αρχείων ως ZIP",
+"Saved {0} file(s): {1}": "Αποθηκεύτηκαν {0} αρχεία: {1}",
+"Save files": "Αποθήκευση αρχείων"
 }
