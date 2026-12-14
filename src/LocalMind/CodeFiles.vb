@@ -49,6 +49,7 @@ Public Module CodeFiles
         If String.IsNullOrEmpty(markdown) Then Return result
         Dim used As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Dim counter = 0
+        Dim unnamed As New List(Of Integer)()
         For Each m As Match In FenceRx.Matches(markdown)
             Dim info = m.Groups("info").Value.Trim()
             Dim body = m.Groups("body").Value
@@ -70,8 +71,11 @@ Public Module CodeFiles
                     If l.Trim() <> "" Then Exit For
                 Next
             End If
-            ' 3. by its language
+            ' 3. by its language — not a command to type ("dotnet run", "pip install …"): those are left out
             If name Is Nothing Then
+                Dim shellLang = lang Is Nothing OrElse Regex.IsMatch(lang, "^(bash|sh|shell|zsh|console|terminal|cmd|bat|powershell|ps1?|pwsh|text|txt|plaintext)$", RegexOptions.IgnoreCase)
+                If shellLang AndAlso body.Trim().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Length <= 5 Then Continue For
+                unnamed.Add(result.Count)
                 counter += 1
                 Dim e As String = Nothing
                 If lang Is Nothing OrElse Not Ext.TryGetValue(lang, e) Then e = "txt"
@@ -87,6 +91,12 @@ Public Module CodeFiles
             End If
             used.Add(name)
         Next
+        ' (an answer that names its files: a block without a name is an example or a command, not one of them)
+        If unnamed.Count < result.Count AndAlso unnamed.Count > 0 Then
+            For Each i In unnamed.OrderByDescending(Function(x) x)
+                result.RemoveAt(i)
+            Next
+        End If
         Return result
     End Function
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.84
+
+### Fixed
+- **Save files (ZIP): no more file1.txt with "dotnet run".** Commands to type (a few lines in a shell block or a
+  block without a language, like "dotnet run" or "pip install …") are left out, and when an answer names its files,
+  blocks without a name (examples, commands) are no longer added as file1, file2….
+
 ## 2.26.83
 
 ### Fixed
