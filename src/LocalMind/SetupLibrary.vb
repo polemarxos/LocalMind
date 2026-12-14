@@ -240,7 +240,7 @@ Public Module SetupLibrary
         "ContextSize", "AutoContext", "MinAutoContext", "GpuLayers", "ParallelSlots", "KvCacheType", "ExtraEngineArgs", "UnloadAfterIdleMinutes",
         "ImageGpuSharing", "ImproveImagePrompt", "EnableImages", "EnableAudio", "MediaFast", "LowRamMode", "AgentTools",
         "ShowNsfw", "OnlyFitGpu", "UseDocuments", "UseWeb", "WebSearchProvider", "WebPagesToRead", "VoiceModel", "VoiceLanguage",
-        "ReadAloudModel", "ReadAloudVoice", "AutoReadAnswers", "SpeedUpMode", "DownloadSpeedUpFiles", "CivitaiRed"}
+        "ReadAloudModel", "ReadAloudVoice", "SpeedUpMode", "DownloadSpeedUpFiles", "CivitaiRed"}
 
     Public Function ExportSettings() As JObject
         Dim all = JObject.FromObject(AppCore.Settings)

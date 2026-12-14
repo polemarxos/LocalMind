@@ -831,16 +831,8 @@ Public Class MainForm
                 DeleteMessage(di)
                 Return
             End If
-            If obj("type")?.ToString() = "readaloud" Then
-                ReadAnswerAloud(obj("text")?.ToString())
-                Return
-            End If
             If obj("type")?.ToString() = "stopspeak" Then
                 Voice.StopSpeaking()
-                Return
-            End If
-            If obj("type")?.ToString() = "speak" Then
-                SpeakAnswer(obj("text")?.ToString())
                 Return
             End If
             If obj("type")?.ToString() = "copy" Then
@@ -1118,7 +1110,6 @@ Public Class MainForm
             JobTimes.Record("chat:" & _session.Model, result.EngineTokensPerSecond, If(result.PromptTokensPerSecond > 0, $"{result.PromptTokensPerSecond:0}", ""))
         End If
         SetStatus("Done")
-        If Settings.AutoReadAnswers AndAlso result IsNot Nothing AndAlso Not Voice.IsSpeaking AndAlso Not _inVoiceChat Then SpeakAnswer(assistantText)
     End Function
 
     ''' <summary>🪜 Shows the steps of a message that asks for several things; Nothing = cancelled.</summary>

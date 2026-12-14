@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.26.85
+
+### Removed
+- **Reading answers aloud.** The 🔊 Read button under answers and Tools → Read answers aloud are gone. The voice
+  settings stay, for voice chat answers.
+
+### Fixed
+- **Crash after closing voice chat.** A reply that arrived after the voice chat window was closed could close
+  LocalMind.
+
 ## 2.26.84
 
 ### Fixed

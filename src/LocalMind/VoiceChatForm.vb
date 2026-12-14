@@ -236,14 +236,20 @@ Public Class VoiceChatForm
     End Sub
 
     Private Sub Append(t As String, c As Color)
+        ' (a reply that arrives after the window was closed: nothing to show it in — this crashed LocalMind before)
+        If IsDisposed OrElse Disposing OrElse log Is Nothing OrElse log.IsDisposed Then Return
         If InvokeRequired Then
             Me.Post(Sub() Append(t, c))
             Return
         End If
-        log.SelectionStart = log.TextLength
-        log.SelectionColor = c
-        log.AppendText(t & vbLf & vbLf)
-        log.ScrollToCaret()
+        Try
+            log.SelectionStart = log.TextLength
+            log.SelectionColor = c
+            log.AppendText(t & vbLf & vbLf)
+            log.ScrollToCaret()
+        Catch ex As ObjectDisposedException
+            ' (closed meanwhile)
+        End Try
     End Sub
 
     ' (raised on the microphone thread: the turn runs on the window's own thread, so nothing races with closing it)

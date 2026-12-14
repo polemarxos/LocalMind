@@ -12,7 +12,6 @@ Partial Class MainForm
     Private _btnDocs As ToolStripButton
     Private _btnWeb As ToolStripButton
     Private _btnMic As Button
-    Private _miAutoRead As ToolStripMenuItem
 
     Private Sub BuildToolsUi()
         _btnDocs = New ToolStripButton("📚 Docs") With {.CheckOnClick = True, .Checked = Settings.UseDocuments,
@@ -46,12 +45,6 @@ Partial Class MainForm
 
         Dim miDocs As New ToolStripMenuItem("My documents…")
         AddHandler miDocs.Click, Sub() OpenKnowledge()
-        _miAutoRead = New ToolStripMenuItem("Read answers aloud") With {.CheckOnClick = True, .Checked = Settings.AutoReadAnswers}
-        AddHandler _miAutoRead.CheckedChanged, Sub()
-                                                   Settings.AutoReadAnswers = _miAutoRead.Checked
-                                                   AppCore.SaveSettings()
-                                                   If Not _miAutoRead.Checked Then Voice.StopSpeaking()
-                                               End Sub
         Dim miStudio As New ToolStripMenuItem("Library…")
         AddHandler miStudio.Click, Sub() OpenLibrary()
         menuTools.DropDownItems.Insert(0, miStudio)
@@ -72,7 +65,6 @@ Partial Class MainForm
         AddHandler miCompare.Click, Sub() OpenCompare()
         menuTools.DropDownItems.Insert(0, miCompare)
         menuTools.DropDownItems.Insert(0, New ToolStripSeparator())
-        menuTools.DropDownItems.Insert(0, _miAutoRead)
         menuTools.DropDownItems.Insert(0, miDocs)
     End Sub
 
@@ -245,65 +237,7 @@ Partial Class MainForm
         End Try
     End Sub
 
-    Private _speakProblemShown As Boolean
 
-    Private _readWatch As System.Windows.Forms.Timer
-
-    ''' <summary>
-    ''' 🔊 Read on an answer: stops whatever is being read and reads this one. The button shows ⏹ Stop reading until
-    ''' the voice is done, then goes back to 🔊 Read by itself.
-    ''' </summary>
-    Private Sub ReadAnswerAloud(text As String)
-        Voice.StopSpeaking()
-        Try
-            If Not String.IsNullOrEmpty(Settings.ReadAloudModel) Then
-                SetStatus("Preparing the AI voice…")
-                Dim unused = Voice.SpeakAiAsync(StripSources(text), Sub(t) SetStatus(t))
-            Else
-                Voice.Speak(StripSources(text))
-            End If
-        Catch ex As Exception
-            Js("readingDone()")
-            SetStatus(ex.Message)
-            If Not _speakProblemShown Then
-                _speakProblemShown = True
-                Localizer.Box(Me, ex.Message, "Read aloud", MessageBoxButtons.OK, MessageBoxIcon.Information)
-            End If
-            Return
-        End Try
-        ' (watches for the end of the reading, to put the button back)
-        If _readWatch Is Nothing Then
-            _readWatch = New System.Windows.Forms.Timer() With {.Interval = 300}
-            AddHandler _readWatch.Tick, Sub()
-                                            If Voice.IsSpeaking Then Return
-                                            _readWatch.Stop()
-                                            Js("readingDone()")
-                                        End Sub
-        End If
-        _readWatch.Stop()
-        _readWatch.Start()
-    End Sub
-
-
-    Private Sub SpeakAnswer(text As String)
-        Try
-            If Voice.IsSpeaking Then
-                Voice.StopSpeaking()
-            ElseIf Not String.IsNullOrEmpty(Settings.ReadAloudModel) Then
-                SetStatus("Preparing the AI voice…")
-                Dim unused = Voice.SpeakAiAsync(StripSources(text), Sub(t) SetStatus(t))
-            Else
-                Voice.Speak(StripSources(text))
-            End If
-        Catch ex As Exception
-            SetStatus(ex.Message)
-            ' (e.g. no Greek voice installed: said once, plainly)
-            If Not _speakProblemShown Then
-                _speakProblemShown = True
-                Localizer.Box(Me, ex.Message, "Read aloud", MessageBoxButtons.OK, MessageBoxIcon.Information)
-            End If
-        End Try
-    End Sub
 
     Private Shared Function StripSources(text As String) As String
         If text Is Nothing Then Return ""

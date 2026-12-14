@@ -401,7 +401,7 @@ Public Class SettingsForm
         cmbTts.Items.Add("(Windows default)")
         cmbTts.Items.AddRange(Voice.VoiceNames())
         cmbTts.SelectedItem = If(cmbTts.Items.Contains(_s.TtsVoice), _s.TtsVoice, "(Windows default)")
-        Row(t, "Reading voice", cmbTts, "Greek text automatically uses a Greek voice if one is installed")
+        Row(t, "Windows voice", cmbTts, "For voice chat answers; Greek text uses a Greek voice if one is installed")
         cmbAiVoice = New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 300}
         cmbAiVoice.Items.Add(Localizer.T("(use the Windows voice above)"))
         For Each m In AudioStudio.Models().Where(Function(x) Not x.IsMusic)
@@ -409,7 +409,7 @@ Public Class SettingsForm
         Next
         Dim curModel = AudioStudio.Models().FirstOrDefault(Function(x) x.Id = _s.ReadAloudModel)
         cmbAiVoice.SelectedItem = If(curModel IsNot Nothing, CObj(curModel), cmbAiVoice.Items(0))
-        Row(t, "AI reading voice", cmbAiVoice, "Natural AI voice for 🔊 Read (downloads the model on first use)")
+        Row(t, "AI voice", cmbAiVoice, "Natural AI voice for voice chat answers (downloads the model on first use)")
         cmbSavedVoice = New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 300}
         cmbSavedVoice.Items.Add(Localizer.T("(model's own voice)"))
         cmbSavedVoice.Items.AddRange(VoiceLibrary.All().Cast(Of Object).ToArray())
