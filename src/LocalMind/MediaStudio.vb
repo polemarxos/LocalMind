@@ -856,6 +856,38 @@ Public Module MediaStudio
     ' Newer engine options; an engine build that doesn't know one says "unknown argument" and the run is repeated without it.
     Private ReadOnly _unsupportedArgs As New HashSet(Of String)(StringComparer.Ordinal)
 
+    ' (each engine program's --help, read once: which options it knows)
+    Private ReadOnly _engineHelp As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+
+    ''' <summary>The engine program lists this option in its --help (read once per program and version).</summary>
+    Private Function EngineKnows(exe As String, flag As String) As Boolean
+        If String.IsNullOrEmpty(exe) OrElse Not File.Exists(exe) Then Return False
+        Dim key = exe & "|" & File.GetLastWriteTimeUtc(exe).Ticks
+        Dim help As String = Nothing
+        SyncLock _engineHelp
+            _engineHelp.TryGetValue(key, help)
+        End SyncLock
+        If help Is Nothing Then
+            help = ""
+            Try
+                Dim psi As New ProcessStartInfo(exe, "--help") With {.UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardOutput = True,
+                                                                     .RedirectStandardError = True, .WorkingDirectory = Path.GetDirectoryName(exe)}
+                Using p = Process.Start(psi)
+                    Dim outTask = p.StandardOutput.ReadToEndAsync(), errTask = p.StandardError.ReadToEndAsync()
+                    If Not p.WaitForExit(15000) Then
+                        Try : p.Kill(True) : Catch : End Try
+                    End If
+                    help = If(outTask.Wait(2000), outTask.Result, "") & If(errTask.Wait(2000), errTask.Result, "")
+                End Using
+            Catch
+            End Try
+            SyncLock _engineHelp
+                _engineHelp(key) = help
+            End SyncLock
+        End If
+        Return help.Contains(flag, StringComparison.Ordinal)
+    End Function
+
     Private Function Opt(flag As String, Optional value As String = Nothing) As String
         SyncLock _unsupportedArgs
             If _unsupportedArgs.Contains(flag) Then Return ""
@@ -1108,7 +1140,9 @@ Public Module MediaStudio
             If hw.VramGB < 12 OrElse r.IsVideo OrElse modelBytes > hw.VramBytes * 0.7 OrElse req.SafeMemory > 0 Then a.Append("--vae-tiling ")
             If r.IsVideo Then a.Append(Opt("--temporal-tiling"))
             If pkg.Flavor.StartsWith("cuda", StringComparison.Ordinal) Then
-                a.Append("--diffusion-fa ")
+                ' (flash attention for the diffusion model: newer engines take "--attn-type", older ones "--diffusion-fa",
+                '  now deprecated — the one this engine knows, so going back to an older version keeps working)
+                a.Append(If(EngineKnows(exe, "--attn-type"), "--attn-type off,diffusion=flash ", "--diffusion-fa "))
                 ' Keep a little graphics memory free: when it runs out, Windows silently moves the overflow into system RAM
                 ' ("sysmem fallback"), which fills the RAM and makes everything crawl.
                 ' (after a RAM shortage: a bigger margin, as a full card makes the driver borrow system RAM)

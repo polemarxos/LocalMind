@@ -317,8 +317,12 @@ Public Module AudioStudio
             Dim lastPct = 0, lastText = ""
             Dim report = Sub(p As Integer, t As String)
                              lastPct = p : lastText = t
-                             progress?.Invoke(p, $"{t} · {CInt(clock.Elapsed.TotalMinutes)}:{clock.Elapsed.Seconds:00}")
+                             ' (whole minutes: rounding showed 1:29 → 2:30 → 2:00, the time jumping back)
+                             progress?.Invoke(p, $"{t} · {CInt(Math.Floor(clock.Elapsed.TotalMinutes))}:{clock.Elapsed.Seconds:00}")
                          End Sub
+            Dim stage = 0, shownPct = 0
+            Dim stageTotal = 0.0
+            Dim stageTotals As New HashSet(Of Double)()
             Dim frameRx As New Regex("(\d+)\s*/\s*(\d+)\s*(frames|codes|tokens)", RegexOptions.IgnoreCase)
             Dim onLine = Sub(line As String)
                              If line Is Nothing Then Return
@@ -329,7 +333,17 @@ Public Module AudioStudio
                              If mm.Success Then
                                  IsLoading = False
                                  Dim i = CDbl(mm.Groups(1).Value), n = Math.Max(1.0, CDbl(mm.Groups(2).Value))
-                                 report(CInt(Math.Min(95, i * 95 / n)), $"{If(m.IsMusic, "Composing", "Speaking")}… {mm.Value}")
+                                 ' (songs are made in stages, each with its own counter: a new total starts the next stage;
+                                 '  the percentage never goes back down)
+                                 If n <> stageTotal Then
+                                     ' (a counter seen before is the same stage again, not a new one)
+                                     If stageTotal > 0 AndAlso Not stageTotals.Contains(n) Then stage += 1
+                                     stageTotals.Add(n)
+                                     stageTotal = n
+                                 End If
+                                 Dim pctNow = CInt(Math.Min(95, i * 95 / n))
+                                 shownPct = Math.Max(shownPct, pctNow)
+                                 report(shownPct, $"{If(m.IsMusic, "Composing", "Speaking")}{If(stage > 0, $" (stage {stage + 1})", "")}… {mm.Value}")
                              ElseIf line.Contains("decod", StringComparison.OrdinalIgnoreCase) OrElse line.Contains("vocoder", StringComparison.OrdinalIgnoreCase) Then
                                  report(96, "Making the audio…")
                              End If
@@ -371,7 +385,7 @@ Public Module AudioStudio
                 Dim lines = log.ToString().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Select(Function(l) l.TrimEnd()).
                                 Where(Function(l) Not l.Contains("|#") AndAlso Not l.Contains("|=")).ToList()
                 File.WriteAllText(Path.Combine(AppPaths.Roaming, "audio-last-job.log"),
-                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} · {m.Name} · {If(m.IsMusic, $"song of {req.Seconds} s", "speech")} · took {CInt(clock.Elapsed.TotalMinutes)}:{clock.Elapsed.Seconds:00} · exit {code}" & vbLf &
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} · {m.Name} · {If(m.IsMusic, $"song of {req.Seconds} s", "speech")} · took {CInt(Math.Floor(clock.Elapsed.TotalMinutes))}:{clock.Elapsed.Seconds:00} · exit {code}" & vbLf &
                     "Engine: " & exe & "  (" & AppCore.Engine.InstalledVersion(AppCore.Engine.EffectiveVariant) & ")" & vbLf &
                     "Command: " & a.ToString() & vbLf & "--" & vbLf &
                     String.Join(vbLf, lines.Take(80).Concat({"…"}).Concat(lines.Skip(Math.Max(80, lines.Count - 60)))))

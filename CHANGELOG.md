@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.80
+
+### Fixed
+- **Song progress: time jumping back, percentage jumping around.** The time shown while composing rounded the
+  minutes (1:29 → 2:30 → 2:00); it now counts up steadily. A song is made in stages, each with its own counter: the
+  stage is now shown ("Composing (stage 2)… 300/1500 frames") and the percentage never goes back down.
+- **Deprecated engine option.** Newer picture & video engines are given "--attn-type off,diffusion=flash" instead
+  of the deprecated "--diffusion-fa"; an older engine (after going back to it) still gets the option it knows.
+
 ## 2.26.79
 
 ### New
