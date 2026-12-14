@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.26.81
+
+### Fixed
+- **Composing stuck at 2% until the song was done.** The engine redraws its progress counter on one line, which
+  LocalMind only received when the song had finished. Its output is now read as it comes, counter redraws included,
+  and progress bars count too. When an engine prints no counter at all, the progress is estimated from how long that
+  model took for a song of the same length last time ("Composing… about 3 min left").
+
+### Changed
+- **12 GB setup, version 2.** Chat with Huihui Qwen3.8 27B abliterated (instead of Qwen3.8 9B heretic), and models
+  that don't fully fit the graphics card are offered too.
+
 ## 2.26.80
 
 ### Fixed

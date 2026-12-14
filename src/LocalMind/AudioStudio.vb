@@ -229,6 +229,70 @@ Public Module AudioStudio
     ''' <summary>What the running job makes (for the status bar): a song, else speech.</summary>
     Public Property CurrentIsMusic As Boolean
 
+    ''' <summary>Reads a program's output as it comes, one piece per line or per "\r" redraw.</summary>
+    Private Async Function ReadPiecesAsync(reader As StreamReader, onPiece As Action(Of String)) As Task
+        Dim buf(4095) As Char
+        Dim cur As New StringBuilder()
+        Try
+            Do
+                Dim n = Await reader.ReadAsync(buf, 0, buf.Length)
+                If n <= 0 Then Exit Do
+                For i = 0 To n - 1
+                    Dim c = buf(i)
+                    If c = vbCr OrElse c = vbLf Then
+                        If cur.Length > 0 Then
+                            onPiece(cur.ToString())
+                            cur.Clear()
+                        End If
+                    Else
+                        cur.Append(c)
+                    End If
+                Next
+            Loop
+        Catch
+        End Try
+        If cur.Length > 0 Then onPiece(cur.ToString())
+    End Function
+
+    ' ⏱ how long each model took for its last songs / speech (Data\audio-speed.json): an estimate of the progress for
+    '  engines that print no counter while composing
+    Private ReadOnly _speedLock As New Object()
+
+    Private ReadOnly Property SpeedFile As String
+        Get
+            Return Path.Combine(AppPaths.Roaming, "audio-speed.json")
+        End Get
+    End Property
+
+    ''' <summary>Seconds the last jobs of this kind took (model and song length), 0 when unknown.</summary>
+    Private Function ExpectedSeconds(key As String) As Double
+        Try
+            SyncLock _speedLock
+                If Not File.Exists(SpeedFile) Then Return 0
+                Dim d = JsonConvert.DeserializeObject(Of Dictionary(Of String, Double))(File.ReadAllText(SpeedFile))
+                Dim v As Double
+                Return If(d IsNot Nothing AndAlso d.TryGetValue(key, v), v, 0)
+            End SyncLock
+        Catch
+            Return 0
+        End Try
+    End Function
+
+    Private Sub RememberSeconds(key As String, seconds As Double)
+        Try
+            SyncLock _speedLock
+                Dim d As Dictionary(Of String, Double) = Nothing
+                If File.Exists(SpeedFile) Then d = JsonConvert.DeserializeObject(Of Dictionary(Of String, Double))(File.ReadAllText(SpeedFile))
+                d = If(d, New Dictionary(Of String, Double)())
+                Dim old As Double
+                ' (the last ones count most, so a faster or slower engine shows within a song or two)
+                d(key) = If(d.TryGetValue(key, old) AndAlso old > 0, old * 0.4 + seconds * 0.6, seconds)
+                File.WriteAllText(SpeedFile, JsonConvert.SerializeObject(d))
+            End SyncLock
+        Catch
+        End Try
+    End Sub
+
     Public ReadOnly Property IsBusy As Boolean
         Get
             Dim p = _proc
@@ -323,6 +387,7 @@ Public Module AudioStudio
             Dim stage = 0, shownPct = 0
             Dim stageTotal = 0.0
             Dim stageTotals As New HashSet(Of Double)()
+            Dim barRx As New Regex("\|\s*(\d+)\s*/\s*(\d+)(?=\s*(-|$|\s+\d|\s*\[))", RegexOptions.IgnoreCase)
             Dim frameRx As New Regex("(\d+)\s*/\s*(\d+)\s*(frames|codes|tokens)", RegexOptions.IgnoreCase)
             Dim onLine = Sub(line As String)
                              If line Is Nothing Then Return
@@ -330,6 +395,8 @@ Public Module AudioStudio
                                  log.AppendLine(line)
                              End SyncLock
                              Dim mm = frameRx.Match(line)
+                             ' (a progress bar such as "|=====>   | 300/1500 - 12.3it/s" counts too)
+                             If Not mm.Success Then mm = barRx.Match(line)
                              If mm.Success Then
                                  IsLoading = False
                                  Dim i = CDbl(mm.Groups(1).Value), n = Math.Max(1.0, CDbl(mm.Groups(2).Value))
@@ -356,22 +423,33 @@ Public Module AudioStudio
             CurrentIsMusic = m.IsMusic
             IsLoading = True
             _proc = New Process() With {.StartInfo = psi}
-            AddHandler _proc.OutputDataReceived, Sub(s, e) onLine(e.Data)
-            AddHandler _proc.ErrorDataReceived, Sub(s, e) onLine(e.Data)
             _proc.Start()
             AppCore.Engine.AssignToJob(_proc)
-            _proc.BeginOutputReadLine()
-            _proc.BeginErrorReadLine()
+            ' (read as it comes, split at line ends and at carriage returns: the engine redraws its progress counter on
+            '  one line with "\r", which line-by-line reading only delivers when the whole song is done — stuck at 2%)
+            Dim readers = {ReadPiecesAsync(_proc.StandardOutput, onLine), ReadPiecesAsync(_proc.StandardError, onLine)}
             report(2, If(m.IsMusic, "Composing…", "Speaking…"))
             Dim beatStop As New CancellationTokenSource()
+            ' (no counter from the engine: the progress is estimated from how long this model took last time)
+            Dim speedKey = m.Id & "|" & If(m.IsMusic, req.Seconds.ToString(), "speech")
+            Dim expected = If(m.IsMusic, ExpectedSeconds(speedKey), 0)
             Dim beat = Task.Run(Async Function()
                                     While Not beatStop.IsCancellationRequested
                                         Try : Await Task.Delay(1000, beatStop.Token) : Catch : Exit While : End Try
-                                        report(lastPct, lastText)
+                                        If stageTotals.Count = 0 AndAlso expected > 0 AndAlso lastPct < 96 Then
+                                            Dim est = CInt(Math.Min(94, clock.Elapsed.TotalSeconds / expected * 95))
+                                            shownPct = Math.Max(shownPct, Math.Max(2, est))
+                                            Dim leftS = expected - clock.Elapsed.TotalSeconds
+                                            report(shownPct, If(m.IsMusic, "Composing", "Speaking") & "… " &
+                                                   If(leftS > 60, $"about {CInt(Math.Ceiling(leftS / 60))} min left", If(leftS > 0, "less than a minute left", "almost done")))
+                                        Else
+                                            report(lastPct, lastText)
+                                        End If
                                     End While
                                 End Function)
             Try
                 Await _proc.WaitForExitAsync(ct)
+                Await Task.WhenAny(Task.WhenAll(readers), Task.Delay(3000))
             Catch ex As OperationCanceledException
                 Try : _proc.Kill(True) : Catch : End Try
                 Throw
@@ -391,6 +469,7 @@ Public Module AudioStudio
                     String.Join(vbLf, lines.Take(80).Concat({"…"}).Concat(lines.Skip(Math.Max(80, lines.Count - 60)))))
             Catch
             End Try
+            If code = 0 AndAlso File.Exists(out) AndAlso m.IsMusic Then RememberSeconds(speedKey, clock.Elapsed.TotalSeconds)
             If code <> 0 OrElse Not File.Exists(out) Then
                 Dim tail = String.Join(Environment.NewLine, log.ToString().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Reverse().Take(12).Reverse())
                 Dim hint = ""

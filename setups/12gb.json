@@ -1,37 +1,38 @@
 {
   "Name": "12 GB graphics card",
   "Vram": 12,
-  "Version": 1,
+  "Version": 2,
   "Items": [
     {
       "Kind": "llm",
       "Id": "",
-      "Repo": "mradermacher/Qwen3.8-9B-heretic-uncensored-GGUF",
-      "Quant": "Q8_0",
+      "Repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+      "Quant": "Auto",
       "Variant": "",
-      "Name": "Qwen3.8-9B-heretic-uncensored · Q8_0",
+      "Name": "Huihui-Qwen3.8-27B-abliterated · UD-IQ2_S",
+      "About": "",
+      "Url": "",
+      "FileName": "",
+      "Family": "",
+      "Triggers": "",
+      "MainChat": true,
+      "Recommended": true,
+      "BaseModel": ""
+    },
+    {
+      "Kind": "media",
+      "Id": "noct-q-v4",
+      "Repo": "",
+      "Quant": "Auto",
+      "Variant": "INT8 ConvRot",
+      "Name": "Noct Q V4 · Qwen Image 2.1 (uncensored)",
       "About": "",
       "Url": "",
       "FileName": "",
       "Family": "",
       "Triggers": "",
       "Recommended": true,
-      "MainChat": true,
-      "Standard": {
-        "Kind": "llm",
-        "Id": "",
-        "Repo": "unsloth/Qwen3.5-9B-GGUF",
-        "Quant": "Q8_0",
-        "Variant": "",
-        "Name": "Qwen3.5-9B (official) · Q8_0",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true,
-        "MainChat": true
-      }
+      "BaseModel": ""
     },
     {
       "Kind": "media",
@@ -45,7 +46,8 @@
       "FileName": "",
       "Family": "",
       "Triggers": "",
-      "Recommended": true
+      "Recommended": true,
+      "BaseModel": ""
     },
     {
       "Kind": "media",
@@ -53,69 +55,14 @@
       "Repo": "",
       "Quant": "Auto",
       "Variant": "Q4_K_M",
-      "Name": "10Eros Max Turbo · MiniMax H3 (NSFW, 8 steps) · Q4_K_M",
+      "Name": "10Eros Max Turbo · MiniMax H3 (NSFW, 8 steps)",
       "About": "",
       "Url": "",
       "FileName": "",
       "Family": "",
       "Triggers": "",
       "Recommended": true,
-      "Standard": {
-        "Kind": "media",
-        "Id": "hyperflow-h3-flash",
-        "Repo": "",
-        "Quant": "Auto",
-        "Variant": "Q4_K_M",
-        "Name": "HyperFlow H3 Flash 14B (fast, sound) · Q4_K_M",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true
-      }
-    },
-    {
-      "Kind": "media",
-      "Id": "noct-q-v4",
-      "Repo": "",
-      "Quant": "Auto",
-      "Variant": "INT8 ConvRot",
-      "Name": "Noct Q V4 · Qwen Image 2.1 (uncensored) · INT8",
-      "About": "",
-      "Url": "",
-      "FileName": "",
-      "Family": "",
-      "Triggers": "",
-      "Recommended": true,
-      "Standard": {
-        "Kind": "media",
-        "Id": "qwen-image-2.1",
-        "Repo": "",
-        "Quant": "Auto",
-        "Variant": "INT8 ConvRot",
-        "Name": "Qwen-Image 2.1 · INT8",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true,
-        "NotNvidia": {
-          "Kind": "media",
-          "Id": "qwen-image-2.1",
-          "Repo": "",
-          "Quant": "Auto",
-          "Variant": "Q8_0",
-          "Name": "Qwen-Image 2.1 · Q8_0 — for AMD / Intel cards",
-          "About": "",
-          "Url": "",
-          "FileName": "",
-          "Family": "",
-          "Triggers": "",
-          "Recommended": true
-        }
-      }
+      "BaseModel": ""
     },
     {
       "Kind": "media",
@@ -123,27 +70,14 @@
       "Repo": "",
       "Quant": "Auto",
       "Variant": "Q4_K_M",
-      "Name": "krea2EditSNOFSMerge v16 · KREA2 Edit SNOFS Merge · Q4_K_M",
+      "Name": "krea2EditSNOFSMerge v16 · KREA2 Edit SNOFS Merge",
       "About": "",
       "Url": "",
       "FileName": "",
       "Family": "",
       "Triggers": "",
       "Recommended": true,
-      "Standard": {
-        "Kind": "media",
-        "Id": "krea2-turbo",
-        "Repo": "",
-        "Quant": "Auto",
-        "Variant": "Q5_K_S",
-        "Name": "Krea 2 Turbo · Q5_K_S",
-        "About": "",
-        "Url": "",
-        "FileName": "",
-        "Family": "",
-        "Triggers": "",
-        "Recommended": true
-      }
+      "BaseModel": ""
     },
     {
       "Kind": "audio",
@@ -157,7 +91,8 @@
       "FileName": "",
       "Family": "",
       "Triggers": "",
-      "Recommended": true
+      "Recommended": true,
+      "BaseModel": ""
     },
     {
       "Kind": "audio",
@@ -171,7 +106,8 @@
       "FileName": "",
       "Family": "",
       "Triggers": "",
-      "Recommended": true
+      "Recommended": true,
+      "BaseModel": ""
     }
   ],
   "Profiles": [
@@ -271,7 +207,7 @@
     "LowRamMode": "auto",
     "AgentTools": true,
     "ShowNsfw": true,
-    "OnlyFitGpu": true,
+    "OnlyFitGpu": false,
     "UseDocuments": false,
     "UseWeb": true,
     "WebSearchProvider": "duckduckgo",
