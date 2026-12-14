@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.26.86
+
+### Fixed
+- **Chat view memory counted for all apps.** Diagnostics and the memory lines counted every WebView2 process on the
+  PC (Widgets, Teams, Outlook…) as LocalMind's chat view; only the ones LocalMind started are counted now.
+- **Low-RAM mode for the chat only when RAM is short.** Automatic low-RAM mode stays on for pictures and video on
+  16 GB cards (it stops video generation from stalling), but for the chat it now turns on only on PCs with less than
+  24 GB of RAM — with enough RAM the chat keeps its conversation memory at full precision. Settings and Diagnostics
+  show both ("pictures & video on, chat off").
+- **Diagnostics shows recent problems.** Failures from the last 2 days and program errors from the last 7 days; older
+  ones (usually fixed already) are counted, not listed.
+
 ## 2.26.85
 
 ### Removed

@@ -78,6 +78,32 @@ Public NotInheritable Class FailureLog
         End Try
     End Function
 
+    ''' <summary>
+    ''' The failures of the last few days (newest first, at most count), and how many older ones there are. Older ones
+    ''' are usually fixed already and only make the report harder to read.
+    ''' </summary>
+    Public Shared Function RecentEntries(count As Integer, days As Integer) As (Text As String, Older As Integer)
+        Try
+            If Not File.Exists(FilePath) Then Return ("", 0)
+            Dim parts = File.ReadAllText(FilePath).Split({"════════ "}, StringSplitOptions.RemoveEmptyEntries)
+            Dim since = DateTime.Now.AddDays(-days)
+            Dim recent As New List(Of String)(), older = 0
+            For Each p In parts
+                Dim d As DateTime
+                Dim stamp = If(p.Length >= 19, p.Substring(0, 19), "")
+                If DateTime.TryParseExact(stamp, "yyyy-MM-dd HH:mm:ss", Globalization.CultureInfo.InvariantCulture, Globalization.DateTimeStyles.None, d) AndAlso d < since Then
+                    older += 1
+                Else
+                    recent.Add(p)
+                End If
+            Next
+            Dim shown = recent.Skip(Math.Max(0, recent.Count - count)).Reverse()
+            Return (String.Concat(shown.Select(Function(p) "════════ " & p)), older + Math.Max(0, recent.Count - count))
+        Catch
+            Return ("", 0)
+        End Try
+    End Function
+
     Private Shared Function Shorten(s As String, max As Integer) As String
         s = If(s, "")
         Return If(s.Length > max, s.Substring(0, max) & "…", s)

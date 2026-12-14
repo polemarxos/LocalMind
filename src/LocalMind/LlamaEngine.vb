@@ -506,7 +506,7 @@ Public Class LlamaEngine
         '    RAM is released after loading instead of staying mapped;
         '  - "Reduce system RAM usage": the conversation memory (KV cache) at 8 bits instead of 16 (half the size).
         Dim hwi = HardwareInfo.Current()
-        Dim lowRam = s.LowRamActive(hwi.VramGB)
+        Dim lowRam = s.LowRamActive(hwi.VramGB, forChat:=True, ramGB:=hwi.RamBytes / 1073741824.0)
         psi.Environment("LLAMA_ARG_CACHE_RAM") = If(lowRam, "1024", "2048")
         ' the automatic fit leaves this much graphics memory free (1 GB by default): a little more keeps Windows from
         ' spilling into system RAM when the chat window, pictures or videos need some too

@@ -247,7 +247,9 @@ Public Class SettingsForm
         Row(t, "Civitai", btnCivKey, "For Civitai downloads that need an account")
         cmbLowRam = New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 330}
         Dim lowAuto = If(hw.VramGB > 0 AndAlso hw.VramGB <= 16.5, "on", "off")
-        cmbLowRam.Items.AddRange({Localizer.T("Automatic") & "  → " & Localizer.T(lowAuto) & "  " & Localizer.T("(on for 16 GB cards and smaller)"), Localizer.T("on"), Localizer.T("off")})
+        Dim lowChat = If(hw.RamBytes > 0 AndAlso hw.RamBytes / 1073741824.0 < 24, "on", "off")
+        cmbLowRam.Items.AddRange({Localizer.T("Automatic") & "  → " & String.Format(Localizer.T("pictures & video {0}, chat {1}"), Localizer.T(lowAuto), Localizer.T(lowChat)),
+                                  Localizer.T("on"), Localizer.T("off")})
         cmbLowRam.SelectedIndex = Math.Max(0, Array.IndexOf({"auto", "on", "off"}, If(_s.LowRamMode, "auto")))
         Row(t, "Reduce system RAM usage", cmbLowRam, "Pictures & video: the parts of the model that don't fit on the graphics card are read from the disk when needed instead of being kept in RAM (the engine would otherwise fill almost all free RAM with them). Recommended for 16 GB cards, where that fills the RAM and stalls video generation.")
         chkVerify = New CheckBox() With {.Text = "Verify downloads with SHA-256", .Checked = _s.VerifyDownloads, .AutoSize = True}

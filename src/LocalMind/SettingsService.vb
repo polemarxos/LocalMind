@@ -63,12 +63,19 @@ Public Class AppSettings
     ''' <summary>Pictures/video: auto | on | off. On = no pinned (locked) RAM for the model and the file is read as needed.</summary>
     Public Property LowRamMode As String = "auto"
 
-    ''' <summary>Low-RAM mode in effect: auto turns it on for graphics cards with 16 GB or less.</summary>
-    Public Function LowRamActive(vramGB As Double) As Boolean
+    ''' <summary>
+    ''' Low-RAM mode in effect. Automatic: for pictures and video on graphics cards with 16 GB or less (the picture
+    ''' engine would fill the RAM with the model parts that don't fit on the card and stall); for the chat only on PCs
+    ''' with less than 24 GB of RAM (it stores the conversation memory at 8 bits, which costs a little quality — with
+    ''' enough RAM there is no reason for it).
+    ''' </summary>
+    Public Function LowRamActive(vramGB As Double, Optional forChat As Boolean = False, Optional ramGB As Double = 0) As Boolean
         Select Case If(LowRamMode, "auto").ToLowerInvariant()
             Case "on" : Return True
             Case "off" : Return False
-            Case Else : Return vramGB > 0 AndAlso vramGB <= 16.5
+            Case Else
+                If forChat Then Return ramGB > 0 AndAlso ramGB < 24
+                Return vramGB > 0 AndAlso vramGB <= 16.5
         End Select
     End Function
     ''' <summary>Keep llama.cpp, stable-diffusion.cpp and FFmpeg up to date automatically (checked every few days).</summary>

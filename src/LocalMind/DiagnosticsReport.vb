@@ -25,8 +25,10 @@ Public NotInheritable Class DiagnosticsReport
 
         ' ⚠ what went wrong lately comes first: what was asked, the step, the error, memory then, the engine's last lines
         Section(sb, "Last failures (newest first)")
-        Dim fails = FailureLog.LastEntries(4, newestFirst:=True)
-        sb.AppendLine(If(String.IsNullOrWhiteSpace(fails), "  (none)", fails.TrimEnd()))
+        ' (the last 2 days: older failures are usually fixed already)
+        Dim fails = FailureLog.RecentEntries(4, 2)
+        sb.AppendLine(If(String.IsNullOrWhiteSpace(fails.Text), "  (none in the last 2 days)", fails.Text.TrimEnd()))
+        If fails.Older > 0 Then sb.AppendLine($"  ({fails.Older} older not shown — Data\Logs)")
 
         ' 🎬 the last picture/video job, even when it "worked" (a black or wrong result is no failure): when, the
         ' command, the engine's lines about LoRAs, its warnings and errors, and how it ended
@@ -104,7 +106,7 @@ Public NotInheritable Class DiagnosticsReport
                 Line(sb, "RAM + page file", $"{c.Free / (1024.0 ^ 3):0.0} GB free of {c.Total / (1024.0 ^ 3):0.0} GB" &
                                             If(hw.RamBytes > 0 AndAlso c.Total < hw.RamBytes * 1.5, "  ⚠ small page file for big models", ""))
             End If
-            Line(sb, "Low-RAM mode", If(s.LowRamActive(hw.VramGB), "on", "off"))
+            Line(sb, "Low-RAM mode", $"{If(s.LowRamMode, "auto")} → pictures & video {If(s.LowRamActive(hw.VramGB), "on", "off")} · chat {If(s.LowRamActive(hw.VramGB, forChat:=True, ramGB:=hw.RamBytes / 1073741824.0), "on", "off")}")
         Catch ex As Exception
             Line(sb, "PC", "(could not read: " & ex.Message & ")")
         End Try
@@ -159,7 +161,7 @@ Public NotInheritable Class DiagnosticsReport
         End Try
 
         ' program errors (Data\errors.log): the last few, newest first, each in three lines (when, what, where)
-        Section(sb, "Program errors (Data\errors.log, newest first)")
+        Section(sb, "Program errors (Data\errors.log, last 7 days, newest first)")
         Try
             Dim ef = Path.Combine(AppPaths.Roaming, "errors.log")
             Dim entries As New List(Of List(Of String))()
@@ -170,7 +172,16 @@ Public NotInheritable Class DiagnosticsReport
                     entries(entries.Count - 1).Add(l.Trim())
                 Next
             End If
-            If entries.Count = 0 Then sb.AppendLine("  (none)")
+            ' (the last 7 days: "[2026-12-11 15:38:50] …")
+            Dim since = DateTime.Now.AddDays(-7)
+            Dim recentErr = entries.Where(Function(e)
+                                              Dim d As DateTime
+                                              Dim m = Text.RegularExpressions.Regex.Match(e(0), "^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]")
+                                              Return Not m.Success OrElse Not DateTime.TryParseExact(m.Groups(1).Value, "yyyy-MM-dd HH:mm:ss", Globalization.CultureInfo.InvariantCulture, Globalization.DateTimeStyles.None, d) OrElse d >= since
+                                          End Function).ToList()
+            If recentErr.Count = 0 Then sb.AppendLine("  (none in the last 7 days)")
+            If entries.Count > recentErr.Count Then sb.AppendLine($"  ({entries.Count - recentErr.Count} older not shown)")
+            entries = recentErr
             For Each e In entries.Skip(Math.Max(0, entries.Count - 3)).Reverse()
                 sb.AppendLine("  " & e(0))
                 If e.Count > 1 Then sb.AppendLine("    " & Shorten(e(1), 250))

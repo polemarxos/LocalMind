@@ -300,10 +300,73 @@ Public Class HardwareInfo
         Return (-1, -1)
     End Function
 
+    ' (process parents, from a Toolhelp snapshot: which WebView2 processes are LocalMind's own)
+    <Runtime.InteropServices.StructLayout(Runtime.InteropServices.LayoutKind.Sequential, CharSet:=Runtime.InteropServices.CharSet.Unicode)>
+    Private Structure PROCESSENTRY32W
+        Public dwSize As UInteger
+        Public cntUsage As UInteger
+        Public th32ProcessID As UInteger
+        Public th32DefaultHeapID As IntPtr
+        Public th32ModuleID As UInteger
+        Public cntThreads As UInteger
+        Public th32ParentProcessID As UInteger
+        Public pcPriClassBase As Integer
+        Public dwFlags As UInteger
+        <Runtime.InteropServices.MarshalAs(Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst:=260)>
+        Public szExeFile As String
+    End Structure
+
+    <Runtime.InteropServices.DllImport("kernel32.dll", SetLastError:=True)>
+    Private Shared Function CreateToolhelp32Snapshot(flags As UInteger, pid As UInteger) As IntPtr
+    End Function
+    <Runtime.InteropServices.DllImport("kernel32.dll", CharSet:=Runtime.InteropServices.CharSet.Unicode)>
+    Private Shared Function Process32FirstW(snap As IntPtr, ByRef e As PROCESSENTRY32W) As Boolean
+    End Function
+    <Runtime.InteropServices.DllImport("kernel32.dll", CharSet:=Runtime.InteropServices.CharSet.Unicode)>
+    Private Shared Function Process32NextW(snap As IntPtr, ByRef e As PROCESSENTRY32W) As Boolean
+    End Function
+    <Runtime.InteropServices.DllImport("kernel32.dll")>
+    Private Shared Function CloseHandle(h As IntPtr) As Boolean
+    End Function
+
+    ''' <summary>The processes started by LocalMind, directly or through another one (its WebView2, its engines).</summary>
+    Public Shared Function OwnDescendants() As HashSet(Of Integer)
+        Dim result As New HashSet(Of Integer)()
+        If Not OperatingSystem.IsWindows() Then Return result
+        Dim parentOf As New Dictionary(Of Integer, Integer)()
+        Dim snap = CreateToolhelp32Snapshot(2UI, 0UI)  ' TH32CS_SNAPPROCESS
+        If snap = IntPtr.Zero OrElse snap = New IntPtr(-1) Then Return result
+        Try
+            Dim e As New PROCESSENTRY32W With {.dwSize = CUInt(Runtime.InteropServices.Marshal.SizeOf(GetType(PROCESSENTRY32W)))}
+            If Process32FirstW(snap, e) Then
+                Do
+                    parentOf(CInt(e.th32ProcessID)) = CInt(e.th32ParentProcessID)
+                Loop While Process32NextW(snap, e)
+            End If
+        Finally
+            CloseHandle(snap)
+        End Try
+        Dim me_ = Environment.ProcessId
+        For Each pid In parentOf.Keys
+            Dim cur = pid, hops = 0
+            While parentOf.ContainsKey(cur) AndAlso hops < 12
+                Dim par = parentOf(cur)
+                If par = me_ Then
+                    result.Add(pid)
+                    Exit While
+                End If
+                If par = cur OrElse par = 0 Then Exit While
+                cur = par
+                hops += 1
+            End While
+        Next
+        Return result
+    End Function
+
     ' (LocalMind's programs, by process name, as people know them)
     Private Shared ReadOnly OwnPrograms As (Exe As String, Label As String)() = {
         ("llama-server", "chat engine"), ("sd-cli", "picture/video engine"), ("llama-tts", "voice/music engine"),
-        ("whisper-cli", "speech recognition"), ("ffmpeg", "ffmpeg"), ("LocalMind", "LocalMind"), ("msedgewebview2", "chat view (WebView2, all apps)")}
+        ("whisper-cli", "speech recognition"), ("ffmpeg", "ffmpeg"), ("LocalMind", "LocalMind"), ("msedgewebview2", "chat view (WebView2)")}
 
     ''' <summary>
     ''' Memory per program right now: "commit" (memory it holds, counted against RAM + page file) and RAM in use.
@@ -311,9 +374,18 @@ Public Class HardwareInfo
     ''' </summary>
     Public Shared Function ProcessMemory() As List(Of (Label As String, Commit As Long, Ram As Long))
         Dim list As New List(Of (Label As String, Commit As Long, Ram As Long))()
+        ' (WebView2 runs for many apps — Widgets, Teams, Outlook…: only the processes LocalMind started count)
+        Dim own As HashSet(Of Integer) = Nothing
+        Try
+            own = OwnDescendants()
+        Catch
+        End Try
         For Each p In OwnPrograms
             Try
                 Dim procs = Process.GetProcessesByName(p.Exe)
+                If p.Exe = "msedgewebview2" AndAlso own IsNot Nothing AndAlso own.Count > 0 Then
+                    procs = procs.Where(Function(x) own.Contains(x.Id)).ToArray()
+                End If
                 If procs.Length = 0 Then Continue For
                 Dim commit As Long = 0, ram As Long = 0
                 For Each pr In procs
