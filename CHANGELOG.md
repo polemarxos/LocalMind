@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.26.78
+
+### Changed
+- **LoRAs on 8-bit MiniMax H3 video models again.** The engine bug that turned these videos black with any LoRA is
+  fixed in stable-diffusion.cpp master-1236, so LocalMind no longer leaves the LoRAs out for INT8 / ConvRot H3 models.
+
 ## 2.26.77
 
 ### New

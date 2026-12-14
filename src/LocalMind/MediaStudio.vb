@@ -860,16 +860,9 @@ Public Module MediaStudio
 
     ''' <summary>LoRAs left out of the last run because the engine can't use them (shown in the chat).</summary>
     Public LastSkippedLoras As New List(Of String)()
-    ''' <summary>LoRAs left out of the last job because the model is an 8-bit MiniMax H3 (they turn the video black).</summary>
-    Public LastInt8SkippedLoras As New List(Of String)()
 
     ''' <summary>Set when the engine refused to read weights from the disk (low-RAM mode then keeps them in RAM).</summary>
     Private _diskParamsFailed As Boolean
-
-    ''' <summary>An 8-bit (INT8 / INT8 ConvRot) model file, by its name.</summary>
-    Private Function IsInt8File(path As String) As Boolean
-        Return Regex.IsMatch(IO.Path.GetFileName(path), "int8", RegexOptions.IgnoreCase)
-    End Function
 
     Private Async Function GenerateOnceAsync(req As GenerateRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
         Dim r = req.Recipe
@@ -974,19 +967,8 @@ Public Module MediaStudio
             Dim tags As New StringBuilder()
             ' (a LoRA the engine can't use stops the whole run: renamed when that helps, else left out with a note)
             LastSkippedLoras = New List(Of String)()
-            LastInt8SkippedLoras = New List(Of String)()
-            ' ⬛ MiniMax H3 in 8 bits (INT8 / ConvRot) + any LoRA = black video in the engine (Dec 2026, tested
-            '  with merge and forward, at 1.0 and 0.3; the same LoRAs work with GGUF H3 models): left out, with a note
-            Dim int8Black = r.IsVideo AndAlso IsInt8File(If(v.Path, "")) AndAlso
-                            (If(r.Family, "").IndexOf("H3", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-                             If(r.Id, "").IndexOf("h3", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-                             If(v.Path, "").IndexOf("h3", StringComparison.OrdinalIgnoreCase) >= 0)
+            ' (8-bit MiniMax H3 models + LoRAs gave black videos until stable-diffusion.cpp master-1236; fixed there)
             Dim usable = Function(file As String, name As String) As Boolean
-                             If int8Black Then
-                                 LastInt8SkippedLoras.Add(name)
-                                 progress?.Invoke(0, String.Format(Localizer.T("LoRA {0} left out: LoRAs give black videos with 8-bit MiniMax H3 models"), name))
-                                 Return False
-                             End If
                              Try
                                  If LoraKeyFix.Prepare(file, Sub(t) progress?.Invoke(0, t)) Then Return True
                              Catch ex As Exception
