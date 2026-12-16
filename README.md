@@ -8,6 +8,18 @@ you don't have to install Python or anything else.
 
 You download one exe, pick a setup that suits your graphics card, and that's it.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/chat.png" alt="LocalMind chat window" width="820"><br>
+  <em>The chat: write, explain, summarize, or make a picture, a video or a song.</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/model-manager.png" alt="LocalMind Model Manager" width="820"><br>
+  <em>The Model Manager: models from Hugging Face, with what fits on your graphics card.</em>
+</p>
+
 ## What it does
 
 **Chat.** Runs GGUF models with [llama.cpp](https://github.com/ggml-org/llama.cpp). The Model Manager lists

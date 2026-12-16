@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.26.88
+
+### Changed
+- **Screenshots in the README.** The chat window and the Model Manager.
+
 ## 2.26.87
 
 ### Fixed
