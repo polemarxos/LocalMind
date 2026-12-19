@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.90
+
+### Fixed
+- **Right-click → Save image as… opened two save windows.** The chat view asked for a place by itself, then LocalMind
+  asked again. On pictures, videos and sounds in the chat, the menu item now opens only LocalMind's save window
+  (with its formats).
+
 ## 2.26.89
 
 ### Fixed

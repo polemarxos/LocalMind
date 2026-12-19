@@ -767,6 +767,29 @@ Public Class MainForm
                                                                   Dim name = Uri.UnescapeDataString(u.AbsolutePath.TrimStart("/"c))
                                                                   Me.Post(Sub() ExportOutput(name))
                                                               End Sub
+            ' 💾 right-click → "Save image as…" / "Save video as…" on a result: the browser would first ask for a place by
+            '  itself and then the download above asks again (two save windows). Its item is replaced by ours, which opens
+            '  only LocalMind's save window.
+            AddHandler webChat.CoreWebView2.ContextMenuRequested,
+                Sub(s, a)
+                    Try
+                        Dim src = If(a.ContextMenuTarget.HasSourceUri, a.ContextMenuTarget.SourceUri, If(a.ContextMenuTarget.HasLinkUri, a.ContextMenuTarget.LinkUri, Nothing))
+                        Dim u As Uri = Nothing
+                        If src Is Nothing OrElse Not Uri.TryCreate(src, UriKind.Absolute, u) OrElse
+                           Not u.Host.Equals("outputs.localmind", StringComparison.OrdinalIgnoreCase) Then Return
+                        Dim name = Uri.UnescapeDataString(u.AbsolutePath.TrimStart("/"c))
+                        For i = a.MenuItems.Count - 1 To 0 Step -1
+                            Dim it = a.MenuItems(i)
+                            If it.Name = "saveImageAs" OrElse it.Name = "saveMediaAs" OrElse it.Name = "saveLinkAs" Then
+                                Dim ours = webChat.CoreWebView2.Environment.CreateContextMenuItem(it.Label, Nothing, CoreWebView2ContextMenuItemKind.Command)
+                                AddHandler ours.CustomItemSelected, Sub() Me.Post(Sub() ExportOutput(name))
+                                a.MenuItems.RemoveAt(i)
+                                a.MenuItems.Insert(i, ours)
+                            End If
+                        Next
+                    Catch
+                    End Try
+                End Sub
             ' Links in answers open in the real browser, not inside the chat view.
             AddHandler webChat.CoreWebView2.NewWindowRequested, Sub(s, a)
                                                                     a.Handled = True
