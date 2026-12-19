@@ -10,6 +10,8 @@ Imports Newtonsoft.Json.Linq
 Public Class MediaSize
     Public Property Seconds As Double
     Public Property Megapixels As Double
+    ''' <summary>The size asked for, before the 4 MP limit of making (up to 64 MP): reached by enlarging afterwards.</summary>
+    Public Property RequestedMegapixels As Double
     ''' <summary>"720p", "1080p", "4k": the short side in pixels (0 = not asked).</summary>
     Public Property Lines As Integer
 
@@ -37,6 +39,9 @@ Public Class MediaSize
         End If
         m.KeepOriginal = KeepAsked(t)
         m.Seconds = Math.Min(Math.Max(0, m.Seconds), 20)
+        ' (pictures are made at up to 4 MP — more than the models were trained for comes out broken and slow; a bigger
+        '  size asked for is reached by enlarging the result afterwards, with the AI upscaler when it is installed)
+        m.RequestedMegapixels = Math.Min(Math.Max(0, m.Megapixels), 64)
         m.Megapixels = Math.Min(Math.Max(0, m.Megapixels), 4)
         Return m
     End Function

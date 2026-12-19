@@ -249,6 +249,8 @@ Module HarnessMain
             Dim unnamedOnly = CodeFiles.FromAnswer("```python" & vbLf & "import os" & vbLf & "print(1)" & vbLf & "```" & vbLf & "```bash" & vbLf & "dotnet run" & vbLf & "```")
             Check(unnamedOnly.Count = 1 AndAlso unnamedOnly(0).Path = "file1.py", "no names: the code kept as file1.py, the 'dotnet run' command left out", String.Join(",", unnamedOnly.Select(Function(f) f.Path)))
             Check(CodeFiles.AsksForCode("make me a snake game in python") AndAlso CodeFiles.AsksForCode("φτιάξε μου μια εφαρμογή") AndAlso Not CodeFiles.AsksForCode("how are you?"), "asks for code")
+            Dim ten = MediaSize.From(Nothing, "make me a 10mp image of a supercar")
+            Check(ten.Megapixels = 4 AndAlso Math.Abs(ten.RequestedMegapixels - 10) < 0.01, "10 MP asked: made at 4 MP, enlarged to 10 MP", $"{ten.Megapixels} / {ten.RequestedMegapixels}")
             ' 📅 how long ago an engine version came out
             Check(EngineChanges.Age(DateTime.Now) = "today" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-1)) = "yesterday" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-3)) = "3 days ago",
                   "release age: today / yesterday / 3 days ago")

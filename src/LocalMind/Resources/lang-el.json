@@ -1557,5 +1557,8 @@
 "Saved {0} file(s): {1}": "Αποθηκεύτηκαν {0} αρχεία: {1}",
 "Save files": "Αποθήκευση αρχείων",
 "pictures & video {0}, chat {1}": "εικόνες & βίντεο {0}, συνομιλία {1}",
-"LoRAs in use: the model waits in RAM instead of on the disk this time": "Χρησιμοποιούνται LoRA: το μοντέλο περιμένει αυτή τη φορά στη μνήμη RAM αντί για τον δίσκο"
+"LoRAs in use: the model waits in RAM instead of on the disk this time": "Χρησιμοποιούνται LoRA: το μοντέλο περιμένει αυτή τη φορά στη μνήμη RAM αντί για τον δίσκο",
+"🔍 Enlarging to {0}×{1}…": "🔍 Μεγέθυνση σε {0}×{1}…",
+"Made at {0}×{1} and enlarged with {2} to {3}×{4} ({5:0.#} MP).": "Φτιάχτηκε σε {0}×{1} και μεγεθύνθηκε με το {2} σε {3}×{4} ({5:0.#} MP).",
+"Made at {0}×{1} and enlarged to {3}×{4} ({5:0.#} MP) — install an upscaler (Models → Picture → Enlarge / tools) for sharper detail.": "Φτιάχτηκε σε {0}×{1} και μεγεθύνθηκε σε {3}×{4} ({5:0.#} MP) — εγκαταστήστε ένα upscaler (Μοντέλα → Εικόνα → Μεγέθυνση / εργαλεία) για πιο καθαρές λεπτομέρειες."
 }

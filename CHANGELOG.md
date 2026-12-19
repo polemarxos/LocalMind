@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.89
+
+### Fixed
+- **"A 10 MP picture" came out at 4 MP (1984×1984).** Pictures are made at up to 4 MP — beyond what the models were
+  trained for they come out broken and slow — and a bigger size asked for (up to 64 MP) is now reached by enlarging
+  the result: with the AI upscaler (Real-ESRGAN) when it is installed, then scaled to the exact size. The answer
+  says how it was made ("Made at 1984×1984 and enlarged with Real-ESRGAN 4× to 3168×3168 (10 MP)").
+
 ## 2.26.88
 
 ### Changed

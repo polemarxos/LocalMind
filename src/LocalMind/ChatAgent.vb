@@ -895,7 +895,12 @@ Public Module ChatAgent
             .InputImage = photoFile, .Loras = loras, .Seed = If(PinnedSeed > 0, PinnedSeed, -1)}
         Dim out = Await MediaStudio.GenerateAsync(req, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
         If keepExact Then ResizeTo(out, original.W, original.H)
-        Return $"![{EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}" & If(prof IsNot Nothing, " · 🧩 " & prof.Name, "") & "_" & SkippedLorasNote()
+        ' 🔍 asked for more than the 4 MP a picture is made at ("a 10 MP picture"): enlarged to that size afterwards
+        Dim enlargedNote = ""
+        If photoFile Is Nothing AndAlso size IsNot Nothing AndAlso size.RequestedMegapixels > size.Megapixels * 1.05 Then
+            enlargedNote = Await EnlargeToAsync(out, size.RequestedMegapixels, status, ct)
+        End If
+        Return $"![{EscapeAlt(prompt)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & $"_{r.Name} · {v.Label}" & If(prof IsNot Nothing, " · 🧩 " & prof.Name, "") & "_" & SkippedLorasNote() & enlargedNote
     End Function
 
     ''' <summary>A picture's width and height (0, 0 when it can't be read).</summary>
@@ -907,6 +912,43 @@ Public Module ChatAgent
         Catch
             Return (0, 0)
         End Try
+    End Function
+
+    ''' <summary>
+    ''' Enlarges a made picture to the megapixels asked for, in its shape: with the AI upscaler (Real-ESRGAN, 4×) when
+    ''' it is installed, then scaled to the exact size; without it, only scaled (softer). Returns a note for the answer.
+    ''' </summary>
+    Private Async Function EnlargeToAsync(file As String, megapixels As Double, status As Action(Of String), ct As CancellationToken) As Task(Of String)
+        Dim cur = ImageSizeOf(file)
+        If cur.W <= 0 Then Return ""
+        Dim aspect = cur.W / CDbl(cur.H)
+        Dim th = CInt(Math.Round(Math.Sqrt(megapixels * 1_000_000 / aspect)))
+        Dim tw = CInt(Math.Round(th * aspect))
+        Dim up = VideoMaker.InstalledUpscaler()
+        Dim withAi = False
+        If up IsNot Nothing Then
+            Try
+                status?.Invoke(String.Format(Localizer.T("🔍 Enlarging to {0}×{1}…"), tw, th))
+                Dim tmp = file & ".up.png"
+                Await MediaStudio.GenerateAsync(New MediaStudio.GenerateRequest With {
+                    .Recipe = up, .Variant = MediaStudio.InstalledVariant(up), .Task = "upscale",
+                    .InputImages = New List(Of String) From {file}, .InputImage = file, .OutputPath = tmp},
+                    Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
+                If IO.File.Exists(tmp) Then
+                    IO.File.Copy(tmp, file, True)
+                    IO.File.Delete(tmp)
+                    withAi = True
+                End If
+            Catch ex As OperationCanceledException
+                Throw
+            Catch
+                ' (the upscaler failed: only scaled)
+            End Try
+        End If
+        ResizeTo(file, tw, th)
+        Return vbCrLf & vbCrLf & "_🔍 " & String.Format(If(withAi, Localizer.T("Made at {0}×{1} and enlarged with {2} to {3}×{4} ({5:0.#} MP)."),
+                                                             Localizer.T("Made at {0}×{1} and enlarged to {3}×{4} ({5:0.#} MP) — install an upscaler (Models → Picture → Enlarge / tools) for sharper detail.")),
+                                                    cur.W, cur.H, If(up?.Name, ""), tw, th, tw * CDbl(th) / 1_000_000) & "_"
     End Function
 
     ''' <summary>Scales a made picture to exactly w×h (the input's size, for "keep the same resolution"), in place.</summary>
