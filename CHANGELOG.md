@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.92
+
+### Fixed
+- **Save image as… still opened a second save window** (when the picture was saved to Downloads). A right-click on a
+  picture, video or sound in the chat is now noticed by LocalMind, and a save started from that menu goes only where
+  the first window says.
+
 ## 2.26.91
 
 ### Fixed

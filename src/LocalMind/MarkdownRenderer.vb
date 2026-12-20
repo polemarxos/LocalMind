@@ -366,6 +366,12 @@ Public Module MarkdownRenderer
   function showEmpty(html) { body().innerHTML = '<div id=""empty"">' + html + '</div>'; }
   function usePrompt(el) { try { window.chrome.webview.postMessage({ type: 'prompt', text: el.getAttribute('data-p') }); } catch (e) {} }
   function removeEmpty() { var e = document.getElementById('empty'); if (e) e.remove(); }
+  // (right-click on a result: LocalMind is told, so a Save-as from this menu saves only where the browser's window says)
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('img,video,audio,a') : null;
+    var u = t ? (t.currentSrc || t.src || t.href || '') : '';
+    if (u.indexOf('outputs.localmind') >= 0) { try { window.chrome.webview.postMessage({ type: 'mediamenu' }); } catch (x) {} }
+  }, true);
   function zoom(src) { document.getElementById('lightboxImg').src = src; document.getElementById('lightbox').style.display = 'flex'; }
   // ⬇ a short note (saved to Downloads…) for a few seconds
   var toastTimer = null;

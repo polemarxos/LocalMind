@@ -27,6 +27,8 @@ Public Class MainForm
     Private _streamStart As DateTime
     Private _pendingAttachments As New List(Of AttachmentItem)()
     Private _chatContextMenu As ContextMenuStrip
+    ' (when a picture / video / sound in the chat was last right-clicked)
+    Private _mediaMenuAt As DateTime = DateTime.MinValue
     Private _miDeleteChat As ToolStripMenuItem
     Private _miRenameChat As ToolStripMenuItem
 
@@ -763,8 +765,13 @@ Public Class MainForm
                                                                   Dim u As Uri = Nothing
                                                                   If Not Uri.TryCreate(a.DownloadOperation.Uri, UriKind.Absolute, u) OrElse
                                                                      Not u.Host.Equals("outputs.localmind", StringComparison.OrdinalIgnoreCase) Then Return
-                                                                  ' (the place was already chosen in the browser's own save window — "Save image as…":
-                                                                  '  it is saved there, no second window)
+                                                                  ' (the place was already chosen in the browser's own save window — "Save image as…"
+                                                                  '  from the right-click menu: it is saved there, no second window)
+                                                                  If (DateTime.Now - _mediaMenuAt).TotalMinutes < 2 Then
+                                                                      _mediaMenuAt = DateTime.MinValue
+                                                                      a.Handled = True
+                                                                      Return
+                                                                  End If
                                                                   Try
                                                                       Dim chosenDir = IO.Path.GetDirectoryName(If(a.ResultFilePath, ""))
                                                                       Dim defaultDir = webChat.CoreWebView2.Profile.DefaultDownloadFolderPath
@@ -846,6 +853,10 @@ Public Class MainForm
                 Integer.TryParse(If(obj("index")?.ToString(), ""), idx)
                 Dim txt = If(obj("text")?.ToString(), "")
                 StartEdit(idx, txt)
+                Return
+            End If
+            If obj("type")?.ToString() = "mediamenu" Then
+                _mediaMenuAt = DateTime.Now
                 Return
             End If
             If obj("type")?.ToString() = "zipfiles" Then
