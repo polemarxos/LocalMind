@@ -1185,7 +1185,7 @@
 ## 2.23.0
 
 ### Added
-- **Edit a message you sent, like in Claude chat.** Point at one of your messages and press **✏ Edit**. Change
+- **Edit a message you sent.** Point at one of your messages and press **✏ Edit**. Change
   the text and press **Send** (or Enter; Shift+Enter for a new line, Esc to cancel). Everything after that message
   is dropped and the answer is written again. Pictures and files attached to the message stay with it. You can't
   edit while an answer is being written; press Stop first. **⧉ Copy** copies the message.

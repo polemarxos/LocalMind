@@ -1326,7 +1326,7 @@ Public Class MainForm
         Return If(i < 0, "", content.Substring(i))
     End Function
 
-    ''' <summary>Edit a sent message like Claude chat: replace its text, drop everything after it and answer again.</summary>
+    ''' <summary>Edit a sent message: replace its text, drop everything after it and answer again.</summary>
     Private Async Sub StartEdit(userIndex As Integer, newText As String)
         Dim failed = False
         Try
