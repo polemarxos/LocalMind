@@ -763,6 +763,18 @@ Public Class MainForm
                                                                   Dim u As Uri = Nothing
                                                                   If Not Uri.TryCreate(a.DownloadOperation.Uri, UriKind.Absolute, u) OrElse
                                                                      Not u.Host.Equals("outputs.localmind", StringComparison.OrdinalIgnoreCase) Then Return
+                                                                  ' (the place was already chosen in the browser's own save window — "Save image as…":
+                                                                  '  it is saved there, no second window)
+                                                                  Try
+                                                                      Dim chosenDir = IO.Path.GetDirectoryName(If(a.ResultFilePath, ""))
+                                                                      Dim defaultDir = webChat.CoreWebView2.Profile.DefaultDownloadFolderPath
+                                                                      If Not String.IsNullOrEmpty(chosenDir) AndAlso Not String.IsNullOrEmpty(defaultDir) AndAlso
+                                                                         Not String.Equals(IO.Path.GetFullPath(chosenDir).TrimEnd("\"c), IO.Path.GetFullPath(defaultDir).TrimEnd("\"c), StringComparison.OrdinalIgnoreCase) Then
+                                                                          a.Handled = True
+                                                                          Return
+                                                                      End If
+                                                                  Catch
+                                                                  End Try
                                                                   a.Cancel = True
                                                                   Dim name = Uri.UnescapeDataString(u.AbsolutePath.TrimStart("/"c))
                                                                   Me.Post(Sub() ExportOutput(name))
@@ -780,7 +792,7 @@ Public Class MainForm
                         Dim name = Uri.UnescapeDataString(u.AbsolutePath.TrimStart("/"c))
                         For i = a.MenuItems.Count - 1 To 0 Step -1
                             Dim it = a.MenuItems(i)
-                            If it.Name = "saveImageAs" OrElse it.Name = "saveMediaAs" OrElse it.Name = "saveLinkAs" Then
+                            If it.Name.StartsWith("save", StringComparison.OrdinalIgnoreCase) AndAlso it.Name.EndsWith("As", StringComparison.OrdinalIgnoreCase) Then
                                 Dim ours = webChat.CoreWebView2.Environment.CreateContextMenuItem(it.Label, Nothing, CoreWebView2ContextMenuItemKind.Command)
                                 AddHandler ours.CustomItemSelected, Sub() Me.Post(Sub() ExportOutput(name))
                                 a.MenuItems.RemoveAt(i)

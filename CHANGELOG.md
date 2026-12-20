@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.26.91
+
+### Fixed
+- **Save image as… still opened two save windows.** When the chat view has already asked where to save, the file is
+  now saved there and LocalMind doesn't ask again; the menu item replacement also covers every "Save … as" entry.
+
 ## 2.26.90
 
 ### Fixed
