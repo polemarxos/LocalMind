@@ -35,7 +35,8 @@ jobs:
           $ok = $false
           for ($i = 0; $i -lt 36; $i++) {
             Start-Sleep -Seconds 5
-            if (Test-Path app/LocalMind.old.exe) { $ok = $true; break }
+            # updated = LocalMind.old.exe appeared, or the exe already has a newer version (the new one deletes .old at start)
+            if ((Test-Path app/LocalMind.old.exe) -or ((Get-Item app/LocalMind.exe).VersionInfo.ProductVersion -ne $before)) { $ok = $true; break }
           }
           Start-Sleep -Seconds 5
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -44,7 +45,7 @@ jobs:
           $bmp.Save("shots/after-update.png")
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           $after = (Get-Item app/LocalMind.exe).VersionInfo.ProductVersion
-          Write-Host "After: $after  old.exe present: $ok"
+          Write-Host "After: $after  updated: $ok"
           Get-ChildItem app | Format-Table Name, Length
           if (-not $ok) { throw "LocalMind did not update itself" }
       - uses: actions/upload-artifact@v4
