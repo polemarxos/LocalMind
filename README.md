@@ -96,7 +96,7 @@ the window, LocalMind exits and shows it again next time.
 
 ## Getting started
 
-1. Download `LocalMind.exe` from [Releases](https://github.com/polemarxos/LocalMind/releases).
+1. From [Releases](https://github.com/polemarxos/LocalMind/releases) download `LocalMind-x64-Setup-x.y.z.exe` and run it (only for you, no administrator needed; pick a drive with room for the models). Or take `LocalMind-win-x64.zip` and unzip it into a folder of its own.
 2. Put it in its own folder, for example `D:\LocalMind`, and run it.
 3. Choose a setup and wait for the downloads. A small progress bar at the bottom of the window shows how far
    along they are.

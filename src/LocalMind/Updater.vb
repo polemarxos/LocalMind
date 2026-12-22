@@ -19,6 +19,7 @@ Imports Newtonsoft.Json.Linq
 Public Module Updater
 
     Public Const Repo As String = "polemarxos/LocalMind"
+    Public Const AssetName As String = "LocalMind-win-x64.zip"
     Public ReadOnly ReleasesPage As String = $"https://github.com/{Repo}/releases/latest"
 
     Public Class UpdateInfo
@@ -57,9 +58,13 @@ Public Module Updater
         If tag Is Nothing OrElse Not Version.TryParse(tag.TrimStart("v"c, "V"c), v) Then Return Nothing
         v = New Version(v.Major, v.Minor, Math.Max(0, v.Build))
         If v <= CurrentVersion Then Return Nothing
-        Dim asset = CType(o("assets"), JArray).FirstOrDefault(
-            Function(a) a.Value(Of String)("name").EndsWith(".zip", StringComparison.OrdinalIgnoreCase) OrElse
-                        a.Value(Of String)("name").EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        ' The portable zip by its exact name. Releases also carry an installer (LocalMind-x64-Setup-*.exe),
+        ' which must never be taken for the app itself; installed copies update with this same zip.
+        Dim assets = CType(o("assets"), JArray)
+        Dim asset = assets.FirstOrDefault(Function(a) String.Equals(a.Value(Of String)("name"), AssetName, StringComparison.OrdinalIgnoreCase))
+        If asset Is Nothing Then
+            asset = assets.FirstOrDefault(Function(a) a.Value(Of String)("name").EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        End If
         Return New UpdateInfo With {
             .Version = v, .Tag = tag,
             .Notes = o.Value(Of String)("body"),

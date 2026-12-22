@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.93
+
+### Added
+- **Installer**: `LocalMind-x64-Setup-2.26.93.exe` puts LocalMind in its own folder (only for you, no administrator needed; you can pick another drive for the models), with a Start menu entry and an uninstaller that asks before deleting your models, chats and pictures. The zip is still there; both update themselves.
+
+### Changed
+- Updates download `LocalMind-win-x64.zip` by its exact name, so the installer in the same release is never taken for the app.
+
 ## 2.26.92
 
 ### Fixed

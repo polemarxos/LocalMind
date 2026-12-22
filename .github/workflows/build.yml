@@ -51,11 +51,26 @@ jobs:
           Compress-Archive -Path publish/LocalMind.exe -DestinationPath LocalMind-win-x64.zip
           [Console]::OutputEncoding = [Text.Encoding]::UTF8   # the notes contain emoji
           python -X utf8 tools/release_notes.py "$env:VERSION" | Out-File -Encoding utf8 notes.md
+          # Installer: LocalMind in its own folder (only for the user by default, no admin; the folder can be
+          # changed, e.g. to a drive with room for the models). Named LocalMind-x64-Setup-* so that it sorts after
+          # LocalMind-win-x64.zip: copies older than 2.26.93 update with the first .zip/.exe of the release.
+          $sv = "$env:VERSION".TrimStart('v')
+          New-Item -ItemType Directory -Force setupsrc, dist | Out-Null
+          Copy-Item publish/LocalMind.exe setupsrc/LocalMind.exe
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DAppVersion=$sv" "/DSourceDir=$PWD\setupsrc" installer/LocalMind-x64.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          $setup = "dist/LocalMind-x64-Setup-$sv.exe"
           gh release view "$env:VERSION" *> $null
           if ($LASTEXITCODE -eq 0) {
             # Same version built again (e.g. a fix): replace the download and the notes.
             gh release upload "$env:VERSION" LocalMind-win-x64.zip --clobber
+            gh release upload "$env:VERSION" $setup --clobber
             gh release edit "$env:VERSION" --notes-file notes.md
           } else {
+            # The zip first, the installer after it (older copies take the first file of the release).
             gh release create "$env:VERSION" LocalMind-win-x64.zip --target "${{ github.sha }}" --title "LocalMind $env:VERSION" --notes-file notes.md --latest
+            if ($LASTEXITCODE -ne 0) { throw "release create failed" }
+            gh release upload "$env:VERSION" $setup
           }
