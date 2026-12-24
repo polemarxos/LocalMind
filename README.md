@@ -42,7 +42,7 @@ can untick any you don't want.
 **Many pictures at once.** Attach several pictures, a ZIP of pictures or a whole folder, and say what to do with
 them: "remove the background from all of them", "make them black and white", "put them on a beach". The same
 change is made to each picture, one after another, and the results appear side by side in the chat as they come,
-with a **📦 Save all as ZIP** button (each file keeps its picture's name). Removing the background uses BiRefNet on
+with a **📦 Save all as ZIP** button (each file keeps its picture's name). Removing the background (of one picture too, or of one made earlier in the chat) uses BiRefNet on
 the processor: the full model (cleaner hair and edges) on PCs with 16 GB of RAM or more, the small one on others.
 Any other change goes to the picture edit model. Phone photos stored sideways are turned upright first.
 

@@ -593,7 +593,15 @@ Public Module ChatAgent
                                 If toEdit Is Nothing AndAlso (args.Value(Of Boolean?)("edit_last_picture") = True OrElse AskEditPicture.IsMatch(If(userText, ""))) Then
                                     toEdit = LastMadePicture(md.ToString(), payload)
                                 End If
-                                md.AppendLine().AppendLine().Append(Await MakePictureAsync(prompt, toEdit, status, ct, cast, size))
+                                ' ✂ "remove the background": the background model (see-through PNG), not the edit model; of the
+                                ' attached picture, else the last one made in the chat
+                                Dim cutout = BatchPictures.AsksCutout(userText)
+                                If cutout AndAlso toEdit Is Nothing Then toEdit = LastMadePicture(md.ToString(), payload)
+                                If cutout AndAlso toEdit IsNot Nothing Then
+                                    md.AppendLine().AppendLine().Append(Await CutoutAsync(toEdit, userText, status, ct))
+                                Else
+                                    md.AppendLine().AppendLine().Append(Await MakePictureAsync(prompt, toEdit, status, ct, cast, size))
+                                End If
                                 If firstPicturePrompt Is Nothing Then firstPicturePrompt = prompt
                                 Dim madeNow = LastMadePicture(md.ToString(), Nothing)
                                 If madeNow IsNot Nothing AndAlso Not madePictures.Contains(madeNow) Then madePictures.Add(madeNow)
@@ -1001,6 +1009,16 @@ Public Module ChatAgent
             Return f
         Catch
             Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>✂ The background of a picture removed by the background model: Markdown with the see-through PNG.</summary>
+    Public Async Function CutoutAsync(picture As String, userText As String, status As Action(Of String), ct As CancellationToken) As Task(Of String)
+        Try
+            Dim out = Await MediaStudio.RemoveBackgroundAsync(picture, Sub(p, t) status?.Invoke("✂ " & If(p > 0 AndAlso p < 100, $"{t} ({p}%)", t)), ct, prompt:=userText)
+            Return $"![{EscapeAlt(Localizer.T("Background removed"))}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})" & vbCrLf & vbCrLf & "_✂ BiRefNet_"
+        Finally
+            MediaStudio.ToolsRelease?.Invoke()
         End Try
     End Function
 

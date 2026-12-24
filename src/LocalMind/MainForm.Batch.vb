@@ -94,7 +94,8 @@ Partial Class MainForm
         End Try
         Dim zipFile As String = Nothing
         Try
-            zipFile = BatchPictures.SaveResultsZip(results, If(cutout, "cutout", "edited"), MediaStudio.OutputFolder)
+            ' (one picture: its own buttons are enough)
+            If files.Count > 1 Then zipFile = BatchPictures.SaveResultsZip(results, If(cutout, "cutout", "edited"), MediaStudio.OutputFolder)
         Catch ex As Exception
             failures.Add("ZIP: " & ex.Message)
         End Try

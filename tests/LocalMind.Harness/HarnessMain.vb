@@ -277,7 +277,16 @@ Module HarnessMain
                 ("ΑΦΑΙΡΕΣΕ ΤΟ ΦΟΝΤΟ", 3, False, False, BatchPictures.BatchKind.Cutout),
                 ("Αφαιρεσε το φοντο", 3, False, False, BatchPictures.BatchKind.Cutout),
                 ("βγάλε το φόντο", 1, True, False, BatchPictures.BatchKind.Cutout),
-                ("βγάλε το φόντο", 1, False, False, BatchPictures.BatchKind.None),
+                ("βγάλε το φόντο", 1, False, False, BatchPictures.BatchKind.Cutout),
+                ("remove backround", 1, False, False, BatchPictures.BatchKind.Cutout),
+                ("remove the backgound please", 1, False, False, BatchPictures.BatchKind.Cutout),
+                ("remove bakground", 2, False, False, BatchPictures.BatchKind.Cutout),
+                ("remove the back ground", 1, False, False, BatchPictures.BatchKind.Cutout),
+                ("remove bg", 1, False, False, BatchPictures.BatchKind.Cutout),
+                ("Remove the backround and put her on a beach", 1, False, False, BatchPictures.BatchKind.None),
+                ("make it black and white", 1, False, False, BatchPictures.BatchKind.None),
+                ("remove the background and make a video", 1, False, False, BatchPictures.BatchKind.None),
+                ("fix the backend code", 3, False, False, BatchPictures.BatchKind.Edit),
                 ("θέλω να είναι χωρίς φόντο", 2, False, False, BatchPictures.BatchKind.Cutout),
                 ("κάνε το φόντο διάφανο", 2, False, False, BatchPictures.BatchKind.Cutout),
                 ("remove the background from all of them", 4, False, False, BatchPictures.BatchKind.Cutout),
@@ -306,6 +315,9 @@ Module HarnessMain
                 Dim got = BatchPictures.KindOf(k.Text, k.Count, k.Archive, k.Mode)
                 Check(got = k.Want, $"many pictures: ""{k.Text}"" ({k.Count}{If(k.Archive, ", ZIP", "")}{If(k.Mode, ", picture mode", "")}) → {k.Want}", got.ToString())
             Next
+            Check(BatchPictures.AsksCutout("remove the backround from that picture") AndAlso BatchPictures.AsksCutout("βγάλε το φόντο") AndAlso
+                  Not BatchPictures.AsksCutout("change the background to a beach") AndAlso Not BatchPictures.AsksCutout("make a backend") AndAlso
+                  Not BatchPictures.AsksCutout("a picture of a castle"), "asks only for the background removed (the background model, not the edit model)")
             Check(BatchPictures.TypedText("βγάλε το φόντο" & vbCrLf & vbCrLf & "[Attached ZIP photos.zip: 3 pictures]") = "βγάλε το φόντο", "the typed words without the attachment note")
 
             ' a ZIP: pictures only, by name only (nothing written outside the folder), duplicates renamed
@@ -373,6 +385,11 @@ Module HarnessMain
             Check(BatchPictures.MadeFile("![x](https://outputs.localmind/20261224-1-cutout.png)" & vbLf & "_model_", bt) = m1 AndAlso
                   BatchPictures.MadeFile("(No picture model is downloaded yet)", bt) Is Nothing, "the picture an answer shows")
 
+            Dim answers = {"![a](https://outputs.localmind/20261224-1-cutout.png)" & vbLf & "![b](https://outputs.localmind/20261224-2-cutout.png)", "no picture here", "[🎬 v](https://outputs.localmind/x.mp4)"}
+            Check(BatchPictures.LastPicture(answers, bt) = m2 AndAlso BatchPictures.LastPicture({"![a](https://outputs.localmind/gone.png)"}, bt) Is Nothing,
+                  "the last picture made in the chat (still on disk)")
+            Dim single1 = BatchPictures.Answer(True, 1, New List(Of (Source As String, Made As String)) From {(Path.Combine("in", "me.jpg"), m1)}, Nothing, New List(Of String)(), Nothing, TimeSpan.FromSeconds(6), True)
+            Check(Not single1.Contains("1/1") AndAlso Not single1.Contains("savezip") AndAlso Not MarkdownRenderer.ToHtml(single1).Contains("gallery"), "one picture: no count, no ZIP, shown as usual", single1)
             ' the answer: what was done, the pictures side by side (each with small buttons), the ZIP button
             Dim res As New List(Of (Source As String, Made As String)) From {(Path.Combine("in", "beach.jpg"), m1), (Path.Combine("in", "dog [1].png"), m2)}
             Dim amd = BatchPictures.Answer(True, 3, res, resZip, New List(Of String) From {"cat.jpg: out of memory"}, Nothing, TimeSpan.FromSeconds(75), True)

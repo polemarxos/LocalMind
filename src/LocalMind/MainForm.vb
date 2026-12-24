@@ -973,10 +973,11 @@ Public Class MainForm
         End If
 
         Dim userMsg As New ChatMessage With {.Role = "user", .Content = text}
-        ' 🖼🖼 several pictures (or a ZIP / folder of them): kept as files too, so the same change can be made to each
+        ' 🖼🖼 the pictures (or a ZIP / folder of them): kept as files too, so the same change can be made to each
+        ' (and a background removed by the background model from the original picture)
         Dim pictureCount = _pendingAttachments.Where(Function(a) a.IsImage).Count()
         Dim archives = _pendingAttachments.Where(Function(a) a.PictureFiles IsNot Nothing).ToList()
-        If pictureCount >= 2 OrElse archives.Count > 0 Then
+        If pictureCount >= 1 OrElse archives.Count > 0 Then
             Try
                 Dim keep As String = Nothing
                 Dim used As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
@@ -1083,6 +1084,13 @@ Public Class MainForm
         Try
             ' 🖼🖼 several pictures and one change for each ("remove the background from all of them"): made picture by picture
             Dim lastUser = _session.Messages.LastOrDefault(Function(x) x.Role = "user")
+            ' (✂ "remove the background" with no picture attached: of the last picture made in this chat)
+            If lastUser IsNot Nothing AndAlso lastUser.PictureFiles.Count = 0 Then
+                Dim made = BatchPictures.LastPicture(_session.Messages.Where(Function(x) x.Role = "assistant").Select(Function(x) x.Content), MediaStudio.OutputFolder)
+                If made IsNot Nothing AndAlso BatchPictures.KindOf(BatchPictures.TypedText(lastUser.Content), 1, True) = BatchPictures.BatchKind.Cutout Then
+                    lastUser.PictureFiles.Add(made)
+                End If
+            End If
             Dim batch = BatchKindFor(lastUser, _btnImage IsNot Nothing AndAlso _btnImage.Checked)
             If batch <> BatchPictures.BatchKind.None Then
                 assistantText = Await RunBatchAsync(batch, lastUser, backend, ct)

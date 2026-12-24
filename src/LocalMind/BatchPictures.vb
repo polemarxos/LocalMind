@@ -72,6 +72,9 @@ Public Module BatchPictures
         "συγκριν|συγκρισ|ποια\s+(απο|ειναι)|διαφορ(α|εσ)\b|περιγραψ|τι\s+(δειχν|ειναι|βλεπ)|διαβασ",
         RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
+    ' Typing slips of "background" (backround, backgound, bakground, back ground, bg) read as "background"
+    Private ReadOnly BackgroundSlips As New Regex("\bba?c?k\s?(?:gr?|r)[aeiou]{0,2}n?d?(s?)\b|\bbg(s?)\b", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+
     ''' <summary>Lower case, without accents, final ς as σ (so Greek words match however they are typed).</summary>
     Public Function Plain(text As String) As String
         Dim d = If(text, "").ToLowerInvariant().Normalize(NormalizationForm.FormD)
@@ -88,14 +91,30 @@ Public Module BatchPictures
     ''' Pictures from a ZIP or folder count as "all of them" with fewer words.
     ''' </summary>
     Public Function KindOf(text As String, pictureCount As Integer, fromArchive As Boolean, Optional pictureMode As Boolean = False) As BatchKind
-        If pictureCount < 1 OrElse (pictureCount < 2 AndAlso Not fromArchive) Then Return BatchKind.None
-        Dim t = Plain(text)
+        If pictureCount < 1 Then Return BatchKind.None
+        Dim t = Words(text)
         If t.Trim().Length = 0 OrElse NotEach.IsMatch(t) Then Return BatchKind.None
         Dim cut = CutoutWords.IsMatch(t)
+        ' (✂ even for one picture: the background model, never the edit model, removes a background)
         If cut AndAlso Not ReplaceWords.IsMatch(t) Then Return BatchKind.Cutout
+        If pictureCount < 2 AndAlso Not fromArchive Then Return BatchKind.None
         ' (🖼 picture mode is on: whatever is written is the change, "cyberpunk style" too)
         If cut OrElse EditWords.IsMatch(t) OrElse pictureMode Then Return BatchKind.Edit
         Return BatchKind.None
+    End Function
+
+    ''' <summary>The text as the patterns read it: plain (no accents, lower case) with slips of "background" fixed.</summary>
+    Public Function Words(text As String) As String
+        Return BackgroundSlips.Replace(Plain(text), "background$1$2")
+    End Function
+
+    '''
+    ''' Does the text ask only to remove the background (a see-through cutout, no new background in its place)?
+    ''' Then the background model does it, also for a picture made earlier in the chat.
+    '''
+    Public Function AsksCutout(text As String) As Boolean
+        Dim t = Words(text)
+        Return CutoutWords.IsMatch(t) AndAlso Not ReplaceWords.IsMatch(t)
     End Function
 
     ''' <summary>The words the user typed (without the "[Attached …]" blocks added after them).</summary>
@@ -249,6 +268,18 @@ Public Module BatchPictures
         If left.TotalSeconds < 60 Then Return String.Format(Localizer.T("~{0} s left"), Math.Max(5, CInt(Math.Ceiling(left.TotalSeconds / 5) * 5)))
         Return String.Format(Localizer.T("~{0} min left"), CInt(Math.Ceiling(left.TotalMinutes)))
     End Function
+    ''' <summary>The last picture shown in these answers (made earlier in the chat) that is still on disk, or Nothing.</summary>
+    Public Function LastPicture(answers As IEnumerable(Of String), outputFolder As String) As String
+        For Each md In answers.Reverse()
+            Dim found = Regex.Matches(If(md, ""), "!\[[^\]]*\]\(https://outputs\.localmind/([^)\s]+)\)").Cast(Of Match)().Reverse()
+            For Each mm In found
+                Dim f = Path.Combine(outputFolder, Path.GetFileName(Uri.UnescapeDataString(mm.Groups(1).Value)))
+                If File.Exists(f) AndAlso ImageTools.IsPicture(f) Then Return f
+            Next
+        Next
+        Return Nothing
+    End Function
+
     ''' <summary>The picture a "make a picture" answer shows (Nothing when it shows none).</summary>
     Public Function MadeFile(md As String, outputFolder As String) As String
         Dim mm = Regex.Match(If(md, ""), "\]\(https://outputs\.localmind/([^)\s]+)\)")
@@ -263,7 +294,7 @@ Public Module BatchPictures
         Dim sb As New StringBuilder()
         Dim tookText = If(took.TotalSeconds < 60, $"{took.TotalSeconds:0} s", $"{CInt(Math.Floor(took.TotalMinutes))} min {took.Seconds} s")
         sb.Append("**").Append(If(cutout, "✂ " & Localizer.T("Background removed"), "✏ " & Localizer.T("Pictures changed"))).
-           Append($" · {results.Count}/{total}**").Append(If(final, " · " & tookText, ""))
+           Append(If(total > 1, $" · {results.Count}/{total}", "")).Append("**").Append(If(final, " · " & tookText, ""))
         If Not cutout AndAlso Not String.IsNullOrWhiteSpace(prompt) Then sb.AppendLine().AppendLine().Append("> ").Append(prompt.Replace(vbCr, " ").Replace(vbLf, " "))
         If results.Count > 0 Then
             ' (one picture per line, no empty line between: shown side by side)

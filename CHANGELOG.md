@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.27.1
+
+### Fixed
+- **"Remove the background" always uses the background model (BiRefNet)**, never the picture edit model: also for one
+  attached picture, for a picture made earlier in the chat ("now remove the background"), and with typing slips
+  like "backround", "backgound" or "bg". It gives a see-through PNG and keeps the picture itself unchanged.
+
 ## 2.27.0
 
 ### Added
