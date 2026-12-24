@@ -70,6 +70,35 @@ Public Module ImageTools
         Return outPng
     End Function
 
+    ''' <summary>
+    ''' A copy of the picture standing the right way up, as a file the engines read (PNG / JPEG). Phone photos are
+    ''' often stored sideways with a note (EXIF orientation) to turn them, which the engines don't read. The picture
+    ''' itself (or its PNG) when nothing needs turning.
+    ''' </summary>
+    Public Function UprightCopy(path As String, folder As String) As String
+        Dim src = AsPng(path)
+        Dim o = 1
+        Try
+            Using fs As New FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
+                Using img = Image.FromStream(fs, False, False)
+                    If img.PropertyIdList.Contains(&H112) Then o = BitConverter.ToUInt16(img.GetPropertyItem(&H112).Value, 0)
+                End Using
+            End Using
+        Catch
+        End Try
+        If o <= 1 OrElse o > 8 Then Return src
+        Dim turn = {RotateFlipType.RotateNoneFlipNone, RotateFlipType.RotateNoneFlipNone, RotateFlipType.RotateNoneFlipX,
+                    RotateFlipType.Rotate180FlipNone, RotateFlipType.Rotate180FlipX, RotateFlipType.Rotate90FlipX,
+                    RotateFlipType.Rotate90FlipNone, RotateFlipType.Rotate270FlipX, RotateFlipType.Rotate270FlipNone}(o)
+        Directory.CreateDirectory(folder)
+        Dim out = IO.Path.Combine(folder, IO.Path.GetFileNameWithoutExtension(path) & "-" & Guid.NewGuid().ToString("N").Substring(0, 6) & ".png")
+        Using bmp = Load(src)
+            bmp.RotateFlip(turn)
+            bmp.Save(out, ImageFormat.Png)
+        End Using
+        Return out
+    End Function
+
     ''' <summary>ARGB pixels of a 32-bit copy of the bitmap.</summary>
     Public Function Pixels(bmp As Bitmap) As Integer()
         Using b32 = If(bmp.PixelFormat = PixelFormat.Format32bppArgb, Nothing, New Bitmap(bmp.Width, bmp.Height, PixelFormat.Format32bppArgb))

@@ -24,7 +24,7 @@ You download one exe, pick a setup that suits your graphics card, and that's it.
 
 **Chat.** Runs GGUF models with [llama.cpp](https://github.com/ggml-org/llama.cpp). The Model Manager lists
 thousands of models from Hugging Face and by default shows only the ones that fit in your VRAM. Chat supports
-attachments (images, PDFs, text), documents with page citations, web search, thinking models, personas, folders
+attachments (images, a ZIP or folder of pictures, PDFs, text), documents with page citations, web search, thinking models, personas, folders
 and search. You can also press Ctrl+Alt+Space from anywhere for a quick question.
 
 **Pictures and video.** These use [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), with
@@ -38,6 +38,13 @@ recording. A song can be sung in a cloned voice. Songs export to MP3 or MP4.
 AI runs each step and unloads the chat model in between so the GPU has room. Every result shows up in the chat as
 soon as it's ready, along with the total time it took. Before several steps run, a small window lists them so you
 can untick any you don't want.
+
+**Many pictures at once.** Attach several pictures, a ZIP of pictures or a whole folder, and say what to do with
+them: "remove the background from all of them", "make them black and white", "put them on a beach". The same
+change is made to each picture, one after another, and the results appear side by side in the chat as they come,
+with a **📦 Save all as ZIP** button (each file keeps its picture's name). Removing the background uses BiRefNet on
+the processor: the full model (cleaner hair and edges) on PCs with 16 GB of RAM or more, the small one on others.
+Any other change goes to the picture edit model. Phone photos stored sideways are turned upright first.
 
 You can name your saved profiles in the message, and ask for more than one of a kind. For example: "a picture of
 a castle with the Krea 2 profile, the same prompt with Qwen 2.1, and a 4-second video for each picture". That

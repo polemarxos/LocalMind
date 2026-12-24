@@ -8,7 +8,7 @@ Imports Microsoft.ML.OnnxRuntime
 Imports Microsoft.ML.OnnxRuntime.Tensors
 
 ''' <summary>
-''' Small helper models run with ONNX Runtime on the CPU: background removal (BiRefNet lite 512, MIT) and
+''' Small helper models run with ONNX Runtime on the CPU: background removal (BiRefNet: full 1024 or lite 512, MIT) and
 ''' depth maps for "copy the layout" (Depth Anything V2 small, Apache-2.0).
 ''' </summary>
 Public Module OnnxTools
@@ -24,6 +24,7 @@ Public Module OnnxTools
         MediaStudio.BackgroundRemover = AddressOf RemoveBackgroundAsync
         MediaStudio.DepthEstimator = AddressOf DepthMapAsync
         MediaStudio.EdgeDetector = AddressOf ImageTools.SaveEdges
+        MediaStudio.ToolsRelease = AddressOf ReleaseModels
     End Sub
 
     Private Function Options() As SessionOptions
@@ -33,20 +34,77 @@ Public Module OnnxTools
         Return o
     End Function
 
+    ' ✂ The background model stays loaded while pictures keep coming (many pictures at once), and is let go
+    ' 90 s after the last one, so its memory (several GB for the full model) comes back.
+    Private ReadOnly _cutLock As New Object()
+    Private _cutSession As InferenceSession
+    Private _cutFile As String
+    Private _cutTimer As Threading.Timer
+
+    ''' <summary>The loaded background model for this file (loads it, or swaps the other one out).</summary>
+    Private Function CutoutSession(modelFile As String) As InferenceSession
+        If _cutSession IsNot Nothing AndAlso String.Equals(_cutFile, modelFile, StringComparison.OrdinalIgnoreCase) Then Return _cutSession
+        _cutSession?.Dispose()
+        _cutSession = Nothing
+        _cutFile = Nothing
+        Using opts = Options()
+            _cutSession = New InferenceSession(modelFile, opts)
+        End Using
+        _cutFile = modelFile
+        Return _cutSession
+    End Function
+
+    ''' <summary>Lets go of the loaded background model (its memory comes back).</summary>
+    Public Sub ReleaseModels()
+        SyncLock _cutLock
+            _cutTimer?.Dispose()
+            _cutTimer = Nothing
+            _cutSession?.Dispose()
+            _cutSession = Nothing
+            _cutFile = Nothing
+        End SyncLock
+    End Sub
+
+    ''' <summary>The square side the model reads (1024 for the full model, 512 for the lite one), from the model itself.</summary>
+    Public Function ModelSide(session As InferenceSession) As Integer
+        Dim d = session.InputMetadata.Values.First().Dimensions
+        Dim s = If(d.Length >= 4, d(d.Length - 1), 0)
+        Return If(s > 0, s, 1024)
+    End Function
+
+    ''' <summary>
+    ''' The see-through mask (0 = background, 255 = subject) of a picture: <paramref name="tensor"/> gives the picture
+    ''' as the model's input for the side it reads (side × side, normalized, CHW). Returns the mask and its side.
+    ''' </summary>
+    Public Function AlphaFrom(modelFile As String, tensor As Func(Of Integer, Single()), Optional keepLoaded As Boolean = True) As (Alpha As Byte(), Side As Integer)
+        SyncLock _cutLock
+            _cutTimer?.Dispose()
+            _cutTimer = Nothing
+            Try
+                Dim session = CutoutSession(modelFile)
+                Dim side = ModelSide(session)
+                Dim input = New DenseTensor(Of Single)(tensor(side), {1, 3, side, side})
+                Using results = session.Run({NamedOnnxValue.CreateFromTensor(session.InputMetadata.Keys.First(), input)})
+                    Dim o = results.First().AsEnumerable(Of Single)().ToArray()
+                    Dim alpha = o.Select(Function(x) CByte(Math.Clamp(255.0 / (1.0 + Math.Exp(-x)), 0, 255))).ToArray()
+                    Return (alpha, side)
+                End Using
+            Finally
+                If keepLoaded AndAlso _cutSession IsNot Nothing Then
+                    _cutTimer = New Threading.Timer(Sub(st) ReleaseModels(), Nothing, 90000, Threading.Timeout.Infinite)
+                Else
+                    _cutSession?.Dispose()
+                    _cutSession = Nothing
+                    _cutFile = Nothing
+                End If
+            End Try
+        End SyncLock
+    End Function
+
     Public Function RemoveBackgroundAsync(modelFile As String, picture As String, output As String) As Task
         Return Task.Run(Sub()
-                            Const S = 512
-                            Dim t = ImageTools.ToTensor(picture, S, S, Mean, Std)
-                            Using opts = Options()
-                                Using session As New InferenceSession(modelFile, opts)
-                                    Dim input = New DenseTensor(Of Single)(t.Data, {1, 3, S, S})
-                                    Using results = session.Run({NamedOnnxValue.CreateFromTensor(session.InputMetadata.Keys.First(), input)})
-                                        Dim o = results.First().AsEnumerable(Of Single)().ToArray()
-                                        Dim alpha = o.Select(Function(x) CByte(Math.Clamp(255.0 / (1.0 + Math.Exp(-x)), 0, 255))).ToArray()
-                                        ImageTools.ApplyAlpha(picture, alpha, S, S, output)
-                                    End Using
-                                End Using
-                            End Using
+                            Dim r = AlphaFrom(modelFile, Function(side) ImageTools.ToTensor(picture, side, side, Mean, Std).Data)
+                            ImageTools.ApplyAlpha(picture, r.Alpha, r.Side, r.Side, output)
                         End Sub)
     End Function
 

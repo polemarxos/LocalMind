@@ -273,11 +273,14 @@ recipe(id="flux1-kontext", name="FLUX.1 Kontext (edit)", kind="image", family="F
 
 # ── tools ───────────────────────────────────────────────────────────────────
 bg = one("studioludens/birefnet-lite-512", r"^onnx/model\.onnx$")
+bg_full = one("onnx-community/BiRefNet-ONNX", r"^onnx/model\.onnx$")
 if bg:
+    # (the full model first: LocalMind uses it on PCs with 16 GB of RAM or more, the lite one on others)
     recipe(id="remove-bg", name="Remove background (BiRefNet)", kind="tool", family="BiRefNet",
-           about="Cuts out the main subject and makes the background transparent (PNG). Small and fast, runs on the CPU.",
+           about="Cuts out the main subject and makes the background transparent (PNG). Runs on the CPU: the full model (1024, cleanest edges) on PCs with 16 GB of RAM or more, the lite one (512) on others.",
            steps=1, cfg=0, width=0, height=0, input="required", tasks=["remove-bg"],
-           variants=[dict(label="lite 512", format="onnx", **bg)], parts=[])
+           variants=([dict(label="full 1024", format="onnx", **bg_full)] if bg_full else []) +
+                    [dict(label="lite 512", format="onnx", **bg)], parts=[])
 
 # ── upscalers (ESRGAN) ──────────────────────────────────────────────────────
 def upscaler(rid, name, about, repo, pattern):

@@ -61,6 +61,8 @@ Public Class MainForm
         Public IsAudio As Boolean
         Public Text As String
         Public Base64 As String
+        ''' <summary>🖼🖼 The pictures of an attached ZIP or folder (copied into a temporary folder).</summary>
+        Public PictureFiles As List(Of String)
         Public Chip As Control
         ''' <summary>Reading a scanned document (or the text in a picture) in the background; Send waits for it.</summary>
         Public Reading As Task
@@ -971,8 +973,32 @@ Public Class MainForm
         End If
 
         Dim userMsg As New ChatMessage With {.Role = "user", .Content = text}
+        ' 🖼🖼 several pictures (or a ZIP / folder of them): kept as files too, so the same change can be made to each
+        Dim pictureCount = _pendingAttachments.Where(Function(a) a.IsImage).Count()
+        Dim archives = _pendingAttachments.Where(Function(a) a.PictureFiles IsNot Nothing).ToList()
+        If pictureCount >= 2 OrElse archives.Count > 0 Then
+            Try
+                Dim keep As String = Nothing
+                Dim used As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                For Each a In _pendingAttachments
+                    If a.PictureFiles IsNot Nothing Then
+                        userMsg.PictureFiles.AddRange(a.PictureFiles)
+                    ElseIf a.IsImage AndAlso File.Exists(a.Path) Then
+                        If keep Is Nothing Then keep = BatchPictures.NewFolder()
+                        Dim copy = Path.Combine(keep, BatchPictures.UniqueName(Path.GetFileName(a.Path), used))
+                        File.Copy(a.Path, copy, True)
+                        userMsg.PictureFiles.Add(copy)
+                    End If
+                Next
+                userMsg.PicturesFromArchive = archives.Count > 0
+            Catch ex As Exception
+                Safety.Log(ex, "Keeping the attached pictures")
+            End Try
+        End If
         For Each a In _pendingAttachments
-            If a.IsImage Then
+            If a.PictureFiles IsNot Nothing Then
+                userMsg.Content &= vbCrLf & vbCrLf & a.Text
+            ElseIf a.IsImage Then
                 userMsg.Images.Add(a.Base64)
                 If Not String.IsNullOrWhiteSpace(a.Text) Then
                     userMsg.Content &= vbCrLf & vbCrLf & "[Text read from the attached picture " & Path.GetFileName(a.Path) & "]" & vbCrLf &
@@ -1000,7 +1026,7 @@ Public Class MainForm
 
         txtInput.Clear()
         ClearAttachments()
-        If _btnImage IsNot Nothing AndAlso _btnImage.Checked Then
+        If _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso BatchKindFor(userMsg, True) = BatchPictures.BatchKind.None Then
             Await GenerateImageAsync(text, userMsg)
         Else
             Await GenerateAsync()
@@ -1055,55 +1081,62 @@ Public Class MainForm
         Dim sources As List(Of SourceRef) = Nothing
 
         Try
-            If _btnDocs.Checked OrElse _btnWeb.Checked Then
-                Dim msgId = _streamMsgId
-                sources = Await AppCore.AugmentAsync(payload, _btnDocs.Checked, _btnWeb.Checked,
-                    Sub(t)
-                        SetStatus(t)
-                        Js($"setStatusText('{msgId}', {JsonConvert.SerializeObject(t)});")
-                    End Sub, ct)
+            ' 🖼🖼 several pictures and one change for each ("remove the background from all of them"): made picture by picture
+            Dim lastUser = _session.Messages.LastOrDefault(Function(x) x.Role = "user")
+            Dim batch = BatchKindFor(lastUser, _btnImage IsNot Nothing AndAlso _btnImage.Checked)
+            If batch <> BatchPictures.BatchKind.None Then
+                assistantText = Await RunBatchAsync(batch, lastUser, backend, ct)
+            Else
+                If _btnDocs.Checked OrElse _btnWeb.Checked Then
+                    Dim msgId = _streamMsgId
+                    sources = Await AppCore.AugmentAsync(payload, _btnDocs.Checked, _btnWeb.Checked,
+                        Sub(t)
+                            SetStatus(t)
+                            Js($"setStatusText('{msgId}', {JsonConvert.SerializeObject(t)});")
+                        End Sub, ct)
+                End If
+                ' 📄 a long document (a book) that doesn't fit in what the model reads at once: read in parts, answered from notes
+                If DocumentDigest.EstimateTokens(String.Join(vbLf, payload.Select(Function(m) m.Content))) > 6000 Then
+                    Dim digestId = _streamMsgId
+                    Dim ctxTokens = Await ContextTokensAsync(ct)
+                    Await DocumentDigest.FitAsync(payload, ctxTokens,
+                        Function(sysText, userText) AskOnceAsync(backend, sysText, userText, ct),
+                        Sub(t) Me.Post(Sub()
+                                           SetStatus(t)
+                                           Js($"setStatusText('{digestId}', {JsonConvert.SerializeObject(t)});")
+                                       End Sub), ct,
+                        If(Settings.Backend = BackendKind.BuiltIn, Function(t) AppCore.Engine.CountTokensAsync(t, ct), Nothing))
+                End If
+                ' Run off the UI thread: token callbacks only append to buffers; the timer renders.
+                Dim streamOnce = Function(o As ChatRequestOptions) Task.Run(Function() backend.StreamChatAsync(payload, o,
+                    Sub(token)
+                        SyncLock _liveThinkingLock
+                            _liveThinkingText.Append(token)
+                        End SyncLock
+                    End Sub,
+                    Sub(token)
+                        SyncLock _liveTextLock
+                            _liveAssistantText.Append(token)
+                        End SyncLock
+                        Interlocked.Increment(_streamTokens)
+                    End Sub, ct))
+                ' The model may use tools by itself (draw, make a song, search the web) when the user asks for it.
+                Dim madeId = _streamMsgId
+                Dim answer = Await ChatAgent.AnswerAsync(streamOnce, payload, opts, Not _btnWeb.Checked, AddressOf ToolStatus,
+                                                         Sub()
+                                                             SyncLock _liveTextLock
+                                                                 _liveAssistantText.Clear()
+                                                             End SyncLock
+                                                         End Sub, ct,
+                                                         Sub(m)
+                                                             _madeMarkdown = m
+                                                             Me.Post(Sub() Js($"setMade('{madeId}', {JsonConvert.SerializeObject(MarkdownRenderer.ToHtml(m))});"))
+                                                         End Sub, If(_inVoiceChat, Nothing, New Func(Of List(Of String), HashSet(Of String), Task(Of List(Of String)))(AddressOf AskStepsAsync)),
+                                                         Function(sysT, usrT) AskOnceAsync(backend, sysT, usrT, ct))
+                result = answer.Result
+                If answer.Sources IsNot Nothing Then sources = answer.Sources
+                assistantText = result.Content & answer.Markdown & AppCore.SourcesMarkdown(sources)
             End If
-            ' 📄 a long document (a book) that doesn't fit in what the model reads at once: read in parts, answered from notes
-            If DocumentDigest.EstimateTokens(String.Join(vbLf, payload.Select(Function(m) m.Content))) > 6000 Then
-                Dim digestId = _streamMsgId
-                Dim ctxTokens = Await ContextTokensAsync(ct)
-                Await DocumentDigest.FitAsync(payload, ctxTokens,
-                    Function(sysText, userText) AskOnceAsync(backend, sysText, userText, ct),
-                    Sub(t) Me.Post(Sub()
-                                       SetStatus(t)
-                                       Js($"setStatusText('{digestId}', {JsonConvert.SerializeObject(t)});")
-                                   End Sub), ct,
-                    If(Settings.Backend = BackendKind.BuiltIn, Function(t) AppCore.Engine.CountTokensAsync(t, ct), Nothing))
-            End If
-            ' Run off the UI thread: token callbacks only append to buffers; the timer renders.
-            Dim streamOnce = Function(o As ChatRequestOptions) Task.Run(Function() backend.StreamChatAsync(payload, o,
-                Sub(token)
-                    SyncLock _liveThinkingLock
-                        _liveThinkingText.Append(token)
-                    End SyncLock
-                End Sub,
-                Sub(token)
-                    SyncLock _liveTextLock
-                        _liveAssistantText.Append(token)
-                    End SyncLock
-                    Interlocked.Increment(_streamTokens)
-                End Sub, ct))
-            ' The model may use tools by itself (draw, make a song, search the web) when the user asks for it.
-            Dim madeId = _streamMsgId
-            Dim answer = Await ChatAgent.AnswerAsync(streamOnce, payload, opts, Not _btnWeb.Checked, AddressOf ToolStatus,
-                                                     Sub()
-                                                         SyncLock _liveTextLock
-                                                             _liveAssistantText.Clear()
-                                                         End SyncLock
-                                                     End Sub, ct,
-                                                     Sub(m)
-                                                         _madeMarkdown = m
-                                                         Me.Post(Sub() Js($"setMade('{madeId}', {JsonConvert.SerializeObject(MarkdownRenderer.ToHtml(m))});"))
-                                                     End Sub, If(_inVoiceChat, Nothing, New Func(Of List(Of String), HashSet(Of String), Task(Of List(Of String)))(AddressOf AskStepsAsync)),
-                                                     Function(sysT, usrT) AskOnceAsync(backend, sysT, usrT, ct))
-            result = answer.Result
-            If answer.Sources IsNot Nothing Then sources = answer.Sources
-            assistantText = result.Content & answer.Markdown & AppCore.SourcesMarkdown(sources)
         Catch oce As OperationCanceledException
             SyncLock _liveTextLock
                 assistantText = _liveAssistantText.ToString()
@@ -1299,13 +1332,16 @@ Public Class MainForm
     End Function
 
     Private Shared ReadOnly DocBlock As New Regex("\[Attached document: (.+?)\][\s\S]*?\[End of document\]", RegexOptions.Compiled)
+    ' 🖼🖼 "[Attached ZIP photos.zip: 24 pictures]" → "📦 photos.zip · 24 pictures"
+    Private Shared ReadOnly PicturesBlock As New Regex("\[Attached (?:ZIP|folder) (.+?): (\d+) pictures(?: \(\d+ other files left out\))?\]", RegexOptions.Compiled)
     Private Shared ReadOnly PictureTextBlock As New Regex("\[Text read from the attached picture [^\]]*\][\s\S]*?\[End of text\]", RegexOptions.Compiled)
 
     ''' <summary>Shows "📎 file.pdf" instead of the full document text inside the user bubble.</summary>
     Private Shared Function DisplayText(content As String) As String
         If String.IsNullOrEmpty(content) Then Return ""
         ' (the text read from an attached photo isn't shown: the photo itself is)
-        Return PictureTextBlock.Replace(DocBlock.Replace(content, "📎 $1"), "").Trim()
+        Dim shown = PicturesBlock.Replace(content, Function(m) $"📦 {m.Groups(1).Value} · {m.Groups(2).Value} {Localizer.T("pictures")}")
+        Return PictureTextBlock.Replace(DocBlock.Replace(shown, "📎 $1"), "").Trim()
     End Function
 
     Private Const AttachMark As String = vbCrLf & vbCrLf & "[Attached "
@@ -1692,7 +1728,8 @@ Public Class MainForm
 
     Private Sub btnAttachImage_Click(sender As Object, e As EventArgs) Handles btnAttachImage.Click
         Using dlg As New OpenFileDialog()
-            dlg.Filter = ImageTools.DialogFilter("Images")
+            ' (a ZIP of pictures too: the same change can then be made to each)
+            dlg.Filter = ImageTools.DialogFilter(Localizer.T("Pictures or a ZIP of pictures")).Replace("|*.*|*.*", ";*.zip|*.*|*.*")
             dlg.Multiselect = True
             If dlg.ShowDialog() <> DialogResult.OK Then Return
             AttachFiles(dlg.FileNames)
@@ -1714,7 +1751,21 @@ Public Class MainForm
         Dim skipped As New List(Of String)
         For Each f In paths
             Try
-                If Directory.Exists(f) Then Continue For
+                ' 🖼🖼 a ZIP or a folder with pictures: its pictures (the same change can then be made to each)
+                If Directory.Exists(f) OrElse BatchPictures.ZipHasPictures(f) Then
+                    If Directory.Exists(f) AndAlso Not BatchPictures.FolderHasPictures(f) Then Continue For
+                    SetStatus("Reading the pictures…")
+                    Dim got = BatchPictures.CopyPictures(f, BatchPictures.NewFolder())
+                    If got.Files.Count = 0 Then
+                        skipped.Add(Path.GetFileName(f.TrimEnd("\"c)) & " (" & Localizer.T("no pictures in it") & ")")
+                        Continue For
+                    End If
+                    Dim note = $"[Attached {If(Directory.Exists(f), "folder", "ZIP")} {Path.GetFileName(f.TrimEnd("\"c))}: {got.Files.Count} pictures" &
+                               If(got.Skipped > 0, $" ({got.Skipped} other files left out)", "") & "]"
+                    AddAttachment(New AttachmentItem With {.Path = f.TrimEnd("\"c), .IsImage = False, .PictureFiles = got.Files, .Text = note})
+                    added += 1
+                    Continue For
+                End If
                 If ChatAgent.IsAudioFile(f) Then
                     ' a voice recording (to copy the voice), kept with the conversation
                     AddAttachment(New AttachmentItem With {.Path = ChatAgent.KeepChatAudio(f), .IsAudio = True})
@@ -1728,7 +1779,9 @@ Public Class MainForm
                         AddAttachment(pic)
                         ' 📄 a photo of a page, and a chat model that can't see pictures: the text in it is read instead
                         Dim sel = AppCore.Library.FindByName(cmbModels.SelectedItem?.ToString())
-                        If sel IsNot Nothing AndAlso Not sel.IsVision AndAlso ScanReader.IsAvailable() Then pic.Reading = ReadPictureTextAsync(pic)
+                        ' (not for many pictures at once: those are usually to be changed, not read)
+                        If sel IsNot Nothing AndAlso Not sel.IsVision AndAlso ScanReader.IsAvailable() AndAlso
+                           _pendingAttachments.Where(Function(a) a.IsImage).Count() <= 2 Then pic.Reading = ReadPictureTextAsync(pic)
                     Case ContentKind.Text
                         If content.NeedsOcr Then
                             ' 📄 a scanned PDF: its pages are read with Windows text recognition, in the background
@@ -1798,7 +1851,9 @@ Public Class MainForm
 
     Private Sub AddAttachment(item As AttachmentItem)
         Dim chip As New Label() With {
-            .Text = "  " & If(item.IsImage, "🖼 ", If(item.IsAudio, "🎙 ", "📄 ")) & If(item.IsAudio, Path.GetFileName(item.Path).Substring(23), Path.GetFileName(item.Path)) & "  ✕  ",
+            .Text = "  " & If(item.PictureFiles IsNot Nothing, "📦 ", If(item.IsImage, "🖼 ", If(item.IsAudio, "🎙 ", "📄 "))) &
+                    If(item.IsAudio, Path.GetFileName(item.Path).Substring(23), Path.GetFileName(item.Path)) &
+                    If(item.PictureFiles IsNot Nothing, $" · {item.PictureFiles.Count} {Localizer.T("pictures")}", "") & "  ✕  ",
             .AutoSize = True, .Padding = New Padding(6, 4, 6, 4), .Margin = New Padding(2),
             .BackColor = Theme.CControl, .ForeColor = Theme.CText,
             .Font = New Font("Segoe UI", 8.5!), .Cursor = Cursors.Hand

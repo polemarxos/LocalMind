@@ -1404,20 +1404,117 @@ Public Module MediaStudio
     ''' <summary>Set by the app (Windows): (picture, output edge map).</summary>
     Public Property EdgeDetector As Action(Of String, String)
 
-    ''' <summary>Non-diffusion tools (background removal).</summary>
-    Private Async Function RunToolAsync(req As GenerateRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
-        Dim r = req.Recipe, v = req.Variant
-        Dim pic = req.InputImages.FirstOrDefault(Function(f) Not String.IsNullOrEmpty(f) AndAlso File.Exists(f))
-        If pic Is Nothing Then Throw New Exception(Localizer.T("Choose the picture first (click the picture box)."))
-        If Not IsInstalled(r, v) Then Await DownloadAsync(r, v, progress, ct)
+    ''' <summary>Set by the app (Windows): lets go of the background model (its memory comes back).</summary>
+    Public Property ToolsRelease As Action
+
+    ''' <summary>RAM the full background model (1024) needs while it works (measured: about 8.5 GB).</summary>
+    Public Const FullCutoutRam As Long = 10L * 1024 * 1024 * 1024
+
+    ''' <summary>
+    ''' ✂ Which background model to use: the full one (1024, cleaner hair and edges, finds small things) on PCs with
+    ''' 15 GB of RAM or more, else the lite one (512).
+    ''' </summary>
+    Public Function CutoutVariant(r As MediaRecipe, ramBytes As Long) As MediaVariant
+        If r Is Nothing OrElse r.Variants.Count = 0 Then Return Nothing
+        Dim full = r.Variants.FirstOrDefault(Function(v) If(v.Label, "").Contains("1024"))
+        Dim lite = r.Variants.FirstOrDefault(Function(v) Not If(v.Label, "").Contains("1024"))
+        If full IsNot Nothing AndAlso (ramBytes <= 0 OrElse ramBytes >= 15L * 1024 * 1024 * 1024) Then Return full
+        Return If(lite, r.Variants.First())
+    End Function
+
+    ''' <summary>The background removal tool in the model list.</summary>
+    Public Function CutoutRecipe() As MediaRecipe
+        Return Recipes().FirstOrDefault(Function(x) x.Kind = "tool" AndAlso x.Can("remove-bg"))
+    End Function
+
+    ''' <summary>
+    ''' ✂ Removes the background of one picture: a see-through PNG in the outputs folder, named after the picture.
+    ''' Downloads the model the first time. The full model needs ~10 GB of free RAM: when it isn't free, the chat model
+    ''' is let go first; still not enough (or it fails), the lite model does it. The model stays loaded for the next
+    ''' picture (many at once); <see cref="ToolsRelease"/> lets it go.
+    ''' </summary>
+    Public Async Function RemoveBackgroundAsync(picture As String, progress As Action(Of Integer, String), ct As CancellationToken,
+                                                Optional saveName As String = Nothing, Optional prompt As String = Nothing) As Task(Of String)
+        Dim r = CutoutRecipe()
+        If r Is Nothing Then Throw New Exception(Localizer.T("This tool is not in the model list."))
         If BackgroundRemover Is Nothing Then Throw New Exception("Background removal is not available here.")
+        Dim v = CutoutVariant(r, HardwareInfo.Current().RamBytes)
+        Dim lite = r.Variants.FirstOrDefault(Function(x) Not If(x.Label, "").Contains("1024"))
+        If v IsNot lite AndAlso lite IsNot Nothing Then
+            Dim free = HardwareInfo.FreeRamBytes()
+            If free >= 0 AndAlso free < FullCutoutRam AndAlso AppCore.Settings.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine IsNot Nothing Then
+                progress?.Invoke(0, "Unloading the chat model to free memory…")
+                Await AppCore.Engine.StopAsync()
+                GC.Collect()
+                free = HardwareInfo.FreeRamBytes()
+            End If
+            ' (not enough free memory even so: the lite model, which needs ~2 GB)
+            If free >= 0 AndAlso free < FullCutoutRam Then v = lite
+        End If
+        If Not IsInstalled(r, v) Then Await DownloadAsync(r, v, progress, ct)
+        ct.ThrowIfCancellationRequested()
+        ModelFiles.MarkUsed("media:" & r.Id)
+        Dim baseName = If(String.IsNullOrWhiteSpace(saveName), Path.GetFileNameWithoutExtension(picture), saveName)
+        baseName = String.Concat(baseName.Select(Function(c) If(Path.GetInvalidFileNameChars().Contains(c), "_"c, c))).Trim()
+        If baseName.Length > 60 Then baseName = baseName.Substring(0, 60)
+        Dim out = Path.Combine(OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{baseName}-cutout.png")
+        Dim n = 2
+        While File.Exists(out)
+            out = Path.Combine(OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{baseName}-cutout-{n}.png")
+            n += 1
+        End While
         progress?.Invoke(30, "Removing the background…")
-        Dim out = Path.Combine(OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-cutout.png")
-        Await BackgroundRemover(LocalPath(v), pic, out)
-        req.Outputs = New List(Of String) From {out}
-        SaveSettingsFor(out, req, "remove-bg", 0)
+        ' (a phone photo stored sideways with a note to turn it: turned first, so the cutout stands upright)
+        Dim original = picture
+        picture = ImageTools.UprightCopy(original, Path.Combine(Path.GetTempPath(), "LocalMind-pictures"))
+        Dim turned = Not String.Equals(picture, ImageTools.AsPng(original), StringComparison.OrdinalIgnoreCase)
+        Dim fullFailed = False
+        Dim failure As Exception = Nothing
+        Try
+            Await BackgroundRemover(LocalPath(v), picture, out)
+        Catch ex As Exception When v IsNot lite AndAlso lite IsNot Nothing AndAlso Not ct.IsCancellationRequested
+            ' (the full model couldn't run, e.g. out of memory: the lite one does it)
+            fullFailed = True
+        Catch ex As Exception
+            failure = ex
+        End Try
+        If fullFailed Then
+            Try
+                ToolsRelease?.Invoke()
+                GC.Collect()
+                v = lite
+                If Not IsInstalled(r, v) Then Await DownloadAsync(r, v, progress, ct)
+                progress?.Invoke(30, "Removing the background…")
+                Await BackgroundRemover(LocalPath(v), picture, out)
+            Catch ex As Exception
+                failure = ex
+            End Try
+        End If
+        If turned Then
+            Try
+                File.Delete(picture)
+            Catch
+            End Try
+        End If
+        If failure IsNot Nothing Then Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw()
+        SaveSettingsFor(out, New GenerateRequest With {.Recipe = r, .Variant = v, .Task = "remove-bg", .Prompt = If(String.IsNullOrWhiteSpace(prompt), Path.GetFileName(original), prompt),
+                                                        .InputImages = New List(Of String) From {original}, .InputImage = original}, "remove-bg", 0)
         progress?.Invoke(100, "Done")
         Return out
+    End Function
+
+    ''' <summary>Non-diffusion tools (background removal).</summary>
+    Private Async Function RunToolAsync(req As GenerateRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
+        Dim pic = req.InputImages.FirstOrDefault(Function(f) Not String.IsNullOrEmpty(f) AndAlso File.Exists(f))
+        If pic Is Nothing Then Throw New Exception(Localizer.T("Choose the picture first (click the picture box)."))
+        Try
+            Dim out = Await RemoveBackgroundAsync(pic, progress, ct, prompt:=req.Prompt)
+            req.Outputs = New List(Of String) From {out}
+            Return out
+        Finally
+            ' (one picture: the model's memory comes back right away)
+            ToolsRelease?.Invoke()
+        End Try
     End Function
 
     Private Async Function DownloadFilesAsync(files As List(Of MediaFile), progress As Action(Of Integer, String), ct As CancellationToken) As Task

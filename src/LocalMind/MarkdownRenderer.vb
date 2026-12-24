@@ -30,8 +30,39 @@ Public Module MarkdownRenderer
     ' (older answers have a separate "💾 Export…" link: the buttons under the result replace it)
     Private ReadOnly OldExportLink As New Regex("<p>\s*<a href=""https://action\.localmind/export\?f=[^""]+""[^>]*>[^<]*</a>\s*</p>\s*", RegexOptions.Compiled Or RegexOptions.IgnoreCase)
 
+    ' 🖼🖼 Many results in one paragraph (one picture per line, as many pictures at once are answered): side by side
+    Private ReadOnly GalleryPara As New Regex("<p>((?:\s*<img src=""https://outputs\.localmind/[^""]+""[^>]*>\s*){2,})</p>", RegexOptions.Compiled Or RegexOptions.IgnoreCase)
+    Private ReadOnly GalleryImg As New Regex("<img src=""https://outputs\.localmind/([^""]+)""([^>]*)>", RegexOptions.Compiled Or RegexOptions.IgnoreCase)
+    Private ReadOnly AltText As New Regex("alt=""([^""]*)""", RegexOptions.Compiled Or RegexOptions.IgnoreCase)
+
+    ''' <summary>Pictures side by side, each with its name and small ⬇ 💾 📝 buttons.</summary>
+    Private Function Gallery(html As String) As String
+        Return GalleryPara.Replace(html,
+            Function(m)
+                Dim cells = GalleryImg.Matches(m.Groups(1).Value).Cast(Of Match)().Select(
+                    Function(g)
+                        Dim f = g.Groups(1).Value
+                        Dim attrs = g.Groups(2).Value.TrimEnd("/"c, " "c)
+                        Dim alt = AltText.Match(attrs)
+                        Dim a = Function(path As String, label As String, tip As String) _
+                                    $"<a href=""https://action.localmind/{path}"" title=""{Net.WebUtility.HtmlEncode(tip)}"">{label}</a>"
+                        Return $"<span class=""cell""><img class=""g"" src=""https://outputs.localmind/{f}""{attrs} onclick=""zoom(this.src)"">" &
+                               If(alt.Success AndAlso alt.Groups(1).Value <> "", $"<span class=""cell-name"" title=""{alt.Groups(1).Value}"">{alt.Groups(1).Value}</span>", "") &
+                               "<span class=""media-bar cell-bar"">" &
+                               a($"download?f={f}", "⬇", Localizer.T("Save in your Downloads folder")) &
+                               a($"export?f={f}", "💾", Localizer.T("Choose the folder, name and format")) &
+                               a($"prompt?f={f}", "📝", Localizer.T("See the prompt and settings this was made with; copy it or use it again")) &
+                               "</span></span>"
+                    End Function)
+                Return "<div class=""gallery"">" & String.Concat(cells) & "</div>"
+            End Function)
+    End Function
+
     Private Function MediaLinks(html As String) As String
         html = OldExportLink.Replace(html, "")
+        html = Gallery(html)
+        ' (📦 the ZIP of many pictures: a button)
+        html = html.Replace("<a href=""https://action.localmind/savezip?", "<a class=""zip-btn"" href=""https://action.localmind/savezip?")
         html = MediaLink.Replace(html, Function(m)
                                            Dim ext = m.Groups(3).Value.ToLowerInvariant()
                                            Dim isVideo = ext = "mp4" OrElse ext = "webm"
@@ -73,7 +104,7 @@ Public Module MarkdownRenderer
     End Function
 
     ' (for a PDF: players and the buttons under them don't print)
-    Private ReadOnly PrintBar As New Regex("<span class=""media-bar"">(?:(?!</span>).)*</span>", RegexOptions.Compiled Or RegexOptions.Singleline)
+    Private ReadOnly PrintBar As New Regex("<span class=""media-bar( cell-bar)?"">(?:(?!</span>).)*</span>", RegexOptions.Compiled Or RegexOptions.Singleline)
     Private ReadOnly PrintPlayer As New Regex("<(audio|video) src=""https://outputs\.localmind/([^""]+)""[^>]*></\1>", RegexOptions.Compiled Or RegexOptions.IgnoreCase)
 
     ''' <summary>
@@ -313,6 +344,14 @@ Public Module MarkdownRenderer
         sb.AppendLine("  .media-bar a { padding:3px 10px; border:1px solid #3a3d48; border-radius:12px; color:#cfd3dc; background:#24262d; text-decoration:none; }")
         sb.AppendLine("  .media-bar a:hover { background:#2f3240; border-color:#4ea1ff; color:#fff; }")
         sb.AppendLine("  .media .media-bar { margin-top:6px; }")
+        sb.AppendLine("  .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin:10px 0; }")
+        sb.AppendLine("  .gallery .cell { display:flex; flex-direction:column; min-width:0; background:#1d1e22; border:1px solid #33353d; border-radius:8px; padding:6px; }")
+        sb.AppendLine("  .gallery img.g { width:100%; height:170px; object-fit:contain; margin:0; border-radius:6px; cursor:zoom-in; background:repeating-conic-gradient(#3a3a3f 0 25%, #2c2c31 0 50%) 0 0/16px 16px; }")
+        sb.AppendLine("  .gallery .cell-name { font-size:11.5px; color:#9a9aa2; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }")
+        sb.AppendLine("  .gallery .cell-bar { justify-content:center; gap:4px; margin:4px 0 0; }")
+        sb.AppendLine("  .gallery .cell-bar a { padding:1px 9px; }")
+        sb.AppendLine("  a.zip-btn { display:inline-block; padding:6px 16px; border:1px solid #2f6b47; border-radius:16px; background:#1f3a2a; color:#d1fae5; text-decoration:none; font-weight:600; }")
+        sb.AppendLine("  a.zip-btn:hover { background:#28503a; border-color:#4caf7a; color:#fff; border-bottom-style:solid; }")
         sb.AppendLine("  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#1f3a2a; color:#d1fae5; border:1px solid #2f6b47; padding:8px 14px; border-radius:10px; font-size:13px; display:none; z-index:10; max-width:80%; }")
         sb.AppendLine("  #toast.warn { background:#3a2a1f; color:#fde7d1; border-color:#6b4a2f; }")
         sb.AppendLine("  .cursor-inline::after { content: '\25CA'; animation: blink 1s steps(2) infinite; color: #4ea1ff; margin-left: 2px; }")

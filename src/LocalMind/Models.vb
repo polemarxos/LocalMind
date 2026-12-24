@@ -9,6 +9,13 @@ Public Class ChatMessage
     Public Property Images As List(Of String) = New List(Of String)()
     ''' <summary>Sound files attached to the message (kept in the chat audio folder), e.g. a voice to copy.</summary>
     Public Property AudioFiles As List(Of String) = New List(Of String)()
+    ''' <summary>
+    ''' The pictures as files, when several were attached together or came in a ZIP / folder (kept in a temporary
+    ''' folder): the same change can be made to each of them.
+    ''' </summary>
+    Public Property PictureFiles As List(Of String) = New List(Of String)()
+    ''' <summary>The pictures came from a ZIP or a folder (not attached one by one).</summary>
+    Public Property PicturesFromArchive As Boolean
     ''' <summary>Model that produced an assistant message (for mixed-model chats).</summary>
     Public Property Model As String
     Public Property TokensPerSecond As Double
@@ -21,6 +28,14 @@ Public Class ChatMessage
 
     Public Function ShouldSerializeImages() As Boolean
         Return Images IsNot Nothing AndAlso Images.Count > 0
+    End Function
+
+    Public Function ShouldSerializePictureFiles() As Boolean
+        Return PictureFiles IsNot Nothing AndAlso PictureFiles.Count > 0
+    End Function
+
+    Public Function ShouldSerializePicturesFromArchive() As Boolean
+        Return PicturesFromArchive
     End Function
 
     Public Function ShouldSerializeAudioFiles() As Boolean

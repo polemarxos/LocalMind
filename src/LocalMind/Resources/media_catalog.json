@@ -2208,7 +2208,7 @@
   "name": "Remove background (BiRefNet)",
   "kind": "tool",
   "family": "BiRefNet",
-  "about": "Cuts out the main subject and makes the background transparent (PNG). Small and fast, runs on the CPU.",
+  "about": "Cuts out the main subject and makes the background transparent (PNG). Runs on the CPU: the full model (1024, cleanest edges) on PCs with 16 GB of RAM or more, the lite one (512) on others.",
   "steps": 1,
   "cfg": 0,
   "width": 0,
@@ -2228,6 +2228,13 @@
   "uncensored": false,
   "prefix": "",
   "variants": [
+   {
+    "label": "full 1024",
+    "format": "onnx",
+    "repo": "onnx-community/BiRefNet-ONNX",
+    "path": "onnx/model.onnx",
+    "size": 972666916
+   },
    {
     "label": "lite 512",
     "format": "onnx",

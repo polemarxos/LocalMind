@@ -1560,5 +1560,17 @@
 "LoRAs in use: the model waits in RAM instead of on the disk this time": "Χρησιμοποιούνται LoRA: το μοντέλο περιμένει αυτή τη φορά στη μνήμη RAM αντί για τον δίσκο",
 "🔍 Enlarging to {0}×{1}…": "🔍 Μεγέθυνση σε {0}×{1}…",
 "Made at {0}×{1} and enlarged with {2} to {3}×{4} ({5:0.#} MP).": "Φτιάχτηκε σε {0}×{1} και μεγεθύνθηκε με το {2} σε {3}×{4} ({5:0.#} MP).",
-"Made at {0}×{1} and enlarged to {3}×{4} ({5:0.#} MP) — install an upscaler (Models → Picture → Enlarge / tools) for sharper detail.": "Φτιάχτηκε σε {0}×{1} και μεγεθύνθηκε σε {3}×{4} ({5:0.#} MP) — εγκαταστήστε ένα upscaler (Μοντέλα → Εικόνα → Μεγέθυνση / εργαλεία) για πιο καθαρές λεπτομέρειες."
+"Made at {0}×{1} and enlarged to {3}×{4} ({5:0.#} MP) — install an upscaler (Models → Picture → Enlarge / tools) for sharper detail.": "Φτιάχτηκε σε {0}×{1} και μεγεθύνθηκε σε {3}×{4} ({5:0.#} MP) — εγκαταστήστε ένα upscaler (Μοντέλα → Εικόνα → Μεγέθυνση / εργαλεία) για πιο καθαρές λεπτομέρειες.",
+"Unloading the chat model to free memory…": "Αποφόρτωση του μοντέλου συνομιλίας για να ελευθερωθεί μνήμη…",
+"Writing the instruction for the pictures…": "Γράφεται η οδηγία για τις εικόνες…",
+"Background removed": "Αφαιρέθηκε το φόντο",
+"Pictures changed": "Οι εικόνες άλλαξαν",
+"Save all as ZIP": "Αποθήκευση όλων σε ZIP",
+"Not done:": "Δεν έγιναν:",
+"no pictures in it": "δεν έχει εικόνες",
+"pictures": "εικόνες",
+"Pictures or a ZIP of pictures": "Εικόνες ή ZIP με εικόνες",
+"Reading the pictures…": "Διαβάζονται οι εικόνες…",
+"~{0} s left": "~{0} δευτ. ακόμη",
+"~{0} min left": "~{0} λεπτά ακόμη"
 }

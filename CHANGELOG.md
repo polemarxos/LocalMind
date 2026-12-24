@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.27.0
+
+### Added
+- **Many pictures at once.** Attach several pictures, a ZIP of pictures or a folder, and ask for one change for all of
+  them ("remove the background from all of them", "βγάλε το φόντο από όλες", "make them black and white"). Each
+  picture is done in turn, with a progress line and the time left. The results show side by side in the answer as
+  they come, each with small save buttons, and **📦 Save all as ZIP** saves them together, named after their pictures.
+  A picture that fails is listed and the others go on; Stop keeps what is done.
+- **Better background removal.** The full BiRefNet model (1024) is used on PCs with 16 GB of RAM or more: cleaner hair
+  and edges, and small things next to the subject are no longer kept. When there isn't enough free memory, the chat
+  model is unloaded first; otherwise the small model (512) does it. It also works from the Library's ✂ button.
+
+### Fixed
+- Phone photos stored sideways are turned upright before their background is removed or they are changed.
+
 ## 2.26.93
 
 ### Added

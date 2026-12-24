@@ -22,6 +22,9 @@ Partial Class MainForm
                 Dim unused = MergeVideosAsync(q("a"), q("b"))
             Case "export"
                 ExportOutput(q("f"))
+            Case "savezip"
+                ' 📦 the results of many pictures in one ZIP
+                ExportOutput(q("f"))
             Case "download"
                 DownloadOutput(q("f"), q("as"))
             Case "variations"

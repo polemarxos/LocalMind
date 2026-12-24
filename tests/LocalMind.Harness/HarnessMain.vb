@@ -31,6 +31,22 @@ Module HarnessMain
     Async Function RunAsync(args As String()) As Task
         Dim only = If(args.Length > 0, args(0), "all")
 
+        If only = "chathtml" Then
+            ' 🖼 the chat view with one question and answer, as a page (to look at a change without Windows):
+            ' chathtml <answer.md> <out.html> [user text]
+            Dim answerHtml = MarkdownRenderer.ToHtml(File.ReadAllText(args(1)))
+            Dim userText = If(args.Length > 3, args(3), "")
+            Dim page = MarkdownRenderer.ShellHtml().Replace("</body>",
+                "<script>window.addEventListener('load', function () {" &
+                $"appendUser({Newtonsoft.Json.JsonConvert.SerializeObject(userText)}, null, '');" &
+                "appendAssistantStart('m1');" &
+                $"finalizeAssistant('m1', {Newtonsoft.Json.JsonConvert.SerializeObject(answerHtml)}, '', '');" &
+                "});</script></body>")
+            File.WriteAllText(args(2), page)
+            Console.WriteLine("written " & args(2))
+            Return
+        End If
+
         If only = "plan" Then
             ' 🧭 the planning question against a real model (LOCALMIND_TEST_SERVER)
             Console.WriteLine("== Steps planned by a real model")
@@ -254,6 +270,164 @@ Module HarnessMain
             ' 📅 how long ago an engine version came out
             Check(EngineChanges.Age(DateTime.Now) = "today" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-1)) = "yesterday" AndAlso EngineChanges.Age(DateTime.Now.AddDays(-3)) = "3 days ago",
                   "release age: today / yesterday / 3 days ago")
+            ' 🖼🖼 many pictures, one change for each
+            Console.WriteLine("== Many pictures, one change")
+            Dim kinds As (Text As String, Count As Integer, Archive As Boolean, Mode As Boolean, Want As BatchPictures.BatchKind)() = {
+                ("αφαίρεσε το φόντο από όλες", 5, False, False, BatchPictures.BatchKind.Cutout),
+                ("ΑΦΑΙΡΕΣΕ ΤΟ ΦΟΝΤΟ", 3, False, False, BatchPictures.BatchKind.Cutout),
+                ("Αφαιρεσε το φοντο", 3, False, False, BatchPictures.BatchKind.Cutout),
+                ("βγάλε το φόντο", 1, True, False, BatchPictures.BatchKind.Cutout),
+                ("βγάλε το φόντο", 1, False, False, BatchPictures.BatchKind.None),
+                ("θέλω να είναι χωρίς φόντο", 2, False, False, BatchPictures.BatchKind.Cutout),
+                ("κάνε το φόντο διάφανο", 2, False, False, BatchPictures.BatchKind.Cutout),
+                ("remove the background from all of them", 4, False, False, BatchPictures.BatchKind.Cutout),
+                ("Remove background", 2, False, False, BatchPictures.BatchKind.Cutout),
+                ("make the backgrounds transparent", 2, False, False, BatchPictures.BatchKind.Cutout),
+                ("cut out the people", 3, False, False, BatchPictures.BatchKind.Cutout),
+                ("remove the background and put them on a beach", 3, False, False, BatchPictures.BatchKind.Edit),
+                ("replace the background with a white studio", 3, False, False, BatchPictures.BatchKind.Edit),
+                ("άλλαξε το φόντο σε παραλία", 3, False, False, BatchPictures.BatchKind.Edit),
+                ("βγάλε το φόντο και βάλε λευκό φόντο", 2, False, False, BatchPictures.BatchKind.Edit),
+                ("βγάλε το φόντο και βάλ' τους σε παραλία", 2, False, False, BatchPictures.BatchKind.Edit),
+                ("make them black and white", 3, False, False, BatchPictures.BatchKind.Edit),
+                ("κάν' τες ασπρόμαυρες", 3, False, False, BatchPictures.BatchKind.Edit),
+                ("χρωμάτισε όλες τις φωτογραφίες", 2, False, False, BatchPictures.BatchKind.Edit),
+                ("βγάλε τα γυαλιά από όλους", 2, False, False, BatchPictures.BatchKind.Edit),
+                ("which one is better?", 2, False, False, BatchPictures.BatchKind.None),
+                ("make a video from these pictures", 3, False, False, BatchPictures.BatchKind.None),
+                ("combine them into one picture", 2, False, False, BatchPictures.BatchKind.None),
+                ("φτιάξε ένα βίντεο με αυτές", 3, False, False, BatchPictures.BatchKind.None),
+                ("τι δείχνουν αυτές οι φωτογραφίες;", 3, False, False, BatchPictures.BatchKind.None),
+                ("ένωσε τις σε μία εικόνα", 2, False, False, BatchPictures.BatchKind.None),
+                ("cyberpunk style", 3, False, True, BatchPictures.BatchKind.Edit),
+                ("cyberpunk style", 3, False, False, BatchPictures.BatchKind.None),
+                ("", 3, False, True, BatchPictures.BatchKind.None)}
+            For Each k In kinds
+                Dim got = BatchPictures.KindOf(k.Text, k.Count, k.Archive, k.Mode)
+                Check(got = k.Want, $"many pictures: ""{k.Text}"" ({k.Count}{If(k.Archive, ", ZIP", "")}{If(k.Mode, ", picture mode", "")}) → {k.Want}", got.ToString())
+            Next
+            Check(BatchPictures.TypedText("βγάλε το φόντο" & vbCrLf & vbCrLf & "[Attached ZIP photos.zip: 3 pictures]") = "βγάλε το φόντο", "the typed words without the attachment note")
+
+            ' a ZIP: pictures only, by name only (nothing written outside the folder), duplicates renamed
+            Dim bt = Path.Combine(Path.GetTempPath(), "lm-batch-test-" & Guid.NewGuid().ToString("N"))
+            Directory.CreateDirectory(bt)
+            Dim zin = Path.Combine(bt, "in.zip")
+            Using z = IO.Compression.ZipFile.Open(zin, IO.Compression.ZipArchiveMode.Create)
+                For Each e In {"a.jpg", "sub/a.jpg", "../../evil.png", "__MACOSX/._a.jpg", ".hidden.png", "notes.txt", "C:\x\win.PNG", "deep/er/photo.heic"}
+                    Using w As New StreamWriter(z.CreateEntry(e).Open())
+                        w.Write("x")
+                    End Using
+                Next
+                z.CreateEntry("empty.png")
+                z.CreateEntry("folder/")
+            End Using
+            Check(BatchPictures.ZipHasPictures(zin), "a ZIP with pictures is seen as pictures")
+            Dim into = Path.Combine(bt, "out")
+            Dim got1 = BatchPictures.CopyPictures(zin, into)
+            Dim names = String.Join(",", got1.Files.Select(Function(f) Path.GetFileName(f)))
+            Check(names = "evil.png,a.jpg,win.PNG,photo.heic,a (2).jpg", "ZIP pictures: names only, duplicates renamed, others left out", names)
+            Check(got1.Files.All(Function(f) Path.GetDirectoryName(f) = into) AndAlso Not File.Exists(Path.Combine(bt, "evil.png")) AndAlso
+                  Not File.Exists(Path.Combine(Path.GetDirectoryName(bt), "evil.png")), "a ZIP entry can't write outside its folder")
+            Check(got1.Skipped = 4, "ZIP: the macOS copy, the hidden file, the text and the empty picture are left out", got1.Skipped.ToString())
+            Dim ztxt = Path.Combine(bt, "docs.zip")
+            Using z = IO.Compression.ZipFile.Open(ztxt, IO.Compression.ZipArchiveMode.Create)
+                Using w As New StreamWriter(z.CreateEntry("readme.txt").Open())
+                    w.Write("x")
+                End Using
+            End Using
+            Check(Not BatchPictures.ZipHasPictures(ztxt) AndAlso Not BatchPictures.ZipHasPictures(Path.Combine(bt, "none.zip")), "a ZIP without pictures stays a document")
+            ' at most 300 pictures from one ZIP
+            Dim zbig = Path.Combine(bt, "big.zip")
+            Using z = IO.Compression.ZipFile.Open(zbig, IO.Compression.ZipArchiveMode.Create)
+                For i = 1 To 305
+                    Using w As New StreamWriter(z.CreateEntry($"p{i:000}.jpg").Open())
+                        w.Write("x")
+                    End Using
+                Next
+            End Using
+            Dim gotBig = BatchPictures.CopyPictures(zbig, Path.Combine(bt, "big"))
+            Check(gotBig.Files.Count = 300 AndAlso gotBig.Skipped = 5, "at most 300 pictures from one ZIP", $"{gotBig.Files.Count} / {gotBig.Skipped}")
+            ' a folder (and the folders in it)
+            Dim fold = Path.Combine(bt, "photos")
+            Directory.CreateDirectory(Path.Combine(fold, "day2"))
+            File.WriteAllText(Path.Combine(fold, "1.jpg"), "x")
+            File.WriteAllText(Path.Combine(fold, "day2", "2.png"), "x")
+            File.WriteAllText(Path.Combine(fold, "list.txt"), "x")
+            Check(BatchPictures.FolderHasPictures(fold) AndAlso Not BatchPictures.FolderHasPictures(Path.Combine(bt, "out-none")), "a folder with pictures is seen as pictures")
+            Dim gotF = BatchPictures.CopyPictures(fold, Path.Combine(bt, "fold"))
+            Check(String.Join(",", gotF.Files.Select(Function(f) Path.GetFileName(f))) = "1.jpg,2.png" AndAlso gotF.Skipped = 1, "folder: its pictures and those in its folders",
+                  String.Join(",", gotF.Files.Select(Function(f) Path.GetFileName(f))))
+
+            ' the results in one ZIP, named after their pictures
+            Dim m1 = Path.Combine(bt, "20261224-1-cutout.png"), m2 = Path.Combine(bt, "20261224-2-cutout.png")
+            File.WriteAllText(m1, "1") : File.WriteAllText(m2, "2")
+            Dim resZip = BatchPictures.SaveResultsZip({(Path.Combine("in", "beach.jpg"), m1), (Path.Combine("in", "beach.png"), m2), (Path.Combine("in", "gone.jpg"), Path.Combine(bt, "missing.png"))}, "cutout", Path.Combine(bt, "outputs"))
+            Using z = IO.Compression.ZipFile.OpenRead(resZip)
+                Dim zn = String.Join(",", z.Entries.Select(Function(e) e.FullName))
+                Check(zn = "beach-cutout.png,beach-cutout (2).png", "results ZIP: named after the pictures, a missing result left out", zn)
+            End Using
+            Check(BatchPictures.SaveResultsZip(New List(Of (Source As String, Made As String))(), "cutout", bt) Is Nothing, "no results: no ZIP")
+            Check(BatchPictures.UniqueName("a/b:c?.png", New HashSet(Of String)()) = "a_b_c_.png" AndAlso BatchPictures.UniqueName("..", New HashSet(Of String)()) = "picture.png", "safe file names")
+            Check(BatchPictures.TimeLeft(2, 10, TimeSpan.FromSeconds(20)) = "~2 min left" AndAlso BatchPictures.TimeLeft(1, 3, TimeSpan.FromSeconds(10)) = "~20 s left" AndAlso
+                  BatchPictures.TimeLeft(0, 3, TimeSpan.Zero) = "", "time left", BatchPictures.TimeLeft(2, 10, TimeSpan.FromSeconds(20)))
+            Check(BatchPictures.MadeFile("![x](https://outputs.localmind/20261224-1-cutout.png)" & vbLf & "_model_", bt) = m1 AndAlso
+                  BatchPictures.MadeFile("(No picture model is downloaded yet)", bt) Is Nothing, "the picture an answer shows")
+
+            ' the answer: what was done, the pictures side by side (each with small buttons), the ZIP button
+            Dim res As New List(Of (Source As String, Made As String)) From {(Path.Combine("in", "beach.jpg"), m1), (Path.Combine("in", "dog [1].png"), m2)}
+            Dim amd = BatchPictures.Answer(True, 3, res, resZip, New List(Of String) From {"cat.jpg: out of memory"}, Nothing, TimeSpan.FromSeconds(75), True)
+            Dim ah = MarkdownRenderer.ToHtml(amd)
+            Check(amd.Contains("2/3") AndAlso amd.Contains("1 min 15 s"), "answer: 2 of 3 done, the time it took", amd)
+            Check(ah.Contains("class=""gallery""") AndAlso Text.RegularExpressions.Regex.Matches(ah, "class=""cell""").Count = 2 AndAlso ah.Contains("cell-name") AndAlso
+                  ah.Contains("onclick=""zoom(this.src)"""), "answer: the pictures side by side, with their names; a click shows them big", ah)
+            Check(Text.RegularExpressions.Regex.Matches(ah, "download\?f=20261224").Count = 2 AndAlso Not ah.Contains("variations?f=") AndAlso Not Text.RegularExpressions.Regex.IsMatch(ah, "<img src=""https://outputs"),
+                  "answer: small buttons per picture (not the full row)")
+            Check(ah.Contains("action.localmind/savezip?f=") AndAlso ah.Contains("cat.jpg: out of memory"), "answer: the ZIP button stays, failures listed")
+            Dim one = MarkdownRenderer.ToHtml("![x](https://outputs.localmind/a.png)")
+            Check(Not one.Contains("gallery") AndAlso one.Contains("variations?f="), "one picture: shown as before, with all its buttons")
+            Dim editAns = BatchPictures.Answer(False, 2, res, Nothing, New List(Of String)(), "Make the photo black and white", TimeSpan.FromSeconds(5), False)
+            Check(editAns.Contains("> Make the photo black and white") AndAlso Not editAns.Contains("savezip"), "edit answer: the instruction shown; no ZIP yet while working")
+
+            ' ✂ which background model: the full one with 16 GB of RAM or more
+            Dim cutR = MediaStudio.CutoutRecipe()
+            Check(cutR IsNot Nothing AndAlso cutR.Variants.Count = 2, "background tool has two models")
+            If cutR IsNot Nothing Then
+                Check(MediaStudio.CutoutVariant(cutR, 31L * 1024 * 1024 * 1024).Label = "full 1024" AndAlso MediaStudio.CutoutVariant(cutR, 15800L * 1024 * 1024).Label = "full 1024" AndAlso
+                      MediaStudio.CutoutVariant(cutR, 8L * 1024 * 1024 * 1024).Label = "lite 512", "full model with 16 GB of RAM, lite with 8 GB")
+                Check(cutR.Variants(0).Repo = "onnx-community/BiRefNet-ONNX" AndAlso cutR.Variants(0).Size = 972666916, "full model file")
+            End If
+
+            ' ✂ the background model itself (when its files are here: LM_BIREFNET=folder with lite.onnx, full.onnx and the reference data)
+            Dim birDir = Environment.GetEnvironmentVariable("LM_BIREFNET")
+            If Not String.IsNullOrEmpty(birDir) AndAlso Directory.Exists(birDir) Then
+                For Each nm In {"lite", "full"}
+                    Dim raw = File.ReadAllBytes(Path.Combine(birDir, $"t-{nm}.bin"))
+                    Dim tens(raw.Length \ 4 - 1) As Single
+                    Buffer.BlockCopy(raw, 0, tens, 0, raw.Length)
+                    Dim want = File.ReadAllBytes(Path.Combine(birDir, $"a-{nm}.bin"))
+                    Dim asked = 0
+                    Dim sw2 = Diagnostics.Stopwatch.StartNew()
+                    Dim r = OnnxTools.AlphaFrom(Path.Combine(birDir, nm & ".onnx"), Function(side)
+                                                                                         asked = side
+                                                                                         Return tens
+                                                                                     End Function)
+                    Dim diff = 0L, maxDiff = 0
+                    For i = 0 To want.Length - 1
+                        Dim dd = Math.Abs(CInt(r.Alpha(i)) - CInt(want(i)))
+                        diff += dd
+                        maxDiff = Math.Max(maxDiff, dd)
+                    Next
+                    Dim wantSide = If(nm = "full", 1024, 512)
+                    Check(asked = wantSide AndAlso r.Side = wantSide AndAlso r.Alpha.Length = wantSide * wantSide, $"BiRefNet {nm}: reads {wantSide}×{wantSide}", $"{asked} {r.Side}")
+                    Check(diff / CDbl(want.Length) < 0.5 AndAlso maxDiff <= 2, $"BiRefNet {nm}: the same mask as the reference ({sw2.Elapsed.TotalSeconds:0.0} s)", $"mean {diff / CDbl(want.Length):0.000}, max {maxDiff}")
+                    Dim opaque = r.Alpha.Where(Function(x) x > 128).Count() / CDbl(r.Alpha.Length)
+                    Check(opaque > 0.2 AndAlso opaque < 0.6, $"BiRefNet {nm}: the cats kept, the background gone ({opaque:P0} kept)")
+                Next
+                OnnxTools.ReleaseModels()
+            Else
+                Console.WriteLine("  (BiRefNet model test skipped: set LM_BIREFNET)")
+            End If
+            Try : Directory.Delete(bt, True) : Catch : End Try
             ' 📝 every result in the chat (picture, video, sound) has a Prompt button
             For Each link In {"![x](https://outputs.localmind/a.png)", "[v](https://outputs.localmind/b.mp4)", "[s](https://outputs.localmind/c.wav)"}
                 Dim h = MarkdownRenderer.ToHtml(link)
@@ -326,6 +500,82 @@ Module HarnessMain
                                                New List(Of (Who As String, Audio As Integer)) From {("Άννα", 1)}, False)
             Console.WriteLine("    " & rg)
             Check(rg.Contains("<Subject 1> (S1) λέει: <d>[Greek] Καλημέρα σε όλους.</d>") OrElse rg.Contains("<d>[Greek] Καλημέρα σε όλους.</d>"), "a Greek line is tagged [Greek]")
+        End If
+
+        If only = "all" OrElse only = "unit" OrElse only = "prompts" Then
+            ' 🖼🖼 (Windows: the picture files themselves) a phone photo stored sideways stands up; the background of a real
+            ' photo is removed end to end (picture → model → see-through PNG)
+            If OperatingSystem.IsWindows() Then
+                Console.WriteLine("== Many pictures: picture files (Windows)")
+                Dim wt = Path.Combine(Path.GetTempPath(), "lm-batch-win-" & Guid.NewGuid().ToString("N"))
+                Directory.CreateDirectory(wt)
+                Try
+                    ' 40×20, red top-left corner, saved with "turn 90° right" (EXIF orientation 6)
+                    Dim side = Path.Combine(wt, "side.jpg")
+                    Using bmp As New Drawing.Bitmap(40, 20)
+                        Using g = Drawing.Graphics.FromImage(bmp)
+                            g.Clear(Drawing.Color.White)
+                            g.FillRectangle(Drawing.Brushes.Red, 0, 0, 8, 8)
+                        End Using
+                        Dim pi = CType(Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(GetType(Drawing.Imaging.PropertyItem)), Drawing.Imaging.PropertyItem)
+                        pi.Id = &H112 : pi.Type = 3 : pi.Len = 2 : pi.Value = {6, 0}
+                        bmp.SetPropertyItem(pi)
+                        bmp.Save(side, Drawing.Imaging.ImageFormat.Jpeg)
+                    End Using
+                    Dim up = ImageTools.UprightCopy(side, wt)
+                    Using b = New Drawing.Bitmap(up)
+                        Dim corner = b.GetPixel(b.Width - 3, 2)
+                        Check(b.Width = 20 AndAlso b.Height = 40 AndAlso corner.R > 200 AndAlso corner.G < 80, "a sideways phone photo stands up (red corner now top-right)",
+                              $"{b.Width}×{b.Height} {corner}")
+                    End Using
+                    Dim plain = Path.Combine(wt, "plain.png")
+                    Using bmp As New Drawing.Bitmap(10, 10)
+                        bmp.Save(plain, Drawing.Imaging.ImageFormat.Png)
+                    End Using
+                    Check(ImageTools.UprightCopy(plain, wt) = plain, "a picture that stands already is used as it is")
+
+                    ' the lite model (190 MB) and a real photo; skipped when they can't be downloaded
+                    Dim model = Path.Combine(wt, "lite.onnx"), photo = Path.Combine(wt, "cats.jpg")
+                    Dim got = False
+                    Try
+                        Using http As New HttpClient() With {.Timeout = TimeSpan.FromMinutes(5)}
+                            File.WriteAllBytes(model, Await http.GetByteArrayAsync("https://huggingface.co/studioludens/birefnet-lite-512/resolve/main/onnx/model.onnx"))
+                            File.WriteAllBytes(photo, Await http.GetByteArrayAsync("https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/cats.jpg"))
+                        End Using
+                        got = True
+                    Catch ex As Exception
+                        Console.WriteLine("  (background test skipped: download failed: " & ex.Message & ")")
+                    End Try
+                    If got Then
+                        Dim cut = Path.Combine(wt, "cats-cutout.png")
+                        Dim sw3 = Diagnostics.Stopwatch.StartNew()
+                        Await OnnxTools.RemoveBackgroundAsync(model, photo, cut)
+                        Dim t1 = sw3.Elapsed.TotalSeconds
+                        ' (the second picture uses the model already loaded)
+                        Dim cut2 = Path.Combine(wt, "cats-cutout2.png")
+                        sw3.Restart()
+                        Await OnnxTools.RemoveBackgroundAsync(model, photo, cut2)
+                        Dim t2 = sw3.Elapsed.TotalSeconds
+                        OnnxTools.ReleaseModels()
+                        Using b = New Drawing.Bitmap(cut)
+                            Dim kept = 0
+                            For y = 0 To b.Height - 1 Step 4
+                                For x = 0 To b.Width - 1 Step 4
+                                    If b.GetPixel(x, y).A > 128 Then kept += 1
+                                Next
+                            Next
+                            Dim share = kept / CDbl(((b.Width + 3) \ 4) * ((b.Height + 3) \ 4))
+                            Check(b.Width = 640 AndAlso b.Height = 480 AndAlso b.PixelFormat = Drawing.Imaging.PixelFormat.Format32bppArgb, "cutout: same size, with see-through", $"{b.Width}×{b.Height} {b.PixelFormat}")
+                            Check(b.GetPixel(2, 2).A < 40 AndAlso share > 0.2 AndAlso share < 0.6, $"cutout: background gone, cats kept ({share:P0} kept, {t1:0.0} s then {t2:0.0} s)", $"corner alpha {b.GetPixel(2, 2).A}")
+                        End Using
+                        Check(File.ReadAllBytes(cut).Length = File.ReadAllBytes(cut2).Length, "cutout: the kept model gives the same result")
+                    End If
+                Finally
+                    OnnxTools.ReleaseModels()
+                    Try : Directory.Delete(wt, True) : Catch : End Try
+                End Try
+            End If
+
         End If
 
         If only = "all" OrElse only = "unit" OrElse only = "prompts" Then
