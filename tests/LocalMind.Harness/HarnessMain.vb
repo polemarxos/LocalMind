@@ -395,7 +395,7 @@ Module HarnessMain
             Dim amd = BatchPictures.Answer(True, 3, res, resZip, New List(Of String) From {"cat.jpg: out of memory"}, Nothing, TimeSpan.FromSeconds(75), True)
             Dim ah = MarkdownRenderer.ToHtml(amd)
             Check(amd.Contains("2/3") AndAlso amd.Contains("1 min 15 s"), "answer: 2 of 3 done, the time it took", amd)
-            Check(ah.Contains("class=""gallery""") AndAlso Text.RegularExpressions.Regex.Matches(ah, "class=""cell""").Count = 2 AndAlso ah.Contains("cell-name") AndAlso
+            Check(ah.Contains("class=""gallery") AndAlso Text.RegularExpressions.Regex.Matches(ah, "class=""cell""").Count = 2 AndAlso ah.Contains("cell-name") AndAlso
                   ah.Contains("onclick=""zoom(this.src)"""), "answer: the pictures side by side, with their names; a click shows them big", ah)
             Check(Text.RegularExpressions.Regex.Matches(ah, "download\?f=20261224").Count = 2 AndAlso Not ah.Contains("variations?f=") AndAlso Not Text.RegularExpressions.Regex.IsMatch(ah, "<img src=""https://outputs"),
                   "answer: small buttons per picture (not the full row)")
@@ -505,7 +505,7 @@ Module HarnessMain
             Dim zr As New List(Of ZoomTools.ZoomResult) From {New ZoomTools.ZoomResult With {.Label = "man in black jacket", .File = "x\20261225-zoom-man.png", .Size = New Drawing.Size(2000, 1600), .Faces = 1}}
             Dim zmd = ZoomTools.Answer("x\20261225-zoom-area.png", zr, "ζούμαρε τον άνθρωπο", False, Nothing)
             Dim zh = MarkdownRenderer.ToHtml(zmd)
-            Check(zh.Contains("class=""gallery""") AndAlso zmd.Contains("2000×1600") AndAlso zmd.Contains("CodeFormer") AndAlso zmd.Contains("⚠") AndAlso zmd.Contains("I’ll show you"),
+            Check(zh.Contains("class=""gallery") AndAlso zmd.Contains("2000×1600") AndAlso zmd.Contains("CodeFormer") AndAlso zmd.Contains("⚠") AndAlso zmd.Contains("I’ll show you"),
                   "zoom answer: the marked photo and the zoom side by side, faces noted, how to correct", zmd)
             Dim zm2 = ZoomTools.Answer("a.png", New List(Of ZoomTools.ZoomResult) From {New ZoomTools.ZoomResult With {.File = "b.png", .Size = New Drawing.Size(800, 800)}}, "zoom in on the moon", True, Nothing)
             Check(Not zm2.Contains("⚠") AndAlso zm2.Contains("area chosen by you"), "zoom answer: the moon needs no warning; a marked area is said")

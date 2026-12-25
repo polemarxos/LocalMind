@@ -54,7 +54,9 @@ Public Module MarkdownRenderer
                                a($"prompt?f={f}", "📝", Localizer.T("See the prompt and settings this was made with; copy it or use it again")) &
                                "</span></span>"
                     End Function)
-                Return "<div class=""gallery"">" & String.Concat(cells) & "</div>"
+                ' (two or three pictures, e.g. a zoom next to its photo: larger, filling the answer's width)
+                Dim list = cells.ToList()
+                Return "<div class=""gallery" & If(list.Count <= 3, " big", "") & """>" & String.Concat(list) & "</div>"
             End Function)
     End Function
 
@@ -347,6 +349,8 @@ Public Module MarkdownRenderer
         sb.AppendLine("  .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin:10px 0; }")
         sb.AppendLine("  .gallery .cell { display:flex; flex-direction:column; min-width:0; background:#1d1e22; border:1px solid #33353d; border-radius:8px; padding:6px; }")
         sb.AppendLine("  .gallery img.g { width:100%; height:170px; object-fit:contain; margin:0; border-radius:6px; cursor:zoom-in; background:repeating-conic-gradient(#3a3a3f 0 25%, #2c2c31 0 50%) 0 0/16px 16px; }")
+        sb.AppendLine("  .gallery.big { grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }")
+        sb.AppendLine("  .gallery.big img.g { height:min(380px,48vh); }")
         sb.AppendLine("  .gallery .cell-name { font-size:11.5px; color:#9a9aa2; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }")
         sb.AppendLine("  .gallery .cell-bar { justify-content:center; gap:4px; margin:4px 0 0; }")
         sb.AppendLine("  .gallery .cell-bar a { padding:1px 9px; }")
