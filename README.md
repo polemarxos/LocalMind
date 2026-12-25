@@ -44,8 +44,8 @@ can untick any you don't want.
 uses) finds it and marks it on the photo; the real part of the photo is cut out, enlarged 4× or 8× and cleaned with
 4x-Nomos8kSC, and faces are repaired with CodeFormer. When it can't find it, or you write "I'll show you", a window
 opens where you drag a frame around it with the mouse ("show me first" lets you check its frame before it zooms).
-"No, the left one" corrects the last zoom. "With maximum detail" adds a pass with the edit model, which draws in
-fine detail. Nothing is invented without that, but small faces, letters and numbers cleaned by AI may not be exact.
+"No, the left one" corrects the last zoom. Every zoom first passes through the picture edit model, which draws in
+fine detail, so small faces, letters and numbers may not be exactly as they were.
 
 **Many pictures at once.** Attach several pictures, a ZIP of pictures or a whole folder, and say what to do with
 them: "remove the background from all of them", "make them black and white", "put them on a beach". The same

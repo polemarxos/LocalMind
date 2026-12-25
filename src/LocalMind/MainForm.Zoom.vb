@@ -60,7 +60,8 @@ Partial Class MainForm
     Private Async Function RunZoomAsync(plan As ZoomPlan, ct As CancellationToken) As Task(Of String)
         Dim request = plan.Request
         Dim factor = ZoomTools.FactorAsked(request)
-        Dim maxDetail = ZoomTools.AsksMaxDetail(request)
+        ' (every zoom: the picture edit model draws fine detail in first, then the enlarger cleans — the user's choice)
+        Dim maxDetail = True
         Dim wantPick = ZoomTools.AsksToPick(request)
         Dim preview = ZoomTools.AsksPreview(request)
         Dim whole = ZoomTools.AsksWhole(request) AndAlso plan.Earlier Is Nothing AndAlso Not wantPick AndAlso Not preview

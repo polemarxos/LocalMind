@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.28.1
+
+### Changed
+- **Every zoom uses maximum detail.** The picture edit model draws fine detail into the zoomed part first, then
+  4x-Nomos8kSC enlarges and cleans it. Before, only "with maximum detail" did this, and a plain zoom of a far-away
+  subject looked smeared instead of sharper.
+
 ## 2.28.0
 
 ### Added
