@@ -28,6 +28,8 @@ Public Module OnnxTools
     End Sub
 
     Private Function Options() As SessionOptions
+        ' (ONNX Runtime first: on Windows the DirectML build, downloaded the first time — see RestoreTools.EnsureOnnx)
+        RestoreTools.EnsureOnnx()
         Dim o As New SessionOptions()
         o.EnableCpuMemArena = False         ' keeps RAM use low for a one-off run
         o.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount - 1)

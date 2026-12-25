@@ -366,6 +366,22 @@ Public Class LibraryForm
             Dim result As String
             If kind = "enhance" Then
                 result = Await VideoMaker.EnhanceAsync(f, VideoMaker.InstalledUpscaler(), True, True, prog, _cts.Token)
+            ElseIf kind = "upscale" AndAlso SeedTools.Recipe() IsNot Nothing Then
+                ' 🔍 4× (at most 16 MP) with 4x-Nomos8kSC, then SeedVR2's sharp detail at the final size
+                Dim size = ImageTools.SizeOf(f)
+                If size.Width <= 0 Then Throw New Exception(Localizer.T("Choose a picture to enlarge first."))
+                Dim k = Math.Max(1.0, Math.Min(4.0, Math.Sqrt(16_000_000.0 / (CDbl(size.Width) * size.Height))))
+                Dim tw = CInt(Math.Round(size.Width * k)), th = CInt(Math.Round(size.Height * k))
+                result = Path.Combine(MediaStudio.OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Path.GetFileNameWithoutExtension(f)}-enlarged.png")
+                File.Copy(f, result, True)
+                Try
+                    Dim used = Await SeedTools.EnlargeFileAsync(result, tw, th, prog, _cts.Token)
+                    If used = "" Then Throw New Exception(Localizer.T("This tool is not in the model list."))
+                Catch
+                    Try : File.Delete(result)
+                    Catch : End Try
+                    Throw
+                End Try
             Else
                 Dim r = If(kind = "upscale",
                            If(VideoMaker.InstalledUpscaler(), MediaStudio.Recipes().FirstOrDefault(Function(x) x.IsUpscaler)),

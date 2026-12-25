@@ -932,31 +932,21 @@ Public Module ChatAgent
         Dim aspect = cur.W / CDbl(cur.H)
         Dim th = CInt(Math.Round(Math.Sqrt(megapixels * 1_000_000 / aspect)))
         Dim tw = CInt(Math.Round(th * aspect))
-        Dim up = VideoMaker.InstalledUpscaler()
-        Dim withAi = False
-        If up IsNot Nothing Then
-            Try
-                status?.Invoke(String.Format(Localizer.T("🔍 Enlarging to {0}×{1}…"), tw, th))
-                Dim tmp = file & ".up.png"
-                Await MediaStudio.GenerateAsync(New MediaStudio.GenerateRequest With {
-                    .Recipe = up, .Variant = MediaStudio.InstalledVariant(up), .Task = "upscale",
-                    .InputImages = New List(Of String) From {file}, .InputImage = file, .OutputPath = tmp},
-                    Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
-                If IO.File.Exists(tmp) Then
-                    IO.File.Copy(tmp, file, True)
-                    IO.File.Delete(tmp)
-                    withAi = True
-                End If
-            Catch ex As OperationCanceledException
-                Throw
-            Catch
-                ' (the upscaler failed: only scaled)
-            End Try
-        End If
+        ' 🔍 4x-Nomos8kSC, then SeedVR2 at the final size for real detail (on a PC with a graphics card)
+        Dim used = ""
+        Try
+            status?.Invoke(String.Format(Localizer.T("🔍 Enlarging to {0}×{1}…"), tw, th))
+            used = Await SeedTools.EnlargeFileAsync(file, tw, th, Sub(p, t) status?.Invoke(If(p > 0 AndAlso p < 100, $"{t} ({p}%)", t)), ct)
+        Catch ex As OperationCanceledException
+            Throw
+        Catch ex As Exception
+            ' (the enlarger failed: only scaled)
+            FailureLog.Write("enlarge", "Nomos / SeedVR2", ex)
+        End Try
         ResizeTo(file, tw, th)
-        Return vbCrLf & vbCrLf & "_🔍 " & String.Format(If(withAi, Localizer.T("Made at {0}×{1} and enlarged with {2} to {3}×{4} ({5:0.#} MP)."),
+        Return vbCrLf & vbCrLf & "_🔍 " & String.Format(If(used <> "", Localizer.T("Made at {0}×{1} and enlarged with {2} to {3}×{4} ({5:0.#} MP)."),
                                                              Localizer.T("Made at {0}×{1} and enlarged to {3}×{4} ({5:0.#} MP) — install an upscaler (Models → Picture → Enlarge / tools) for sharper detail.")),
-                                                    cur.W, cur.H, If(up?.Name, ""), tw, th, tw * CDbl(th) / 1_000_000) & "_"
+                                                    cur.W, cur.H, used, tw, th, tw * CDbl(th) / 1_000_000) & "_"
     End Function
 
     ''' <summary>Scales a made picture to exactly w×h (the input's size, for "keep the same resolution"), in place.</summary>

@@ -2507,6 +2507,57 @@
   "repo": "Phips/4xNomos8kSC"
  },
  {
+  "id": "restore-seedvr2",
+  "name": "SeedVR2 (sharp detail when enlarging photos)",
+  "kind": "tool",
+  "family": "SeedVR2",
+  "about": "Cleans an enlarged photo at its final size and gives it real, sharp detail: used when the chat makes a picture bigger (e.g. 10 MP) and by Library → Enlarge. 7B Sharp on graphics cards with 11 GB or more, 3B on smaller ones.",
+  "steps": 1,
+  "cfg": 0,
+  "width": 0,
+  "height": 0,
+  "input": "required",
+  "tasks": [
+   "restore-detail"
+  ],
+  "negative": "",
+  "sampler": "euler",
+  "flowShift": 0,
+  "frames": 0,
+  "highSteps": 0,
+  "refs": 0,
+  "extra": "",
+  "fps": 0,
+  "uncensored": false,
+  "prefix": "",
+  "variants": [
+   {
+    "label": "7B Sharp INT8",
+    "format": "seedvr2",
+    "repo": "Comfy-Org/SeedVR2",
+    "path": "diffusion_models/seedvr2_7b_sharp_int8_convrot.safetensors",
+    "size": 8334897976
+   },
+   {
+    "label": "3B INT8",
+    "format": "seedvr2",
+    "repo": "Comfy-Org/SeedVR2",
+    "path": "diffusion_models/seedvr2_3b_int8_convrot.safetensors",
+    "size": 3458259704
+   }
+  ],
+  "parts": [
+   {
+    "role": "vae",
+    "repo": "Comfy-Org/SeedVR2",
+    "path": "vae/seedvr2_ema_vae_fp16.safetensors",
+    "size": 501324814
+   }
+  ],
+  "dl": 0,
+  "repo": "Comfy-Org/SeedVR2"
+ },
+ {
   "id": "wan2.2-ti2v-5b",
   "name": "Wan 2.2 TI2V 5B (video)",
   "kind": "video",

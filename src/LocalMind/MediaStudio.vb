@@ -576,6 +576,34 @@ Public Module MediaStudio
         Return ExternalTools.ToolDir(EnginePackage())
     End Function
 
+    ''' <summary>The picture engine (sd-cli) for this PC, installed first when it is missing.</summary>
+    Private Async Function EnginePackageAsync(progress As Action(Of String), ct As CancellationToken) As Task(Of ExternalTools.ToolPackage)
+        Dim pkg = EnginePackage()
+        If ExternalTools.FindExe(pkg) Is Nothing Then
+            Dim fallBack = False
+            Try
+                Await ExternalTools.InstallAsync(pkg, progress, ct)
+            Catch ex As Exception When pkg.Flavor = "cuda13" AndAlso Not ct.IsCancellationRequested
+                fallBack = True   ' (CUDA 13 build not published yet: the CUDA 12 build works on the same cards)
+            End Try
+            If fallBack Then
+                pkg = EnginePackage(False)
+                If ExternalTools.FindExe(pkg) Is Nothing Then Await ExternalTools.InstallAsync(pkg, progress, ct)
+            End If
+        End If
+        Return pkg
+    End Function
+
+    ''' <summary>sd-cli for jobs run outside the usual picture making (SeedVR2's script), and whether it is a CUDA build.</summary>
+    Public Async Function EngineExeAsync(progress As Action(Of String), ct As CancellationToken) As Task(Of (Exe As String, Cuda As Boolean))
+        If Not String.IsNullOrEmpty(EngineOverride) Then Return (EngineOverride, False)
+        Dim pkg = Await EnginePackageAsync(progress, ct)
+        Return (ExternalTools.FindExe(pkg), pkg.Flavor.StartsWith("cuda"))
+    End Function
+
+    ''' <summary>Only for tests: an sd-cli to use instead of the installed one.</summary>
+    Public Property EngineOverride As String
+
     Private Function EnginePackage(Optional allowCuda13 As Boolean = True) As ExternalTools.ToolPackage
         Dim v = AppCore.Engine.EffectiveVariant
         ' CUDA 13: stable-diffusion.cpp publishes CUDA 12 builds only, so LocalMind builds its own (engines-cuda13 release).
@@ -916,19 +944,7 @@ Public Module MediaStudio
         Next
         Dim hw = HardwareInfo.Current()
         If r.Kind = "tool" Then Return Await RunToolAsync(req, progress, ct)
-        Dim pkg = EnginePackage()
-        If ExternalTools.FindExe(pkg) Is Nothing Then
-            Dim fallBack = False
-            Try
-                Await ExternalTools.InstallAsync(pkg, Sub(t) progress?.Invoke(0, t), ct)
-            Catch ex As Exception When pkg.Flavor = "cuda13" AndAlso Not ct.IsCancellationRequested
-                fallBack = True   ' (CUDA 13 build not published yet: the CUDA 12 build works on the same cards)
-            End Try
-            If fallBack Then
-                pkg = EnginePackage(False)
-                If ExternalTools.FindExe(pkg) Is Nothing Then Await ExternalTools.InstallAsync(pkg, Sub(t) progress?.Invoke(0, t), ct)
-            End If
-        End If
+        Dim pkg = Await EnginePackageAsync(Sub(t) progress?.Invoke(0, t), ct)
         Dim exe = ExternalTools.FindExe(pkg)
         _lastEngineDir = ExternalTools.ToolDir(pkg)
         ' INT8 files that keep their quantization settings only in the metadata: add the per-layer settings

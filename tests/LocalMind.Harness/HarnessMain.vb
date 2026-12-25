@@ -300,7 +300,17 @@ Module HarnessMain
                 ("βγάλε το φόντο και βάλ' τους σε παραλία", 2, False, False, BatchPictures.BatchKind.Edit),
                 ("make them black and white", 3, False, False, BatchPictures.BatchKind.Edit),
                 ("κάν' τες ασπρόμαυρες", 3, False, False, BatchPictures.BatchKind.Edit),
-                ("χρωμάτισε όλες τις φωτογραφίες", 2, False, False, BatchPictures.BatchKind.Edit),
+                ("χρωμάτισε όλες τις φωτογραφίες", 2, False, False, BatchPictures.BatchKind.Restore),
+                ("διόρθωσέ μου τη φωτογραφία", 1, False, False, BatchPictures.BatchKind.Restore),
+                ("φτιάξε την παλιά φωτογραφία του παππού", 1, False, False, BatchPictures.BatchKind.Restore),
+                ("αποκατάστησε τις φωτογραφίες", 3, True, False, BatchPictures.BatchKind.Restore),
+                ("βγάλε τις γρατζουνιές", 1, False, False, BatchPictures.BatchKind.Restore),
+                ("χρωμάτισέ την", 1, False, False, BatchPictures.BatchKind.Restore),
+                ("restore this old photo", 1, False, False, BatchPictures.BatchKind.Restore),
+                ("fix my photo please", 1, False, False, BatchPictures.BatchKind.Restore),
+                ("colorize these", 4, False, False, BatchPictures.BatchKind.Restore),
+                ("repair the scratches", 1, False, False, BatchPictures.BatchKind.Restore),
+                ("put a hat on him", 1, False, False, BatchPictures.BatchKind.None),
                 ("βγάλε τα γυαλιά από όλους", 2, False, False, BatchPictures.BatchKind.Edit),
                 ("which one is better?", 2, False, False, BatchPictures.BatchKind.None),
                 ("make a video from these pictures", 3, False, False, BatchPictures.BatchKind.None),
@@ -318,6 +328,11 @@ Module HarnessMain
             Check(BatchPictures.AsksCutout("remove the backround from that picture") AndAlso BatchPictures.AsksCutout("βγάλε το φόντο") AndAlso
                   Not BatchPictures.AsksCutout("change the background to a beach") AndAlso Not BatchPictures.AsksCutout("make a backend") AndAlso
                   Not BatchPictures.AsksCutout("a picture of a castle"), "asks only for the background removed (the background model, not the edit model)")
+            Dim rr = RestoreTools.RecipeFor("διόρθωσε τη φωτογραφία και μεγάλωσέ τη 2x, να μείνει ασπρόμαυρη")
+            Check(rr.Scale = 2 AndAlso Not rr.Colorize AndAlso rr.Repair, "restore: 2x asked, keep black and white", $"scale {rr.Scale}, colour {rr.Colorize}")
+            Dim rr2 = RestoreTools.RecipeFor("restore this photo")
+            Check(rr2.Scale = 1 AndAlso rr2.Colorize AndAlso rr2.Faces, "restore: the automatic recipe (same size, faces, colours when black and white)", $"scale {rr2.Scale}")
+            Check(RestoreTools.AsksColour("χρωμάτισέ την") AndAlso Not RestoreTools.AsksColour("διόρθωσε τη φωτογραφία") AndAlso Not RestoreTools.AsksColour("fix it, no colour"), "restore: colours asked for")
             Check(BatchPictures.TypedText("βγάλε το φόντο" & vbCrLf & vbCrLf & "[Attached ZIP photos.zip: 3 pictures]") = "βγάλε το φόντο", "the typed words without the attachment note")
 
             ' a ZIP: pictures only, by name only (nothing written outside the folder), duplicates renamed
@@ -388,11 +403,11 @@ Module HarnessMain
             Dim answers = {"![a](https://outputs.localmind/20261224-1-cutout.png)" & vbLf & "![b](https://outputs.localmind/20261224-2-cutout.png)", "no picture here", "[🎬 v](https://outputs.localmind/x.mp4)"}
             Check(BatchPictures.LastPicture(answers, bt) = m2 AndAlso BatchPictures.LastPicture({"![a](https://outputs.localmind/gone.png)"}, bt) Is Nothing,
                   "the last picture made in the chat (still on disk)")
-            Dim single1 = BatchPictures.Answer(True, 1, New List(Of (Source As String, Made As String)) From {(Path.Combine("in", "me.jpg"), m1)}, Nothing, New List(Of String)(), Nothing, TimeSpan.FromSeconds(6), True)
+            Dim single1 = BatchPictures.Answer(BatchPictures.BatchKind.Cutout, 1, New List(Of (Source As String, Made As String)) From {(Path.Combine("in", "me.jpg"), m1)}, Nothing, New List(Of String)(), Nothing, TimeSpan.FromSeconds(6), True)
             Check(Not single1.Contains("1/1") AndAlso Not single1.Contains("savezip") AndAlso Not MarkdownRenderer.ToHtml(single1).Contains("gallery"), "one picture: no count, no ZIP, shown as usual", single1)
             ' the answer: what was done, the pictures side by side (each with small buttons), the ZIP button
             Dim res As New List(Of (Source As String, Made As String)) From {(Path.Combine("in", "beach.jpg"), m1), (Path.Combine("in", "dog [1].png"), m2)}
-            Dim amd = BatchPictures.Answer(True, 3, res, resZip, New List(Of String) From {"cat.jpg: out of memory"}, Nothing, TimeSpan.FromSeconds(75), True)
+            Dim amd = BatchPictures.Answer(BatchPictures.BatchKind.Cutout, 3, res, resZip, New List(Of String) From {"cat.jpg: out of memory"}, Nothing, TimeSpan.FromSeconds(75), True)
             Dim ah = MarkdownRenderer.ToHtml(amd)
             Check(amd.Contains("2/3") AndAlso amd.Contains("1 min 15 s"), "answer: 2 of 3 done, the time it took", amd)
             Check(ah.Contains("class=""gallery") AndAlso Text.RegularExpressions.Regex.Matches(ah, "class=""cell""").Count = 2 AndAlso ah.Contains("cell-name") AndAlso
@@ -402,7 +417,7 @@ Module HarnessMain
             Check(ah.Contains("action.localmind/savezip?f=") AndAlso ah.Contains("cat.jpg: out of memory"), "answer: the ZIP button stays, failures listed")
             Dim one = MarkdownRenderer.ToHtml("![x](https://outputs.localmind/a.png)")
             Check(Not one.Contains("gallery") AndAlso one.Contains("variations?f="), "one picture: shown as before, with all its buttons")
-            Dim editAns = BatchPictures.Answer(False, 2, res, Nothing, New List(Of String)(), "Make the photo black and white", TimeSpan.FromSeconds(5), False)
+            Dim editAns = BatchPictures.Answer(BatchPictures.BatchKind.Edit, 2, res, Nothing, New List(Of String)(), "Make the photo black and white", TimeSpan.FromSeconds(5), False)
             Check(editAns.Contains("> Make the photo black and white") AndAlso Not editAns.Contains("savezip"), "edit answer: the instruction shown; no ZIP yet while working")
 
             ' ✂ which background model: the full one with 16 GB of RAM or more
@@ -534,6 +549,76 @@ Module HarnessMain
                 Check(got.Length = 512 * 512 * 3 AndAlso maxD < 0.01, $"CodeFormer: the same face as the reference ({swf.Elapsed.TotalSeconds:0.0} s)", $"max diff {maxD:0.0000}")
             Else
                 Console.WriteLine("  (CodeFormer test skipped: set LM_ZOOM)")
+            End If
+
+            ' 🩹 PastTint's restoration on the processor (LM_RESTORE = folder with old.bgr + old.txt "w h"; the models are downloaded there)
+            Dim rsDir = Environment.GetEnvironmentVariable("LM_RESTORE")
+            If Not String.IsNullOrEmpty(rsDir) AndAlso File.Exists(Path.Combine(rsDir, "old.bgr")) Then
+                PastTintCore.Paths.BaseDir = Path.Combine(rsDir, "base")
+                Directory.CreateDirectory(PastTintCore.Paths.BaseDir)
+                Dim wh = File.ReadAllText(Path.Combine(rsDir, "old.txt")).Split(" "c).Select(AddressOf Integer.Parse).ToArray()
+                Dim src As New PastTintCore.Pic(wh(0), wh(1), File.ReadAllBytes(Path.Combine(rsDir, "old.bgr")))
+                Dim rec = RestoreTools.RecipeFor("διόρθωσέ μου την παλιά φωτογραφία")
+                Dim need = rec.Needs(False).Where(Function(id) id <> "onnxruntime" AndAlso id <> "directml").Distinct().ToArray()
+                Await PastTintCore.Downloader.EnsureAsync(need, Nothing, CancellationToken.None)
+                Dim swr = Diagnostics.Stopwatch.StartNew()
+                Dim steps As New List(Of String)()
+                Using nets As New PastTintCore.Nets(-1, False)
+                    Dim w As New PastTintCore.Work(src, rec)
+                    w.Run(nets, Sub(s)
+                                    If steps.Count = 0 OrElse steps.Last() <> s.Text Then steps.Add(s.Text)
+                                End Sub, CancellationToken.None)
+                    Dim rsOut = w.Result()
+                    File.WriteAllBytes(Path.Combine(rsDir, "out.bgr"), rsOut.D)
+                    File.WriteAllText(Path.Combine(rsDir, "out.txt"), $"{rsOut.W} {rsOut.H}")
+                    ' (coloured: the channels differ; the photo was a faded sepia one)
+                    Dim spread As Double = 0
+                    For i = 0 To rsOut.D.Length - 3 Step 3
+                        spread += Math.Abs(CInt(rsOut.D(i)) - CInt(rsOut.D(i + 2)))
+                    Next
+                    spread /= (rsOut.D.Length / 3)
+                    Check(w.Faded OrElse w.Mono, "restore: the faded sepia photo is found to be old", $"mono {w.Mono}, faded {w.Faded}")
+                    Check(rsOut.W = src.W AndAlso rsOut.H = src.H AndAlso w.Recipe.Colorize AndAlso spread > 8,
+                          $"restore: scratches, faces, tones and colours on the processor ({swr.Elapsed.TotalSeconds:0} s)", $"{rsOut.W}×{rsOut.H}, colour spread {spread:0.0}; " & String.Join(" | ", steps))
+                End Using
+            Else
+                Console.WriteLine("  (restore test skipped: set LM_RESTORE)")
+            End If
+
+            ' 🔍 SeedVR2 for enlarging: parts, putting them back, colours, the engine's script
+            Check(SeedTools.Parts(900, 1024, 96).SequenceEqual({0}) AndAlso SeedTools.Parts(3000, 1024, 96).SequenceEqual({0, 659, 1317, 1976}), "SeedVR2: the parts of a long side", String.Join(",", SeedTools.Parts(3000, 1024, 96)))
+            Dim sk As New PastTintCore.Pic(700, 500)
+            For i = 0 To sk.D.Length - 1 : sk.D(i) = CByte((i * 7 + i \ 2100) Mod 256) : Next
+            Dim sxs = SeedTools.Parts(700, 512, SeedTools.Lap), sys = SeedTools.Parts(500, 512, SeedTools.Lap)
+            Dim sparts As New List(Of PastTintCore.Pic)
+            For Each y In sys
+                For Each x In sxs
+                    sparts.Add(sk.Crop(x, y, Math.Min(512, 700), Math.Min(512, 500)))
+                Next
+            Next
+            Dim smerged = SeedTools.Merge(sparts, sxs, sys, Math.Min(512, 700), Math.Min(512, 500), 700, 500)
+            Check(sparts.Count = 2 AndAlso smerged.D.SequenceEqual(sk.D), "SeedVR2: the parts put back give the same picture", $"{sparts.Count} parts")
+            Dim warm = sk.Clone()
+            For i = 2 To warm.D.Length - 1 Step 3 : warm.D(i) = CByte(Math.Min(255, warm.D(i) + 6)) : Next
+            Dim matched = SeedTools.MatchColors(sk, warm)
+            Dim avgR = Function(pp As PastTintCore.Pic) Enumerable.Range(0, pp.W * pp.H).Average(Function(q) CDbl(pp.D(q * 3 + 2)))
+            Check(Math.Abs(avgR(matched) - avgR(sk)) < 1.5, "SeedVR2: the colours of the plain picture kept", $"{avgR(sk):0.0} / {avgR(warm):0.0} → {avgR(matched):0.0}")
+            Dim sc = SeedTools.Script({("C:\in\a.png", "C:\out\a.png")}.ToList(), "D:\m\seedvr2_3b.safetensors", "D:\m\vae.safetensors", True)
+            Check(sc.Contains("load_dit(""D:/m/seedvr2_3b.safetensors"", params_backend = ""cpu"")") AndAlso sc.Contains("saved0 = restore(""C:/in/a.png"", ""C:/out/a.png""") AndAlso
+                  sc.Contains("seedvr2::positive_embedding(dit)") AndAlso Not sc.Contains(vbCr), "SeedVR2: the engine's script")
+            Dim seedRec = SeedTools.Recipe()
+            Check(seedRec IsNot Nothing AndAlso SeedTools.VariantFor(seedRec, 16).Label.StartsWith("7B") AndAlso SeedTools.VariantFor(seedRec, 8).Label.StartsWith("3B") AndAlso
+                  seedRec.Parts.Any(Function(x) x.Role = "vae") AndAlso ModelFamilies.MediaAllowed(seedRec), "SeedVR2: in the model list, 7B on 16 GB, 3B on 8 GB")
+            Dim sdDir = Environment.GetEnvironmentVariable("LM_SEED"), sdExe = Environment.GetEnvironmentVariable("LM_SDCLI")
+            If Not String.IsNullOrEmpty(sdDir) AndAlso File.Exists(Path.Combine(sdDir, "dit3b.safetensors")) AndAlso File.Exists(sdExe) Then
+                Dim swsd = Diagnostics.Stopwatch.StartNew()
+                Dim sOut = Path.Combine(sdDir, "out.png")
+                If File.Exists(sOut) Then File.Delete(sOut)
+                Await SeedTools.RunAsync(sdExe, False, 0, Path.Combine(sdDir, "dit3b.safetensors"), Path.Combine(sdDir, "vae.safetensors"),
+                                         {(Path.Combine(sdDir, "in.png"), sOut)}.ToList(), sdDir, Nothing, CancellationToken.None)
+                Check(File.Exists(sOut) AndAlso New FileInfo(sOut).Length > 10000, $"SeedVR2 3B: a picture cleaned by the engine ({swsd.Elapsed.TotalSeconds:0} s)")
+            Else
+                Console.WriteLine("  (SeedVR2 engine test skipped: set LM_SEED and LM_SDCLI)")
             End If
 
             ' 🔍 the vision model itself, as LocalMind runs it (LM_MTMD = llama-mtmd-cli; LM_ZOOM with the Qwen2.5-VL files and cats-seen.png)

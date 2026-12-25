@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.29.0
+
+### Added
+- **🩹 Restoring old photos.** "Fix my photo", "διόρθωσε την παλιά φωτογραφία", "χρωμάτισέ την": PastTint's
+  restoration is now part of LocalMind. Scratches and tears are filled, tones corrected, faces repaired and
+  black-and-white or faded photos coloured. "2x" / "4x" enlarges too, "keep it black and white" leaves the colours
+  out. Works for one photo, many photos or a ZIP; the restored photo keeps its camera data.
+- **🔍 SeedVR2 for enlarging pictures.** A "10 MP" picture and Library → Enlarge now use 4x-Nomos8kSC and then
+  SeedVR2 at the final size (7B Sharp from 11 GB of graphics memory, 3B below), for real, sharp detail instead of
+  Real-ESRGAN. Videos still use Real-ESRGAN.
+
+### Changed
+- **ONNX Runtime with DirectML.** Background removal, depth, faces and restoration use ONNX Runtime 1.24.4 with
+  DirectML, downloaded the first time one of them is used.
+
 ## 2.28.1
 
 ### Changed

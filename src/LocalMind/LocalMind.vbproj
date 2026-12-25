@@ -19,7 +19,7 @@
     <OptionExplicit>On</OptionExplicit>
     <OptionInfer>On</OptionInfer>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>2.28.1</Version>
+    <Version>2.29.0</Version>
 
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -54,6 +54,7 @@
     <EmbeddedResource Include="Resources\audio_catalog.json" LogicalName="audio_catalog.json" />
     <EmbeddedResource Include="Resources\webui.html" LogicalName="webui.html" />
     <EmbeddedResource Include="Resources\catalog.json" LogicalName="catalog.json" />
+    <EmbeddedResource Include="Restore\lama_graph.onnx" LogicalName="lama_graph.onnx" />
     <EmbeddedResource Include="Resources\setup-8gb.json" LogicalName="setup-8gb.json" />
     <EmbeddedResource Include="Resources\setup-12gb.json" LogicalName="setup-12gb.json" />
     <EmbeddedResource Include="Resources\setup-16gb.json" LogicalName="setup-16gb.json" />
@@ -70,7 +71,7 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.24.4" />
   </ItemGroup>
 
   <!--
