@@ -1,7 +1,4 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Drawing
-Imports System.Linq
 Imports System.Windows.Forms
 
 Public Class PersonaEditorForm
@@ -17,7 +14,6 @@ Public Class PersonaEditorForm
     Private btnCancel As Button
     Private _working As List(Of Persona)
     Private _suppressListEvents As Boolean
-    Private _saved As Boolean = False
 
     Protected Overrides Sub OnLoad(e As EventArgs)
         MyBase.OnLoad(e)
@@ -199,7 +195,6 @@ Public Class PersonaEditorForm
             Return
         End Try
 
-        _saved = True
         DialogResult = DialogResult.OK
     End Sub
 

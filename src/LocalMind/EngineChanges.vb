@@ -1,10 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Linq
-Imports System.Net.Http
-Imports System.Text.RegularExpressions
+﻿Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports Newtonsoft.Json.Linq
 
 ''' <summary>
@@ -20,7 +15,6 @@ Public Module EngineChanges
         Public Property OldVersion As String
     End Class
 
-    Private ReadOnly _http As New HttpClient() With {.Timeout = TimeSpan.FromSeconds(20)}
 
     ''' <summary>(repo, tag or commit) of an engine version, or Nothing when unknown.</summary>
     Private Function Locate(name As String, version As String) As (Repo As String, Tag As String, Commit As String)

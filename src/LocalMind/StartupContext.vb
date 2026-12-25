@@ -1,10 +1,6 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.Text.RegularExpressions
-Imports System.Linq
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>What the start screen updated, for the main window (it shows what changed, and waits 6 hours for the next round).</summary>

@@ -1,7 +1,5 @@
-Imports System
 Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Windows.Forms
 Imports QRCoder
 
@@ -202,8 +200,8 @@ Public Class LanForm
     Private Sub OnActivity(text As String)
         If IsDisposed OrElse Not IsHandleCreated Then Return
         Me.Post(Sub()
-                        txtLog.AppendText(text & Environment.NewLine)
-                    End Sub)
+                    txtLog.AppendText(text & Environment.NewLine)
+                End Sub)
     End Sub
 
     Protected Overrides Sub OnShown(e As EventArgs)

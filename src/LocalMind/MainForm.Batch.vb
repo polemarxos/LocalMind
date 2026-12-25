@@ -1,11 +1,5 @@
-Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
 Imports System.IO
-Imports System.Linq
-Imports System.Text
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports Newtonsoft.Json
 Imports Newtonsoft.Json.Linq
 
@@ -70,10 +64,11 @@ Partial Class MainForm
                 Try
                     ToolStatus(lead)
                     ' (phone photos stored sideways with a note to turn them: turned first, so the results stand upright)
-                    Dim upright = ImageTools.UprightCopy(src, work)
+                    ' (🩹 restoration turns the photo itself and keeps its camera data: the photo as it is, when it can read it)
+                    Dim upright = If(restore AndAlso PastTintCore.PhotoFiles.Extensions.Contains(Path.GetExtension(src).ToLowerInvariant()), src, ImageTools.UprightCopy(src, work))
                     Dim made As String
                     If restore Then
-                        Dim done = Await RestoreTools.RestoreAsync(upright, recipe, nets, colourAnyway,
+                        Dim done = Await RestoreTools.RestoreAsync(upright, src, recipe, nets, colourAnyway,
                                                                    Sub(p, t) ToolStatus(lead & " · " & t & If(p > 0 AndAlso p < 100, $" ({p}%)", "")), ct)
                         made = done.File
                         If done.Coloured Then coloured += 1

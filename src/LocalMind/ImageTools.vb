@@ -1,8 +1,6 @@
-Imports System
 Imports System.Drawing
 Imports System.Drawing.Imaging
 Imports System.IO
-Imports System.Linq
 Imports System.Runtime.InteropServices
 
 ''' <summary>Fast pixel work on pictures (Windows, System.Drawing): masks, blending, alpha.</summary>

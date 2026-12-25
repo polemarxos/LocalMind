@@ -1,8 +1,5 @@
-Imports System
 Imports System.IO
-Imports System.Linq
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>💾 Saves a copy of a result. Songs and voice clips can be saved as MP3, as MP4 (with a moving waveform) or as WAV.</summary>

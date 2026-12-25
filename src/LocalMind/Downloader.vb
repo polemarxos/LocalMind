@@ -1,12 +1,9 @@
-﻿Imports System
-Imports System.Diagnostics
-Imports System.IO
+﻿Imports System.IO
 Imports System.Net
 Imports System.Net.Http
 Imports System.Net.Http.Headers
 Imports System.Security.Cryptography
 Imports System.Threading
-Imports System.Threading.Tasks
 
 ''' <summary>Resumable HTTP file downloads (used for models and the engine).</summary>
 Public Module Downloader

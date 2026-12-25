@@ -1,6 +1,4 @@
-Imports System
 Imports System.Drawing
-Imports System.IO
 Imports System.Threading
 Imports System.Windows.Forms
 

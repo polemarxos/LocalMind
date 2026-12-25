@@ -1,7 +1,4 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Drawing
-Imports System.Linq
 
 ''' <summary>
 ''' Crisp monochrome Windows icons (Segoe Fluent Icons / Segoe MDL2 Assets) in place of the colored emoji at the

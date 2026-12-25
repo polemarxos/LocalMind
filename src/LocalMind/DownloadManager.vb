@@ -1,9 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.IO
-Imports System.Linq
+﻿Imports System.IO
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports Newtonsoft.Json
 
 Public Enum DownloadStatus
@@ -107,7 +103,6 @@ Public Class DownloadManager
     Private ReadOnly _settings As Func(Of AppSettings)
     Private ReadOnly _jobs As New List(Of DownloadJob)()
     Private ReadOnly _lock As New Object()
-    Private _worker As Task
 
     Public Event JobChanged(job As DownloadJob)
     Public Event JobCompleted(job As DownloadJob)
@@ -256,7 +251,6 @@ Public Class DownloadManager
             _workers.Add(Task.Run(AddressOf WorkLoopAsync))
             waiting -= 1
         End While
-        _worker = _workers.LastOrDefault()
     End Sub
 
     Private Async Function WorkLoopAsync() As Task

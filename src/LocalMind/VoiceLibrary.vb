@@ -1,7 +1,4 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.IO
-Imports System.Linq
 Imports Newtonsoft.Json
 
 ''' <summary>A cloned voice kept for reuse: a short recording plus (optionally) its words.</summary>

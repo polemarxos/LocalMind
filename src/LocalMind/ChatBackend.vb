@@ -1,7 +1,4 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Threading
-Imports System.Threading.Tasks
+﻿Imports System.Threading
 
 Public Class ChatRequestOptions
     Public Property Model As String

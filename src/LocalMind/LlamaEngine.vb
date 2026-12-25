@@ -1,10 +1,6 @@
-﻿Imports System
-Imports System.Collections.Concurrent
-Imports System.Collections.Generic
-Imports System.Diagnostics
+﻿Imports System.Collections.Concurrent
 Imports System.IO
 Imports System.IO.Compression
-Imports System.Linq
 Imports System.Net
 Imports System.Net.Http
 Imports System.Net.Sockets
@@ -12,7 +8,6 @@ Imports System.Runtime.InteropServices
 Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports Newtonsoft.Json.Linq
 
 Public Enum EngineState

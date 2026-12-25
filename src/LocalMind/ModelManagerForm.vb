@@ -1,12 +1,7 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
@@ -59,7 +54,7 @@ Public Class ModelManagerForm
 
 
     ''' <summary>Which tab / category to show first: "profiles", or a category id (llm, picture, video, lora, music, voice).</summary>
-    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property StartAt As String
 
     Private _tabsCtl As TabControl
@@ -487,7 +482,7 @@ Public Class ModelManagerForm
     End Sub
 
     ''' <summary>Set when the user presses "Use in chat".</summary>
-    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property ModelToUse As String
 
     '════════════════════════════════════════════════════════════
@@ -649,14 +644,14 @@ Public Class ModelManagerForm
             End Select
             src = If(_sortDesc, src.OrderByDescending(key), src.OrderBy(key))
         Else
-        Select Case cmbSort.SelectedIndex
-            Case 1 : src = src.OrderByDescending(Function(e) e.Likes)
-            Case 2 : src = src.OrderByDescending(Function(e) e.Updated)
-            Case 3 : src = src.OrderBy(Function(e) e.Params)
-            Case 4 : src = src.OrderByDescending(Function(e) e.Params)
-            Case 5 : src = src.OrderBy(Function(e) e.Name, StringComparer.OrdinalIgnoreCase)
-            Case Else : src = src.OrderByDescending(Function(e) e.Downloads)
-        End Select
+            Select Case cmbSort.SelectedIndex
+                Case 1 : src = src.OrderByDescending(Function(e) e.Likes)
+                Case 2 : src = src.OrderByDescending(Function(e) e.Updated)
+                Case 3 : src = src.OrderBy(Function(e) e.Params)
+                Case 4 : src = src.OrderByDescending(Function(e) e.Params)
+                Case 5 : src = src.OrderBy(Function(e) e.Name, StringComparer.OrdinalIgnoreCase)
+                Case Else : src = src.OrderByDescending(Function(e) e.Downloads)
+            End Select
         End If
         For Each c As DataGridViewColumn In grid.Columns
             If c.SortMode = DataGridViewColumnSortMode.Programmatic Then
@@ -800,7 +795,7 @@ Public Class ModelManagerForm
         Dim row = grid.CurrentRow
 
         lblDetailTitle.Text = e.Name
-        Dim info As New Text.StringBuilder()
+        Dim info As New System.Text.StringBuilder()
         info.AppendLine($"{e.Repo}")
         If e.Params > 0 Then info.AppendLine($"{e.ParamsB:0.##} billion parameters" & If(e.ActiveParamsB > 0, $" ({e.ActiveParamsB:0.#}B active per token)", "") & $" · {e.Arch}")
         If e.ContextLength > 0 Then info.AppendLine($"Max context: {e.ContextLength:N0} tokens")

@@ -1,6 +1,4 @@
-﻿Imports System.Collections.Generic
-Imports System.Runtime.Serialization
-Imports Newtonsoft.Json
+﻿Imports System.Runtime.Serialization
 
 Public Class ChatMessage
     Public Property Role As String

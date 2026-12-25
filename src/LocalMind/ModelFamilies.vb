@@ -1,8 +1,4 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Linq
-
-''' <summary>
+﻿''' <summary>
 ''' The model families LocalMind lists. LLM: every Qwen 3.8 and Gemma 3 / Gemma 4 model. Pictures and video: FLUX, Krea 2, Qwen-Image,
 ''' LTX-2.5 and MiniMax H3 (with its fine-tunes such as 10Eros), plus the picture enlargers and the background
 ''' remover the app's tools use. Models already downloaded, and ones added by the user, always stay listed.

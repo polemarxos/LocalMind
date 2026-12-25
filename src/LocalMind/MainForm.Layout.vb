@@ -1,6 +1,4 @@
-﻿Imports System
-Imports System.Drawing
-Imports System.Linq
+﻿Imports System.Drawing
 Imports System.Windows.Forms
 
 ' The main window's look: a clean top bar (model, persona, the big features),

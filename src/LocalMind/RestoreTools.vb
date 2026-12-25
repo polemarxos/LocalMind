@@ -1,10 +1,6 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.IO
-Imports System.Linq
 Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports LocalMind.PastTintCore
 
 ''' <summary>
@@ -16,12 +12,25 @@ Imports LocalMind.PastTintCore
 Public Module RestoreTools
     ' (matched on BatchPictures.Words: lower case, no accents, final ς = σ)
     Private ReadOnly RestoreWords As New Regex(
-        "\b(restore|restoration|repair|retouch|fix|clean up|bring back|revive|recover)\b[^.!?\n]{0,40}\b(photos?|pictures?|images?|pics?|portraits?|scans?)\b|" &
-        "\bold (photo|picture|image|portrait|scan)s?\b|\bscratch(es|ed)?\b|\btears?\b[^.!?\n]{0,20}\b(photo|picture)|\bcolou?ri[sz]e|\badd colou?rs?\b|\bin colou?r\b|" &
-        "\b(black and white|b&w|sepia)\b[^.!?\n]{0,30}\b(to|into|in) colou?r|" &
-        "αποκαταστ|επιδιορθ|διορθωσ\w*[^.!?\n]{0,30}(φωτογραφ|εικον|φωτο\b|πορτρετ)|φτιαξ\w*[^.!?\n]{0,30}(φωτογραφ|εικον|φωτο\b)|" &
-        "(φωτογραφ|εικον|φωτο\b)\w*[^.!?\n]{0,30}(διορθωσ|επιδιορθ|φτιαξ)|παλι\w*\s+(φωτογραφ|εικον|φωτο\b)|γρατζουν|γρατσουν|σκισ\w*|τσακισ\w*|" &
-        "χρωματισ|χρωμα\s+σε|βαλ\w*[^.!?\n]{0,15}χρωματα|ασπρομαυρ\w*[^.!?\n]{0,30}(σε\s+χρωμα|εγχρωμ)",
+        "\b(restore|restoration|repair|retouch|fix|bring back|revive)\b[^.!?\n]{0,40}\b(photos?|pictures?|images?|pics?|portraits?|scans?)\b|" &
+        "\bcolou?ri[sz](e|ing)\b|\badd colou?rs?\b|\b(black and white|b&w|sepia)\b[^.!?\n]{0,30}\b(to|into|in) colou?r|" &
+        "αποκαταστ|επιδιορθ|\bδιορθωσ\w*[^.!?\n]{0,30}(φωτογραφ|εικον|φωτο\b|πορτρετ)|(φωτογραφ|εικον|φωτο\b)\w*[^.!?\n]{0,30}\b(διορθωσ|επιδιορθ)|" &
+        "\bφτιαξ\w*\s+(μου\s+)?(τη|την|τισ|αυτη|αυτην|αυτεσ)\s+(παλι\w*\s+)?(φωτογραφ|φωτο|εικον)\w*\s*($|[.!,;]|και\b|που\b)|" &
+        "\bχρωματισ|\bβαλ\w*[^.!?\n]{0,15}\bχρωμα(τα)?\b|ασπρομαυρ\w*[^.!?\n]{0,30}(σε\s+χρωμα|εγχρωμ)",
+        RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+
+    ' (signs of an old or damaged photo: only with something to do about them — "what year is this old photo from?" is a question)
+    Private ReadOnly DamageWords As New Regex(
+        "\bold (photo|picture|image|portrait|scan)s?\b|\bscratch(es|ed)?\b|\b(tears?|torn|creases?|stains?|dust)\b|\bdamaged\b|" &
+        "\bπαλι\w*\s+(φωτογραφ|εικον|φωτο\b)|γρατζουν|γρατσουν|σκισ\w*|τσακισ\w*|λεκ(εσ|εδ)|σκον\w*|χαλασμεν|φθαρμεν|κατεστραμμεν",
+        RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private ReadOnly DoWords As New Regex(
+        "\b(fix|repair|remove|clean|get rid|restore|retouch|erase|improve|enhance)\w*|\bβγαλ|\bδιορθ|\bφτιαξ|\bκαθαρισ|\bαφαιρ|\bσβησ|\bεπιδιορθ|\bαποκαταστ|\bβελτιωσ",
+        RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+
+    ' (a colour named: "colour the wall red" / "χρωμάτισε τον τοίχο κόκκινο" is an edit, not colouring an old photo)
+    Private ReadOnly NamedColour As New Regex(
+        "\b(red|blue|green|yellow|pink|purple|orange|brown|gr[ae]y|gold|silver)\b|κοκκιν|\bμπλε\b|πρασιν|κιτριν|\bροζ\b|\bμωβ\b|πορτοκαλ|\bκαφε\b|\bγκρι\b|χρυσ|ασημ",
         RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
     ' "keep it black and white", "don't colour it"
@@ -36,7 +45,8 @@ Public Module RestoreTools
     ''' <summary>Does the message ask to restore (or colour) a photo?</summary>
     Public Function AsksRestore(text As String) As Boolean
         Dim t = BatchPictures.Words(text)
-        Return RestoreWords.IsMatch(t)
+        If NamedColour.IsMatch(t) Then Return False
+        Return RestoreWords.IsMatch(t) OrElse (DamageWords.IsMatch(t) AndAlso DoWords.IsMatch(t))
     End Function
 
     ''' <summary>What to do: PastTint's automatic recipe, with the size and colour the user asked for.</summary>
@@ -110,7 +120,7 @@ Public Module RestoreTools
     ''' ("grandma.jpg" → "…-grandma-restored.jpg", with the photo's camera data). <paramref name="nets"/> can be kept for the
     ''' next photo (many at once); the files the recipe needs are downloaded first.
     ''' </summary>
-    Public Async Function RestoreAsync(picture As String, recipe As Recipe, nets As Nets, colourAnyway As Boolean,
+    Public Async Function RestoreAsync(picture As String, named As String, recipe As Recipe, nets As Nets, colourAnyway As Boolean,
                                        progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of (File As String, Mono As Boolean, Coloured As Boolean))
         Setup()
         EnsureOnnx()
@@ -131,9 +141,9 @@ Public Module RestoreTools
                                         w.Run(nets, Sub(s) progress?.Invoke(CInt(Math.Round(s.Fraction * 100)), s.Text), ct)
                                         Return (w.Result(), w.Mono, w.Recipe.Colorize, w.ResultScale)
                                     End Function, ct)
-        Dim stem = String.Concat(Path.GetFileNameWithoutExtension(picture).Select(Function(c) If(Path.GetInvalidFileNameChars().Contains(c), "_"c, c))).Trim()
+        Dim stem = String.Concat(Path.GetFileNameWithoutExtension(If(named, picture)).Select(Function(c) If(Path.GetInvalidFileNameChars().Contains(c), "_"c, c))).Trim()
         If stem.Length > 50 Then stem = stem.Substring(0, 50)
-        Dim ext = If(Path.GetExtension(picture).ToLowerInvariant() = ".png", ".png", ".jpg")
+        Dim ext = If(Path.GetExtension(If(named, picture)).ToLowerInvariant() = ".png", ".png", ".jpg")
         Dim out = Path.Combine(MediaStudio.OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{stem}-restored{ext}")
         Dim n = 2
         While File.Exists(out)

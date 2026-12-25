@@ -1,9 +1,6 @@
-Imports System
 Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>Adds AI music or an AI voice-over to a video and saves it as MP4.</summary>

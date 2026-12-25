@@ -1,12 +1,6 @@
-Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
-Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Text
 Imports System.Threading
-Imports System.Threading.Tasks
 
 ''' <summary>
 ''' 🔍 Finds things in a picture from a description: Qwen2.5-VL 7B (the vision part the picture edit model already uses)
@@ -85,32 +79,32 @@ Public Module VisionLocator
             psi.ArgumentList.Add(a)
         Next
         Try
-        Using p As New Process() With {.StartInfo = psi}
-            Dim outText As New StringBuilder(), errText As New StringBuilder()
-            AddHandler p.OutputDataReceived, Sub(s, e)
-                                                 If e.Data IsNot Nothing Then SyncLock outText : outText.AppendLine(e.Data) : End SyncLock
-                                             End Sub
-            AddHandler p.ErrorDataReceived, Sub(s, e)
-                                                If e.Data IsNot Nothing Then SyncLock errText : errText.AppendLine(e.Data) : End SyncLock
-                                            End Sub
-            p.Start()
-            p.BeginOutputReadLine()
-            p.BeginErrorReadLine()
-            Using reg = ct.Register(Sub()
-                                        Try
-                                            If Not p.HasExited Then p.Kill(True)
-                                        Catch
-                                        End Try
-                                    End Sub)
-                Await p.WaitForExitAsync(ct)
+            Using p As New Process() With {.StartInfo = psi}
+                Dim outText As New StringBuilder(), errText As New StringBuilder()
+                AddHandler p.OutputDataReceived, Sub(s, e)
+                                                     If e.Data IsNot Nothing Then SyncLock outText : outText.AppendLine(e.Data) : End SyncLock
+                                                 End Sub
+                AddHandler p.ErrorDataReceived, Sub(s, e)
+                                                    If e.Data IsNot Nothing Then SyncLock errText : errText.AppendLine(e.Data) : End SyncLock
+                                                End Sub
+                p.Start()
+                p.BeginOutputReadLine()
+                p.BeginErrorReadLine()
+                Using reg = ct.Register(Sub()
+                                            Try
+                                                If Not p.HasExited Then p.Kill(True)
+                                            Catch
+                                            End Try
+                                        End Sub)
+                    Await p.WaitForExitAsync(ct)
+                End Using
+                p.WaitForExit()
+                If p.ExitCode <> 0 Then
+                    Dim tail = String.Join(vbLf, errText.ToString().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Reverse().Take(6).Reverse())
+                    Throw New Exception($"The vision model stopped (exit {p.ExitCode}). {tail}".Trim())
+                End If
+                Return outText.ToString()
             End Using
-            p.WaitForExit()
-            If p.ExitCode <> 0 Then
-                Dim tail = String.Join(vbLf, errText.ToString().Split({vbLf}, StringSplitOptions.RemoveEmptyEntries).Reverse().Take(6).Reverse())
-                Throw New Exception($"The vision model stopped (exit {p.ExitCode}). {tail}".Trim())
-            End If
-            Return outText.ToString()
-        End Using
         Finally
             Try
                 File.Delete(qFile)

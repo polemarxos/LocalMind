@@ -1,10 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Linq
-Imports System.Text
-Imports System.Text.RegularExpressions
+﻿Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 
 ''' <summary>
 ''' 📄 Long documents (a book, a long report) that don't fit in what the chat model can read at once: the document is

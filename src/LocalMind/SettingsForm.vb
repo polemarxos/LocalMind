@@ -1,10 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
-Imports System.IO
-Imports System.Linq
+﻿Imports System.Drawing
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 Public Class SettingsForm
@@ -560,9 +555,9 @@ Public Class EngineLogForm
     Private Sub OnLine(line As String)
         If IsDisposed OrElse Not IsHandleCreated Then Return
         Me.Post(Sub()
-                        If txt.TextLength > 400000 Then txt.Text = txt.Text.Substring(200000)
-                        txt.AppendText(line & Environment.NewLine)
-                    End Sub)
+                    If txt.TextLength > 400000 Then txt.Text = txt.Text.Substring(200000)
+                    txt.AppendText(line & Environment.NewLine)
+                End Sub)
     End Sub
 
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)

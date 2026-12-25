@@ -1,7 +1,3 @@
-Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
-Imports System.Linq
 Imports System.Runtime.InteropServices
 
 ''' <summary>Live graphics-memory and RAM use (Windows performance counters: works for NVIDIA, AMD and Intel).</summary>

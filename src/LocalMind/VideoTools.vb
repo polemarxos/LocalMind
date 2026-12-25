@@ -1,11 +1,6 @@
-﻿Imports System
-Imports System.Diagnostics
-Imports System.IO
-Imports System.Linq
+﻿Imports System.IO
 Imports System.Text
 Imports System.Threading
-Imports System.Threading.Tasks
-Imports System.Collections.Generic
 
 ''' <summary>
 ''' FFmpeg helpers for video editing: reads any video (MP4, MOV, MKV…) into frames for the video model,

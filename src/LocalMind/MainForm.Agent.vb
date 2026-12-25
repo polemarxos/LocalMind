@@ -1,7 +1,4 @@
-﻿Imports System
-Imports System.Threading
-Imports System.Threading.Tasks
-Imports Newtonsoft.Json
+﻿Imports Newtonsoft.Json
 
 ' Chat side of ChatAgent: status updates in the answer bubble.
 Partial Class MainForm

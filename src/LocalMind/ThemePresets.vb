@@ -1,7 +1,4 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Drawing
-Imports System.Linq
 
 ''' <summary>
 ''' The looks you can choose in Settings → Appearance: colors, font and contrast for every window and the chat.

@@ -1,8 +1,4 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Linq
-Imports System.Threading
-Imports System.Threading.Tasks
+﻿Imports System.Threading
 Imports System.Windows.Forms
 Imports Newtonsoft.Json.Linq
 
@@ -310,33 +306,6 @@ Partial Class MainForm
             End If
         End If
     End Function
-
-    ''' <summary>The engines the start screen updated: the Updates window with what changed in each.</summary>
-    Private Sub ShowStartupChanges()
-        Dim installed = EngineHistory.InstalledVersions()
-        Dim links As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase) From {
-            {"app", "https://github.com/polemarxos/LocalMind/blob/main/CHANGELOG.md"}}
-        Dim changes As New List(Of (Name As String, Line As EngineChanges.EngineLine))()
-        For Each k In {("llama", "llama"), ("sd", "stable-diffusion"), ("whisper", "whisper"), ("ffmpeg", "ffmpeg"), ("pandoc", "pandoc")}
-            Dim kv = installed.FirstOrDefault(Function(x) x.Key.IndexOf(k.Item2, StringComparison.OrdinalIgnoreCase) >= 0)
-            If kv.Key Is Nothing Then Continue For
-            Dim old As String = Nothing
-            StartupUpdates.OldOf.TryGetValue(kv.Key, old)
-            Dim line As New EngineChanges.EngineLine With {.Name = kv.Key, .Version = kv.Value, .OldVersion = old}
-            links(k.Item1) = EngineChanges.PageUrl(line)
-            If old IsNot Nothing AndAlso k.Item1 <> "ffmpeg" Then changes.Add((kv.Key, line))
-        Next
-        Dim title = "LocalMind " & Updater.CurrentVersion.ToString(3) & "  —  " & String.Format(Localizer.T("{0} engine(s) updated"), StartupUpdates.Changed.Count)
-        Using f As New UpdatesForm()
-            SyncLock StartupUpdates.States
-                For Each st In StartupUpdates.States.Where(Function(x) x.Key <> "ui")
-                    f.SetStep(st.Key, st.Value.State, st.Value.Detail)
-                Next
-            End SyncLock
-            f.Finish(title, links, changes, Localizer.T("A new engine is tested the first time it is used: if it fails, LocalMind goes back to the version that worked."))
-            f.ShowDialog(Me)
-        End Using
-    End Sub
 
     Private _btnModelUpdates As ToolStripButton
     Private _modelUpdatesFound As List(Of ModelUpdate)

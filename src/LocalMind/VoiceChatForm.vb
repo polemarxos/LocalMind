@@ -1,11 +1,7 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Runtime.InteropServices
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
@@ -139,10 +135,10 @@ Public Class WaveRecorder
     Private Shared Function SaveWav(pcm As Byte()) As String
         Dim f = Path.Combine(Path.GetTempPath(), $"localmind-talk-{Guid.NewGuid():N}.wav")
         Using fs = File.Create(f), bw As New BinaryWriter(fs)
-            bw.Write(Text.Encoding.ASCII.GetBytes("RIFF")) : bw.Write(36 + pcm.Length) : bw.Write(Text.Encoding.ASCII.GetBytes("WAVE"))
-            bw.Write(Text.Encoding.ASCII.GetBytes("fmt ")) : bw.Write(16) : bw.Write(CShort(1)) : bw.Write(CShort(1)) : bw.Write(Rate) : bw.Write(Rate * 2)
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")) : bw.Write(36 + pcm.Length) : bw.Write(System.Text.Encoding.ASCII.GetBytes("WAVE"))
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("fmt ")) : bw.Write(16) : bw.Write(CShort(1)) : bw.Write(CShort(1)) : bw.Write(Rate) : bw.Write(Rate * 2)
             bw.Write(CShort(2)) : bw.Write(CShort(16))
-            bw.Write(Text.Encoding.ASCII.GetBytes("data")) : bw.Write(pcm.Length) : bw.Write(pcm)
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("data")) : bw.Write(pcm.Length) : bw.Write(pcm)
         End Using
         Return f
     End Function

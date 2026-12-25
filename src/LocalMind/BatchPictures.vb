@@ -1,9 +1,6 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Globalization
 Imports System.IO
 Imports System.IO.Compression
-Imports System.Linq
 Imports System.Text
 Imports System.Text.RegularExpressions
 
@@ -298,7 +295,7 @@ Public Module BatchPictures
         Dim sb As New StringBuilder()
         Dim tookText = If(took.TotalSeconds < 60, $"{took.TotalSeconds:0} s", $"{CInt(Math.Floor(took.TotalMinutes))} min {took.Seconds} s")
         Dim cutout = kind = BatchKind.Cutout
-        sb.Append("**").Append(If(cutout, "✂ " & Localizer.T("Background removed"), If(kind = BatchKind.Restore, "🩹 " & Localizer.T("Photo restored"), "✏ " & Localizer.T("Pictures changed")))).
+        sb.Append("**").Append(If(cutout, "✂ " & Localizer.T("Background removed"), If(kind = BatchKind.Restore, "🩹 " & Localizer.T(If(total > 1, "Photos restored", "Photo restored")), "✏ " & Localizer.T("Pictures changed")))).
            Append(If(total > 1, $" · {results.Count}/{total}", "")).Append("**").Append(If(final, " · " & tookText, ""))
         If kind = BatchKind.Edit AndAlso Not String.IsNullOrWhiteSpace(prompt) Then sb.AppendLine().AppendLine().Append("> ").Append(prompt.Replace(vbCr, " ").Replace(vbLf, " "))
         If results.Count > 0 Then

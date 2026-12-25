@@ -1,8 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Threading
 Imports System.Windows.Forms
 Imports Text_ = System.Text.RegularExpressions
@@ -32,7 +29,7 @@ Public Class CastForm
     Public ReadOnly Property Picked As New List(Of CastLibrary.CastMember)
 
     ''' <summary>Opened to pick characters (shows "Use the ticked ones"); otherwise just to manage them.</summary>
-    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property PickMode As Boolean
 
     ''' <summary>

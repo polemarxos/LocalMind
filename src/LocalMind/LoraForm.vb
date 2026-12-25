@@ -1,7 +1,4 @@
-﻿Imports System
-Imports System.Drawing
-Imports System.IO
-Imports System.Linq
+﻿Imports System.Drawing
 Imports System.Windows.Forms
 
 ''' <summary>Your LoRAs: tick the ones to use, set strength and trigger words. Shows the LoRAs for one model family.</summary>

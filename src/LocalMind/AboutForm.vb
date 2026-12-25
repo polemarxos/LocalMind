@@ -1,7 +1,4 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Drawing
-Imports System.Linq
 Imports System.Windows.Forms
 
 ''' <summary>Help → About: the app (icon, name, version), its components and their versions, links, and copy details.</summary>

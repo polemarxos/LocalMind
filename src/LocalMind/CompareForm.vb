@@ -1,11 +1,6 @@
-Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
 Imports System.Drawing
-Imports System.Linq
 Imports System.Text
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>Ask several models the same question and compare answers, speed and time side by side.</summary>

@@ -1,7 +1,4 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
-Imports System.Linq
+﻿Imports System.Drawing
 Imports System.Windows.Forms
 
 ''' <summary>

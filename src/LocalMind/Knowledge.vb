@@ -1,16 +1,11 @@
-Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
 Imports System.IO
 Imports System.IO.Compression
-Imports System.Linq
 Imports System.Net
 Imports System.Net.Http
 Imports System.Net.Sockets
 Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports Newtonsoft.Json
 Imports Newtonsoft.Json.Linq
 Imports UglyToad.PdfPig
@@ -278,12 +273,12 @@ Public Module Knowledge
         Next
         Dim n = 0
         Return hits.OrderByDescending(Function(h) h.Score).Take(topK).Select(Function(h)
-                                                                              n += 1
-                                                                              Return New SourceRef With {
-                                                                                .Label = $"[{n}]", .Title = Path.GetFileName(h.Doc.Path),
-                                                                                .Location = h.Doc.Path, .Detail = h.Chunk.Page,
-                                                                                .Text = h.Chunk.Text, .Score = h.Score}
-                                                                          End Function).ToList()
+                                                                                 n += 1
+                                                                                 Return New SourceRef With {
+                                                                                   .Label = $"[{n}]", .Title = Path.GetFileName(h.Doc.Path),
+                                                                                   .Location = h.Doc.Path, .Detail = h.Chunk.Page,
+                                                                                   .Text = h.Chunk.Text, .Score = h.Score}
+                                                                             End Function).ToList()
     End Function
 
     '──────────────── embedding engine ────────────────

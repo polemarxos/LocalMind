@@ -1,12 +1,7 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
-Imports Newtonsoft.Json.Linq
 
 ' 🔍 Zoom by words: the vision model finds what is described, the real part of the photo is cut out, enlarged and
 ' cleaned (4x-Nomos8kSC), faces repaired (CodeFormer). When nothing is found, or the user wants to mark it, the area

@@ -1,8 +1,5 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Windows.Forms
 
 ''' <summary>📝 How a result in the chat was made: the prompt sent to the model (and lyrics), the model and its settings.

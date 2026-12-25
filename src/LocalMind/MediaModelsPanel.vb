@@ -1,9 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
-Imports System.Linq
+﻿Imports System.Drawing
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
@@ -23,7 +19,6 @@ Public Class MediaModelsPanel
     Private ReadOnly lblAbout As New Label() With {.Dock = DockStyle.Bottom, .Height = 40, .Padding = New Padding(8, 4, 8, 4), .ForeColor = Theme.CDim}
     Private ReadOnly btnDownload As Button
     Private ReadOnly btnCancel As Button
-    Private ReadOnly bar As New ProgressBar() With {.Width = 220, .Height = 18, .Margin = New Padding(8, 12, 3, 3), .Visible = False}
     Private ReadOnly lblStatus As Label
     Private ReadOnly _checked As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly _variantChoice As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)

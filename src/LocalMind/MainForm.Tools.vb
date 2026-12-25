@@ -1,9 +1,6 @@
-﻿Imports System
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ' 📚 documents, 🌐 web search, 🎤 voice input, 🔊 read aloud.

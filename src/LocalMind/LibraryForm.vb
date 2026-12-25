@@ -1,10 +1,6 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
@@ -32,7 +28,6 @@ Public Class LibraryForm
     Private ReadOnly actions As New FlowLayoutPanel() With {.Dock = DockStyle.Bottom, .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = True}
     Private btnUpscale, btnCutout, btnAttach, btnEnhance As Button
     Private _cts As New CancellationTokenSource()
-    Private _items As New List(Of String)()
     Private _busy As Boolean
 
     Public Sub New()
@@ -162,7 +157,6 @@ Public Class LibraryForm
         If want <> "" Then files = files.Where(Function(f) KindOf(f) = want).ToList()
         If q <> "" Then files = files.Where(Function(f) If(PromptOf(f), "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 OrElse
                                                          Path.GetFileName(f).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList()
-        _items = files
         list.BeginUpdate()
         list.Items.Clear()
         For Each im As Image In thumbs.Images
@@ -371,12 +365,12 @@ Public Class LibraryForm
                 Dim size = ImageTools.SizeOf(f)
                 If size.Width <= 0 Then Throw New Exception(Localizer.T("Choose a picture to enlarge first."))
                 Dim k = Math.Max(1.0, Math.Min(4.0, Math.Sqrt(16_000_000.0 / (CDbl(size.Width) * size.Height))))
+                If k < 1.05 Then Throw New Exception(Localizer.T("This picture is already 16 MP or larger."))
                 Dim tw = CInt(Math.Round(size.Width * k)), th = CInt(Math.Round(size.Height * k))
                 result = Path.Combine(MediaStudio.OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Path.GetFileNameWithoutExtension(f)}-enlarged.png")
                 File.Copy(f, result, True)
                 Try
-                    Dim used = Await SeedTools.EnlargeFileAsync(result, tw, th, prog, _cts.Token)
-                    If used = "" Then Throw New Exception(Localizer.T("This tool is not in the model list."))
+                    Await SeedTools.EnlargeFileAsync(result, tw, th, prog, _cts.Token)
                 Catch
                     Try : File.Delete(result)
                     Catch : End Try

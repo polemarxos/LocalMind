@@ -1,11 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.IO
-Imports System.Linq
-Imports System.Text
+﻿Imports System.Text
 Imports System.Threading
-Imports System.Threading.Tasks
-Imports Windows.Globalization
 Imports Windows.Graphics.Imaging
 Imports Windows.Media.Ocr
 Imports Windows.Storage

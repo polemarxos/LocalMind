@@ -1,7 +1,4 @@
-Imports System
-Imports System.Collections.Generic
 Imports System.Drawing
-Imports System.Linq
 Imports System.Text.RegularExpressions
 Imports System.Windows.Forms
 
@@ -36,8 +33,8 @@ Partial Class MainForm
         AddHandler txtInput.TextChanged, Sub() UpdateMentions()
         ' (Tab picks from the open list instead of leaving the chat box)
         AddHandler txtInput.PreviewKeyDown, Sub(s, e)
-                                               If e.KeyCode = Keys.Tab AndAlso _mentionList.Visible Then e.IsInputKey = True
-                                           End Sub
+                                                If e.KeyCode = Keys.Tab AndAlso _mentionList.Visible Then e.IsInputKey = True
+                                            End Sub
         AddHandler txtInput.KeyUp, Sub(s, e)
                                        If e.KeyCode = Keys.Left OrElse e.KeyCode = Keys.Right OrElse e.KeyCode = Keys.Home OrElse e.KeyCode = Keys.End Then UpdateMentions()
                                    End Sub

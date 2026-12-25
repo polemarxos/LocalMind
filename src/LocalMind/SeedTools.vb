@@ -1,11 +1,6 @@
-Imports System.Collections.Generic
-Imports System.Diagnostics
 Imports System.IO
-Imports System.Linq
 Imports System.Text
-Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports LocalMind.PastTintCore
 
 ''' <summary>
@@ -283,28 +278,39 @@ Public Module SeedTools
     ''' can. Returns the names of the models used ("4x-Nomos8kSC + SeedVR2 7B Sharp INT8"), or "" when nothing could be used.
     ''' </summary>
     Public Async Function EnlargeFileAsync(file As String, tw As Integer, th As Integer, status As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
-        Dim up = MediaStudio.Recipes().FirstOrDefault(Function(r) r.Id = EnlargerId)
-        If up Is Nothing Then up = VideoMaker.InstalledUpscaler()
-        If up Is Nothing Then Return ""
-        Dim uv = If(MediaStudio.InstalledVariant(up), up.Variants.First())
-        If Not MediaStudio.IsInstalled(up, uv) Then Await MediaStudio.DownloadAsync(up, uv, Sub(p, t) status?.Invoke(p, "⬇ " & t), ct)
         Dim work = Path.Combine(Path.GetTempPath(), "LocalMind", "enlarge-" & Guid.NewGuid().ToString("N"))
         Directory.CreateDirectory(work)
         Try
             Dim original = PhotoFiles.Load(file)
-            Dim current = Path.Combine(work, "in.png")
-            SavePng(original, current)
-            ' (one pass: for more than 4× the rest is plain scaling, and SeedVR2 gives the detail at the final size)
-            Dim outFile = Path.Combine(work, "up.png")
-            Dim stepText = String.Format(Localizer.T("🔍 Enlarging to {0}×{1}…"), tw, th)
-            Await MediaStudio.GenerateAsync(New MediaStudio.GenerateRequest With {
-                .Recipe = up, .Variant = uv, .Task = "upscale",
-                .InputImages = New List(Of String) From {current}, .InputImage = current, .OutputPath = outFile},
-                Sub(p, t) status?.Invoke(p, stepText), ct)
-            current = outFile
-            Dim big = PhotoFiles.Load(current)
-            Dim enlarged = If(big.W = tw AndAlso big.H = th, big, big.Resize(tw, th))
-            Dim used = up.Name.Split("("c)(0).Trim()
+            Dim factor = Math.Max(tw / CDbl(original.W), th / CDbl(original.H))
+            Dim enlarged As Pic
+            Dim used = ""
+            Dim up = MediaStudio.Recipes().FirstOrDefault(Function(r) r.Id = EnlargerId)
+            If up Is Nothing Then up = VideoMaker.InstalledUpscaler()
+            If factor >= 1.5 AndAlso up IsNot Nothing Then
+                Dim uv = If(MediaStudio.InstalledVariant(up), up.Variants.First())
+                If Not MediaStudio.IsInstalled(up, uv) Then Await MediaStudio.DownloadAsync(up, uv, Sub(p, t) status?.Invoke(p, "⬇ " & t), ct)
+                ' (the enlarger makes 4×: a large picture goes in smaller, so its result stays under 40 MP. One pass: for more
+                ' than 4× the rest is plain scaling, and SeedVR2 gives the detail at the final size)
+                Dim most = 2_500_000.0
+                Dim feed = If(CDbl(original.W) * original.H > most,
+                              original.Resize(Math.Max(1, CInt(original.W * Math.Sqrt(most / (CDbl(original.W) * original.H)))),
+                                              Math.Max(1, CInt(original.H * Math.Sqrt(most / (CDbl(original.W) * original.H))))), original)
+                Dim current = Path.Combine(work, "in.png")
+                SavePng(feed, current)
+                Dim outFile = Path.Combine(work, "up.png")
+                Dim stepText = String.Format(Localizer.T("🔍 Enlarging to {0}×{1}…"), tw, th)
+                Await MediaStudio.GenerateAsync(New MediaStudio.GenerateRequest With {
+                    .Recipe = up, .Variant = uv, .Task = "upscale",
+                    .InputImages = New List(Of String) From {current}, .InputImage = current, .OutputPath = outFile},
+                    Sub(p, t) status?.Invoke(p, stepText), ct)
+                Dim big = PhotoFiles.Load(outFile)
+                enlarged = If(big.W = tw AndAlso big.H = th, big, big.Resize(tw, th))
+                used = up.Name.Split("("c)(0).Trim()
+            Else
+                ' (a little larger only: SeedVR2 alone, on the plainly scaled picture)
+                enlarged = original.Resize(tw, th)
+            End If
             Dim result = enlarged
             Dim vram = HardwareInfo.Current().VramGB
             Dim seed = Recipe()
@@ -324,7 +330,7 @@ Public Module SeedTools
                                                Function(f) PhotoFiles.Load(f),
                                                Sub(f) status?.Invoke(CInt(f * 100), cleanText), ct)
                     ModelFiles.MarkUsed("media:" & seed.Id)
-                    used &= " + SeedVR2 " & sv.Label.Split(" "c)(0)
+                    used = If(used = "", "", used & " + ") & "SeedVR2 " & sv.Label.Split(" "c)(0)
                 Catch ex As OperationCanceledException When ct.IsCancellationRequested
                     Throw
                 Catch ex As Exception

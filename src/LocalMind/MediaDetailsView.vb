@@ -1,10 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Drawing
-Imports System.Globalization
-Imports System.Linq
+﻿Imports System.Drawing
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
@@ -19,7 +14,6 @@ Public Class MediaDetailsView
                                                          .AutoScroll = True, .Padding = New Padding(12, 10, 12, 10), .BackColor = Theme.CPanel}
     Private ReadOnly _tips As New ToolTip() With {.InitialDelay = 300, .AutoPopDelay = 20000}
     Private _cts As CancellationTokenSource
-    Private _recipe As MediaRecipe
 
     ''' <summary>The user clicked a file in the list (to download that one).</summary>
     Public Event VariantPicked(r As MediaRecipe, label As String)
@@ -66,14 +60,9 @@ Public Class MediaDetailsView
         Return l
     End Function
 
-    Private Shared Function Inv(d As Double) As String
-        Return d.ToString("0.##", CultureInfo.InvariantCulture)
-    End Function
-
     ''' <summary>The page of a voice or music model (Models → Music &amp; voice).</summary>
     Public Sub ShowAudio(m As AudioModel)
         _cts?.Cancel()
-        _recipe = Nothing
         flow.SuspendLayout()
         flow.Controls.Clear()
         flow.Controls.Add(Text_(m.Name, size:=13.0F))
@@ -102,7 +91,6 @@ Public Class MediaDetailsView
         _cts?.Cancel()
         _cts = New CancellationTokenSource()
         Dim ct = _cts.Token
-        _recipe = r
         flow.SuspendLayout()
         flow.Controls.Clear()
 

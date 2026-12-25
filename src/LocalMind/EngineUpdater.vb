@@ -1,8 +1,4 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Linq
-Imports System.Threading
-Imports System.Threading.Tasks
+﻿Imports System.Threading
 
 ''' <summary>
 ''' Updates the AI engines — chat (llama.cpp), pictures and video (stable-diffusion.cpp), speech (whisper.cpp), FFmpeg —
@@ -86,9 +82,9 @@ Public Module EngineUpdater
             If s.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.IsInstalled() Then
                 Dim before = AppCore.Engine.InstalledVersion(AppCore.Engine.EffectiveVariant)
                 Dim prog As New Progress(Of (Text As String, Percent As Integer))(Sub(p)
-                                                                                     status?.Invoke(p.Text)
-                                                                                     stepTo("llama", UpdatesForm.StepState.Busy, p.Text)
-                                                                                 End Sub)
+                                                                                      status?.Invoke(p.Text)
+                                                                                      stepTo("llama", UpdatesForm.StepState.Busy, p.Text)
+                                                                                  End Sub)
                 Dim tag = Await AppCore.Engine.InstallAsync(prog, CancellationToken.None)
                 finish("llama", "llama")
             Else

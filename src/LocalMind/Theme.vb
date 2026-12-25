@@ -1,8 +1,6 @@
 ﻿Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
-Imports System.Linq
-Imports System.Collections.Generic
 
 ''' <summary>Shared dark styling so every window matches the main form.</summary>
 Public Module Theme
@@ -387,13 +385,13 @@ Public Module Theme
                                          st.Hover = False : st.Down = False : b.Invalidate()
                                      End Sub
             AddHandler b.MouseDown, Sub()
-                                         st.Down = True
-                                         b.Invalidate()
-                                     End Sub
+                                        st.Down = True
+                                        b.Invalidate()
+                                    End Sub
             AddHandler b.MouseUp, Sub()
-                                         st.Down = False
-                                         b.Invalidate()
-                                     End Sub
+                                      st.Down = False
+                                      b.Invalidate()
+                                  End Sub
             AddHandler b.EnabledChanged, Sub() b.Invalidate()
             AddHandler b.Paint, Sub(s, e) PaintButton(b, st, e.Graphics)
         End If

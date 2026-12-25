@@ -1,9 +1,5 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.IO
-Imports System.Linq
+﻿Imports System.IO
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ' Buttons inside chat answers (https://action.localmind/…): merge an extended video with the one before it, export a

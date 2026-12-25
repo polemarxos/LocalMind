@@ -1,13 +1,8 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
-Imports System.IO
-Imports System.Linq
+﻿Imports System.IO
 Imports System.Runtime.InteropServices
 Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 
 ''' <summary>
 ''' Voice input (microphone → whisper.cpp, fully offline) and voice output (Windows' built-in

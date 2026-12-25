@@ -1,13 +1,8 @@
-﻿Imports System
-Imports System.Collections.Generic
-Imports System.Diagnostics
-Imports System.Drawing
+﻿Imports System.Drawing
 Imports System.IO
-Imports System.Linq
 Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Threading
-Imports System.Threading.Tasks
 Imports System.Windows.Forms
 Imports Microsoft.Web.WebView2.Core
 Imports Newtonsoft.Json
@@ -198,6 +193,27 @@ Public Class MainForm
                 Me.Post(Sub() ShowEngineUpdatesNotice(New List(Of EngineUpdater.Available) From {
                             New EngineUpdater.Available With {.Key = "llama", .Name = "llama.cpp", .Installed = "b13696", .Newer = "b13702"},
                             New EngineUpdater.Available With {.Key = "sd", .Name = "stable-diffusion.cpp", .Installed = "sd-master-1300-43c763e-r21", .Newer = "sd-master-1304-9be1d20-r21"}}))
+            Case "restored", "restored-many"
+                ' 🩹 the answer of a photo restoration (one photo, or three with the ZIP)
+                Me.Post(Async Sub()
+                            Dim pic = Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW_PIC")
+                            If String.IsNullOrEmpty(pic) OrElse Not File.Exists(pic) Then pic = Directory.GetFiles(MediaStudio.OutputFolder).FirstOrDefault(AddressOf ImageTools.IsPicture)
+                            If pic Is Nothing Then Return
+                            Dim many = Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") = "restored-many"
+                            Dim results As New List(Of (Source As String, Made As String))()
+                            For i = 1 To If(many, 3, 1)
+                                Dim made = Path.Combine(MediaStudio.OutputFolder, $"20261225-1830{i:00}-photo{i}-restored.jpg")
+                                File.Copy(pic, made, True)
+                                results.Add((pic, made))
+                            Next
+                            Dim zip = If(many, BatchPictures.SaveResultsZip(results, "restored", MediaStudio.OutputFolder), Nothing)
+                            Dim md = BatchPictures.Answer(BatchPictures.BatchKind.Restore, results.Count, results, zip, New List(Of String)(), Nothing, TimeSpan.FromSeconds(37), True) &
+                                     vbCrLf & vbCrLf & "_🎨 " & Localizer.T("The colours are the AI's guess: skin, clothes and sky may not be exactly as they were.") & "_"
+                            _session.Messages.Add(New ChatMessage With {.Role = "user", .Content = If(Localizer.Language = "el", "διόρθωσε την παλιά φωτογραφία", "restore this old photo"),
+                                                                       .PictureFiles = results.Select(Function(r) r.Source).ToList()})
+                            _session.Messages.Add(New ChatMessage With {.Role = "assistant", .Content = md})
+                            Await RebuildChatDisplayAsync()
+                        End Sub)
             Case "settings-look"
                 Me.Post(Sub()
                             Using sf As New SettingsForm()
@@ -293,7 +309,7 @@ Public Class MainForm
     End Sub
 
     ''' <summary>Opens the Model Manager once the window is up (the first start's "Set up myself").</summary>
-    <ComponentModel.DesignerSerializationVisibility(ComponentModel.DesignerSerializationVisibility.Hidden)>
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property OpenModelsAfterLoad As Boolean
 
     ''' <summary>Set when the window has finished loading (the loading screen waits for it).</summary>
@@ -307,46 +323,6 @@ Public Class MainForm
         Close()
     End Sub
 
-    Private _updating As Boolean
-
-    Private Async Function CheckUpdatesAsync(manual As Boolean) As Task
-        If _updating Then Return
-        _updating = True
-        Try
-            Dim info = Await Updater.CheckAsync(CancellationToken.None)
-            Settings.LastUpdateCheck = DateTime.Now
-            AppCore.SaveSettings()
-            If info Is Nothing Then
-                If manual Then Localizer.Box(Me, $"You have the latest version ({Updater.CurrentVersion}).", "Updates",
-                                               MessageBoxButtons.OK, MessageBoxIcon.Information)
-                Return
-            End If
-            ' what's new: one short line per change, for every version since this one (no Markdown marks or links)
-            Dim changes = Await Updater.WhatsNewAsync(info, CancellationToken.None)
-            Dim shown = changes.Take(12).Select(Function(c) "•  " & c).ToList()
-            If changes.Count > 12 Then shown.Add("•  " & String.Format(Localizer.T("…and {0} more"), changes.Count - 12))
-            Dim notes = If(shown.Count = 0, "", Localizer.T("What's new:") & vbCrLf & String.Join(vbCrLf, shown))
-            If Localizer.Box(Me, String.Format(Localizer.T("LocalMind {0} is available (you have {1})."), info.Tag, Updater.CurrentVersion) & vbCrLf & vbCrLf &
-                               notes & vbCrLf & vbCrLf & Localizer.T("Update now? LocalMind will restart; your chats and models are kept."),
-                               "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) <> DialogResult.Yes Then Return
-            If Not AppPaths.IsPortable Then
-                ModelManagerForm.OpenUrl(If(info.PageUrl, Updater.ReleasesPage))
-                Return
-            End If
-            If _isGenerating Then
-                Localizer.Box(Me, "Wait for the current answer to finish, then use Help → Check for updates.", "Update")
-                Return
-            End If
-            Dim exe = Await Updater.InstallAsync(info, Sub(p) SetStatus($"Downloading update… {p}%"), CancellationToken.None)
-            Updater.Restart(exe)
-            _reallyExit = True
-            Close()
-        Catch ex As Exception
-            If manual Then Localizer.Box(Me, "Update failed: " & ex.Message, "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-        Finally
-            _updating = False
-        End Try
-    End Function
 
     ''' <summary>One-time welcome: choose abilities, then the Model Manager for new users.</summary>
     Private Sub FirstRun()
@@ -536,18 +512,18 @@ Public Class MainForm
     Private Sub OnEngineState(state As EngineState, message As String)
         If IsDisposed OrElse Not IsHandleCreated Then Return
         Me.Post(Sub()
-                        If Settings.Backend <> BackendKind.BuiltIn Then Return
-                        ShowEngineState(state, message)
-                        If _isGenerating AndAlso (state = EngineState.Stopped OrElse state = EngineState.NotInstalled) Then
-                            ' the chat model steps aside so music, pictures or video get the graphics card: not "idle"
-                            SetStatus(Localizer.T("Chat model unloaded to free the graphics card — working on your request…"))
-                        ElseIf Not String.IsNullOrEmpty(message) Then
-                            SetStatus(message)
-                        End If
-                        If _isGenerating AndAlso state = EngineState.Loading AndAlso _streamMsgId IsNot Nothing Then
-                            Js($"setStatusText('{_streamMsgId}', {JsonConvert.SerializeObject("⏳ " & message)});")
-                        End If
-                    End Sub)
+                    If Settings.Backend <> BackendKind.BuiltIn Then Return
+                    ShowEngineState(state, message)
+                    If _isGenerating AndAlso (state = EngineState.Stopped OrElse state = EngineState.NotInstalled) Then
+                        ' the chat model steps aside so music, pictures or video get the graphics card: not "idle"
+                        SetStatus(Localizer.T("Chat model unloaded to free the graphics card — working on your request…"))
+                    ElseIf Not String.IsNullOrEmpty(message) Then
+                        SetStatus(message)
+                    End If
+                    If _isGenerating AndAlso state = EngineState.Loading AndAlso _streamMsgId IsNot Nothing Then
+                        Js($"setStatusText('{_streamMsgId}', {JsonConvert.SerializeObject("⏳ " & message)});")
+                    End If
+                End Sub)
     End Sub
 
     Private Sub ShowEngineState(state As EngineState, message As String)
@@ -721,13 +697,13 @@ Public Class MainForm
         ' A phone continued the chat that is open here → reload it so the PC shows the new messages.
         If IsDisposed OrElse Not IsHandleCreated Then Return
         Me.Post(Async Sub()
-                        If _isGenerating OrElse _session Is Nothing OrElse _session.Id <> id Then Return
-                        Dim fresh = AppCore.History.Load(id)
-                        If fresh IsNot Nothing AndAlso fresh IsNot _session Then
-                            _session = fresh
-                            Await RebuildChatDisplayAsync()
-                        End If
-                    End Sub)
+                    If _isGenerating OrElse _session Is Nothing OrElse _session.Id <> id Then Return
+                    Dim fresh = AppCore.History.Load(id)
+                    If fresh IsNot Nothing AndAlso fresh IsNot _session Then
+                        _session = fresh
+                        Await RebuildChatDisplayAsync()
+                    End If
+                End Sub)
     End Sub
 
     '════════════════════════════════════════════════════════════
@@ -929,7 +905,7 @@ Public Class MainForm
         Else
             ' Ready: a few ideas to start with (click one to put it in the message box).
             Dim card = Function(t As String, d As String, p As String) $"<div class='card' data-p='{System.Net.WebUtility.HtmlEncode(Localizer.T(p))}' onclick='usePrompt(this)'><div class='t'>{enc(t)}</div><div class='d'>{enc(d)}</div></div>"
-            Dim cards As New Text.StringBuilder()
+            Dim cards As New System.Text.StringBuilder()
             cards.Append(card("✍️ Write", "an email, a post, a story…", "Write a friendly email to "))
             cards.Append(card("💡 Explain", "anything, simply", "Explain in simple words: "))
             cards.Append(card("📄 Summarize", "a document — attach it first", "Summarize the attached document in 5 bullet points."))
