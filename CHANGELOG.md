@@ -1,9 +1,20 @@
 # Changelog
 
+## 2.30.0
+
+### Removed
+- **The separate photo restoration.** "Fix my photo" and similar requests go to the picture edit model again
+  (Qwen-Image Edit 2511), which restores photos better. The files it downloaded are in the `Restore` folder
+  inside the models folder and can be deleted.
+
+### Changed
+- **ONNX Runtime is part of LocalMind again** (background removal, depth, faces): nothing is downloaded for it.
+- **SeedVR2 stays** for enlarging pictures ("10 MP", Library → Enlarge 4×).
+
 ## 2.29.0
 
 ### Added
-- **🩹 Restoring old photos.** "Fix my photo", "διόρθωσε την παλιά φωτογραφία", "χρωμάτισέ την": PastTint's
+- **🩹 Restoring old photos (removed in 2.30.0).** "Fix my photo", "διόρθωσε την παλιά φωτογραφία", "χρωμάτισέ την": PastTint's
   restoration is now part of LocalMind. Scratches and tears are filled, tones corrected, faces repaired and
   black-and-white or faded photos coloured. "2x" / "4x" enlarges too, "keep it black and white" leaves the colours
   out. Works for one photo, many photos or a ZIP; the restored photo keeps its camera data.

@@ -1,4 +1,7 @@
+Imports System.Collections.Generic
+Imports System.Diagnostics
 Imports System.IO
+Imports System.Text
 Imports System.Threading
 Imports Newtonsoft.Json
 Imports Newtonsoft.Json.Linq
@@ -21,9 +24,7 @@ Partial Class MainForm
         Dim files = m.PictureFiles.Where(AddressOf File.Exists).ToList()
         Dim typed = BatchPictures.TypedText(m.Content)
         Dim cutout = kind = BatchPictures.BatchKind.Cutout
-        Dim restore = kind = BatchPictures.BatchKind.Restore
-        Dim icon = If(cutout, "✂", If(restore, "🩹", "✏"))
-        Dim coloured = 0
+        Dim icon = If(cutout, "✂", "✏")
         Dim results As New List(Of (Source As String, Made As String))()
         Dim failures As New List(Of String)()
         Dim sw = Stopwatch.StartNew()
@@ -34,21 +35,11 @@ Partial Class MainForm
         ChatAgent.StepIndex = 0
         Dim msgId = _streamMsgId
         Dim showSoFar = Sub()
-                            Dim md = BatchPictures.Answer(kind, files.Count, results, Nothing, failures, prompt, sw.Elapsed, False)
+                            Dim md = BatchPictures.Answer(cutout, files.Count, results, Nothing, failures, prompt, sw.Elapsed, False)
                             _madeMarkdown = md
                             Me.Post(Sub() Js($"setMade('{msgId}', {JsonConvert.SerializeObject(MarkdownRenderer.ToHtml(md))});"))
                         End Sub
-        ' 🩹 restoration: PastTint's networks, on the graphics card when there is one (the chat model makes room first)
-        Dim nets As PastTintCore.Nets = Nothing
-        Dim recipe As PastTintCore.Recipe = Nothing
-        Dim colourAnyway = False
-        If restore Then
-            recipe = RestoreTools.RecipeFor(typed)
-            colourAnyway = RestoreTools.AsksColour(typed)
-            ToolStatus("🩹 " & Localizer.T("Getting ready…"))
-            If AppCore.Settings.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.CurrentModel IsNot Nothing Then Await AppCore.Engine.StopAsync()
-            nets = Await Task.Run(Function() RestoreTools.NewNets(), ct)
-        ElseIf Not cutout Then
+        If Not cutout Then
             ToolStatus("✏ " & Localizer.T("Writing the instruction for the pictures…"))
             prompt = Await EditInstructionAsync(backend, typed, ct)
         End If
@@ -64,15 +55,9 @@ Partial Class MainForm
                 Try
                     ToolStatus(lead)
                     ' (phone photos stored sideways with a note to turn them: turned first, so the results stand upright)
-                    ' (🩹 restoration turns the photo itself and keeps its camera data: the photo as it is, when it can read it)
-                    Dim upright = If(restore AndAlso PastTintCore.PhotoFiles.Extensions.Contains(Path.GetExtension(src).ToLowerInvariant()), src, ImageTools.UprightCopy(src, work))
+                    Dim upright = ImageTools.UprightCopy(src, work)
                     Dim made As String
-                    If restore Then
-                        Dim done = Await RestoreTools.RestoreAsync(upright, src, recipe, nets, colourAnyway, typed,
-                                                                   Sub(p, t) ToolStatus(lead & " · " & t & If(p > 0 AndAlso p < 100, $" ({p}%)", "")), ct)
-                        made = done.File
-                        If done.Coloured Then coloured += 1
-                    ElseIf cutout Then
+                    If cutout Then
                         made = Await MediaStudio.RemoveBackgroundAsync(upright, Sub(p, t) ToolStatus(lead & " · " & Localizer.T(t) & If(p > 0 AndAlso p < 100, $" ({p}%)", "")),
                                                                        ct, Path.GetFileNameWithoutExtension(src), typed)
                     Else
@@ -89,7 +74,7 @@ Partial Class MainForm
                 Catch ex As OperationCanceledException
                     Throw
                 Catch ex As Exception When Not ct.IsCancellationRequested
-                    FailureLog.Write(typed, If(cutout, "remove background (many pictures)", If(restore, "restore photo", "edit (many pictures)")), ex)
+                    FailureLog.Write(typed, If(cutout, "remove background (many pictures)", "edit (many pictures)"), ex)
                     failures.Add($"{Path.GetFileName(src)}: {ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()}")
                 End Try
                 showSoFar()
@@ -99,7 +84,6 @@ Partial Class MainForm
         Finally
             ' (the background model's memory comes back now)
             If cutout Then MediaStudio.ToolsRelease?.Invoke()
-            nets?.Dispose()
             Try
                 Directory.Delete(work, True)
             Catch
@@ -108,13 +92,11 @@ Partial Class MainForm
         Dim zipFile As String = Nothing
         Try
             ' (one picture: its own buttons are enough)
-            If files.Count > 1 Then zipFile = BatchPictures.SaveResultsZip(results, If(cutout, "cutout", If(restore, "restored", "edited")), MediaStudio.OutputFolder)
+            If files.Count > 1 Then zipFile = BatchPictures.SaveResultsZip(results, If(cutout, "cutout", "edited"), MediaStudio.OutputFolder)
         Catch ex As Exception
             failures.Add("ZIP: " & ex.Message)
         End Try
-        Dim final = BatchPictures.Answer(kind, files.Count, results, zipFile, failures, prompt, sw.Elapsed, True)
-        ' (colours made by AI are a guess)
-        If coloured > 0 Then final &= vbCrLf & vbCrLf & "_🎨 " & Localizer.T("The colours are the AI's guess: skin, clothes and sky may not be exactly as they were.") & "_"
+        Dim final = BatchPictures.Answer(cutout, files.Count, results, zipFile, failures, prompt, sw.Elapsed, True)
         If fatal IsNot Nothing Then final = fatal & If(results.Count > 0, vbCrLf & vbCrLf & final, "")
         If stopped Then final &= vbCrLf & vbCrLf & $"_[{Localizer.T("stopped")} · {results.Count}/{files.Count}]_"
         Return final

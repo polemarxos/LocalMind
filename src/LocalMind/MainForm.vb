@@ -193,27 +193,6 @@ Public Class MainForm
                 Me.Post(Sub() ShowEngineUpdatesNotice(New List(Of EngineUpdater.Available) From {
                             New EngineUpdater.Available With {.Key = "llama", .Name = "llama.cpp", .Installed = "b13696", .Newer = "b13702"},
                             New EngineUpdater.Available With {.Key = "sd", .Name = "stable-diffusion.cpp", .Installed = "sd-master-1300-43c763e-r21", .Newer = "sd-master-1304-9be1d20-r21"}}))
-            Case "restored", "restored-many"
-                ' 🩹 the answer of a photo restoration (one photo, or three with the ZIP)
-                Me.Post(Async Sub()
-                            Dim pic = Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW_PIC")
-                            If String.IsNullOrEmpty(pic) OrElse Not File.Exists(pic) Then pic = Directory.GetFiles(MediaStudio.OutputFolder).FirstOrDefault(AddressOf ImageTools.IsPicture)
-                            If pic Is Nothing Then Return
-                            Dim many = Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") = "restored-many"
-                            Dim results As New List(Of (Source As String, Made As String))()
-                            For i = 1 To If(many, 3, 1)
-                                Dim made = Path.Combine(MediaStudio.OutputFolder, $"20261225-1830{i:00}-photo{i}-restored.jpg")
-                                File.Copy(pic, made, True)
-                                results.Add((pic, made))
-                            Next
-                            Dim zip = If(many, BatchPictures.SaveResultsZip(results, "restored", MediaStudio.OutputFolder), Nothing)
-                            Dim md = BatchPictures.Answer(BatchPictures.BatchKind.Restore, results.Count, results, zip, New List(Of String)(), Nothing, TimeSpan.FromSeconds(37), True) &
-                                     vbCrLf & vbCrLf & "_🎨 " & Localizer.T("The colours are the AI's guess: skin, clothes and sky may not be exactly as they were.") & "_"
-                            _session.Messages.Add(New ChatMessage With {.Role = "user", .Content = If(Localizer.Language = "el", "διόρθωσε την παλιά φωτογραφία", "restore this old photo"),
-                                                                       .PictureFiles = results.Select(Function(r) r.Source).ToList()})
-                            _session.Messages.Add(New ChatMessage With {.Role = "assistant", .Content = md})
-                            Await RebuildChatDisplayAsync()
-                        End Sub)
             Case "settings-look"
                 Me.Post(Sub()
                             Using sf As New SettingsForm()

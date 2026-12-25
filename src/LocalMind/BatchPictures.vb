@@ -1,3 +1,4 @@
+Imports System.Collections.Generic
 Imports System.Globalization
 Imports System.IO
 Imports System.IO.Compression
@@ -21,8 +22,6 @@ Public Module BatchPictures
         Cutout
         ''' <summary>✏ changed by the picture edit model, the same instruction for each</summary>
         Edit
-        ''' <summary>🩹 restored (scratches, faces, tones, colours) by PastTint's steps</summary>
-        Restore
     End Enum
 
     ''' <summary>Where the pictures of a batch are kept (temporary; old ones are cleaned up).</summary>
@@ -96,8 +95,6 @@ Public Module BatchPictures
         Dim cut = CutoutWords.IsMatch(t)
         ' (✂ even for one picture: the background model, never the edit model, removes a background)
         If cut AndAlso Not ReplaceWords.IsMatch(t) Then Return BatchKind.Cutout
-        ' (🩹 "fix my old photo", "χρωμάτισέ την": PastTint's restoration, for one picture too)
-        If RestoreTools.AsksRestore(text) Then Return BatchKind.Restore
         If pictureCount < 2 AndAlso Not fromArchive Then Return BatchKind.None
         ' (🖼 picture mode is on: whatever is written is the change, "cyberpunk style" too)
         If cut OrElse EditWords.IsMatch(t) OrElse pictureMode Then Return BatchKind.Edit
@@ -290,14 +287,13 @@ Public Module BatchPictures
     End Function
 
     ''' <summary>The answer: a line saying what was done, the pictures side by side, and the ZIP of them all.</summary>
-    Public Function Answer(kind As BatchKind, total As Integer, results As List(Of (Source As String, Made As String)), zipFile As String,
+    Public Function Answer(cutout As Boolean, total As Integer, results As List(Of (Source As String, Made As String)), zipFile As String,
                                           failures As List(Of String), prompt As String, took As TimeSpan, final As Boolean) As String
         Dim sb As New StringBuilder()
         Dim tookText = If(took.TotalSeconds < 60, $"{took.TotalSeconds:0} s", $"{CInt(Math.Floor(took.TotalMinutes))} min {took.Seconds} s")
-        Dim cutout = kind = BatchKind.Cutout
-        sb.Append("**").Append(If(cutout, "✂ " & Localizer.T("Background removed"), If(kind = BatchKind.Restore, "🩹 " & Localizer.T(If(total > 1, "Photos restored", "Photo restored")), "✏ " & Localizer.T("Pictures changed")))).
+        sb.Append("**").Append(If(cutout, "✂ " & Localizer.T("Background removed"), "✏ " & Localizer.T("Pictures changed"))).
            Append(If(total > 1, $" · {results.Count}/{total}", "")).Append("**").Append(If(final, " · " & tookText, ""))
-        If kind = BatchKind.Edit AndAlso Not String.IsNullOrWhiteSpace(prompt) Then sb.AppendLine().AppendLine().Append("> ").Append(prompt.Replace(vbCr, " ").Replace(vbLf, " "))
+        If Not cutout AndAlso Not String.IsNullOrWhiteSpace(prompt) Then sb.AppendLine().AppendLine().Append("> ").Append(prompt.Replace(vbCr, " ").Replace(vbLf, " "))
         If results.Count > 0 Then
             ' (one picture per line, no empty line between: shown side by side)
             sb.AppendLine().AppendLine()

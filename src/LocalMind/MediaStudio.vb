@@ -403,7 +403,6 @@ Public Module MediaStudio
         progress?.Invoke(100, "Ready")
     End Function
 
-    ''' <summary>Deletes the downloaded variant (shared parts used by another installed model are kept).</summary>
     ''' <summary>The files deleting this model would remove (the ones no other downloaded model needs), that exist.</summary>
     Public Function FilesOnlyFor(r As MediaRecipe, v As MediaVariant) As List(Of String)
         Dim keep As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
@@ -680,10 +679,10 @@ Public Module MediaStudio
         End Get
     End Property
 
-    ''' <summary>Runs sd-cli and returns the output file (PNG or WebM).</summary>
     ' (the engine folder the last run used: marked as working, or swapped back when a new build fails)
     Private _lastEngineDir As String
 
+    ''' <summary>Runs sd-cli and returns the output file (PNG or WebM).</summary>
     Public Async Function GenerateAsync(req As GenerateRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
         Try
             Dim made As String = Nothing

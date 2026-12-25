@@ -54,13 +54,6 @@ with a **📦 Save all as ZIP** button (each file keeps its picture's name). Rem
 the processor: the full model (cleaner hair and edges) on PCs with 16 GB of RAM or more, the small one on others.
 Any other change goes to the picture edit model. Phone photos stored sideways are turned upright first.
 
-**🩹 Restoring old photos.** Attach an old or damaged photo and write "fix my photo", "διόρθωσε την παλιά
-φωτογραφία" or "χρωμάτισέ την". PastTint's steps run on it: scratches, dust and tears are found and filled (LaMa),
-faded tones are corrected, faces are repaired (GFPGAN) and black-and-white or faded photos are coloured (DDColor).
-"2x" or "4x" also enlarges it, and "keep it black and white" / "να μείνει ασπρόμαυρη" leaves out the colours. It
-works for many photos or a ZIP at once too. The models (about 1 GB in all) are downloaded the first time, and run
-on the graphics card with DirectML (or the processor). The colours are the AI's guess.
-
 **🔍 Enlarging pictures with real detail.** When you ask for a bigger picture ("10 MP") or press Library → Enlarge,
 4x-Nomos8kSC enlarges it and SeedVR2 then cleans it at its final size and gives it sharp detail (7B Sharp on
 graphics cards with 11 GB or more, 3B on smaller ones, downloaded the first time). Without a graphics card only

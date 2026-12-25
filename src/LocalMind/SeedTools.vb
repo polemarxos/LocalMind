@@ -1,7 +1,6 @@
 Imports System.IO
 Imports System.Text
 Imports System.Threading
-Imports LocalMind.PastTintCore
 
 ''' <summary>
 ''' 🔍 Enlarging photos (the chat's "10 MP", Library → Enlarge): 4x-Nomos8kSC makes the picture bigger and removes JPEG blocks,
@@ -268,7 +267,7 @@ Public Module SeedTools
     End Function
 
     Private Sub SavePng(p As Pic, file As String)
-        Using b = PhotoFiles.ToBitmap(p)
+        Using b = PicFiles.ToBitmap(p)
             b.Save(file, Drawing.Imaging.ImageFormat.Png)
         End Using
     End Sub
@@ -281,7 +280,7 @@ Public Module SeedTools
         Dim work = Path.Combine(Path.GetTempPath(), "LocalMind", "enlarge-" & Guid.NewGuid().ToString("N"))
         Directory.CreateDirectory(work)
         Try
-            Dim original = PhotoFiles.Load(file)
+            Dim original = PicFiles.Load(file)
             Dim factor = Math.Max(tw / CDbl(original.W), th / CDbl(original.H))
             Dim enlarged As Pic
             Dim used = ""
@@ -304,7 +303,7 @@ Public Module SeedTools
                     .Recipe = up, .Variant = uv, .Task = "upscale",
                     .InputImages = New List(Of String) From {current}, .InputImage = current, .OutputPath = outFile},
                     Sub(p, t) status?.Invoke(p, stepText), ct)
-                Dim big = PhotoFiles.Load(outFile)
+                Dim big = PicFiles.Load(outFile)
                 enlarged = If(big.W = tw AndAlso big.H = th, big, big.Resize(tw, th))
                 used = up.Name.Split("("c)(0).Trim()
             Else
@@ -327,7 +326,7 @@ Public Module SeedTools
                     If AppCore.Settings.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.CurrentModel IsNot Nothing Then Await AppCore.Engine.StopAsync()
                     result = Await FinishAsync(plain, enlarged, eng.Exe, eng.Cuda, vram, MediaStudio.LocalPath(sv), MediaStudio.LocalPath(vaePart), work,
                                                AddressOf SavePng,
-                                               Function(f) PhotoFiles.Load(f),
+                                               Function(f) PicFiles.Load(f),
                                                Sub(f) status?.Invoke(CInt(f * 100), cleanText), ct)
                     ModelFiles.MarkUsed("media:" & seed.Id)
                     used = If(used = "", "", used & " + ") & "SeedVR2 " & sv.Label.Split(" "c)(0)
