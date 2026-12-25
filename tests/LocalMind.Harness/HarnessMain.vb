@@ -459,6 +459,12 @@ Module HarnessMain
                   Not ZoomTools.AsksToPick("ζούμαρε τον άνθρωπο"), "zoom: the user marks the area themselves")
             Check(ZoomTools.AsksPreview("ζούμαρε το φεγγάρι αλλά δείξε μου πρώτα") AndAlso ZoomTools.AsksPreview("show me where before you zoom") AndAlso
                   Not ZoomTools.AsksPreview("ζούμαρε το φεγγάρι"), "zoom: show the area first")
+            For Each z In {("upscale this image", True), ("upscale", True), ("enlarge the photo", True), ("enlarge image 2x", True), ("μεγέθυνε την εικόνα", True), ("μεγέθυνε τη φωτογραφία 2 φορές", True), ("μεγάλωσε την εικόνα", True), ("κάν' την 10 MP", True), ("θέλω την φωτογραφία σε μεγαλύτερη ανάλυση", True), ("make the picture bigger", True), ("higher resolution please", True), ("make it 20 megapixels", True), ("μεγέθυνε το φεγγάρι", False), ("μεγέθυνε το φεγγάρι 2x", False), ("zoom in on the moon", False), ("ζούμαρε τον άνθρωπο με το μαύρο σακάκι", False), ("zoom the picture 4x", False), ("upscale the video", False), ("θα σου δείξω πού να μεγεθύνει", False), ("ζούμαρε", False), ("enhance", False)}
+                Check(ZoomTools.AsksEnlarge(z.Item1) = z.Item2, $"enlarge: ""{z.Item1}"" → {z.Item2}")
+            Next
+            Dim et1 = ZoomTools.EnlargeTarget(1000, 1000, "upscale"), et2 = ZoomTools.EnlargeTarget(1000, 500, "enlarge 2x"), et3 = ZoomTools.EnlargeTarget(1024, 1024, "κάν' την 10 MP"), et4 = ZoomTools.EnlargeTarget(4000, 4000, "upscale")
+            Check(et1 = New Drawing.Size(4000, 4000) AndAlso et2 = New Drawing.Size(2000, 1000) AndAlso Math.Abs(et3.Width * et3.Height / 1000000.0 - 10) < 0.1 AndAlso et4 = New Drawing.Size(4000, 4000),
+                  "enlarge: 4× by default (16 MP at most), 2× asked, 10 MP asked, a large picture stays", $"{et1} {et2} {et3} {et4}")
             Check(ZoomTools.AsksWhole("μεγέθυνε τη φωτογραφία") AndAlso ZoomTools.AsksWhole("ζούμαρε") AndAlso ZoomTools.AsksWhole("upscale this picture") AndAlso
                   ZoomTools.AsksWhole("enhance the whole photo") AndAlso Not ZoomTools.AsksWhole("ζούμαρε το φεγγάρι") AndAlso Not ZoomTools.AsksWhole("zoom in on the moon"),
                   "zoom: the whole picture vs a part")

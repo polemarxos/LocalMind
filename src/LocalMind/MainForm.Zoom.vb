@@ -28,7 +28,7 @@ Partial Class MainForm
         Dim attached = If(lastUser.PictureFiles, New List(Of String)()).Where(AddressOf File.Exists).ToList()
         Dim prev = _session.Messages.Take(_session.Messages.Count - 1).LastOrDefault(Function(x) x.Role = "assistant")
         Dim prevSource = If(prev?.ZoomSource IsNot Nothing AndAlso File.Exists(prev.ZoomSource), prev.ZoomSource, Nothing)
-        If ZoomTools.AsksZoom(typed) Then
+        If ZoomTools.AsksZoom(typed) OrElse ZoomTools.AsksEnlarge(typed) Then
             Dim pics = attached
             If pics.Count = 0 AndAlso prevSource IsNot Nothing Then pics = New List(Of String) From {prevSource}
             If pics.Count = 0 Then
@@ -45,6 +45,61 @@ Partial Class MainForm
         Return Nothing
     End Function
 
+    ''' <summary>
+    ''' 🔍 The whole picture made bigger: 4x-Nomos8kSC, then SeedVR2 at the final size (as Library → Enlarge). 4× by default
+    ''' (at most 16 MP), or the factor or megapixels asked for.
+    ''' </summary>
+    Private Async Function RunEnlargeAsync(plan As ZoomPlan, ct As CancellationToken) As Task(Of String)
+        Dim work = BatchPictures.NewFolder()
+        Dim answers As New List(Of String)()
+        Try
+            Dim n = 0
+            For Each source In plan.Pictures
+                ct.ThrowIfCancellationRequested()
+                n += 1
+                Dim pic = ImageTools.UprightCopy(source, work)
+                Dim size = ImageTools.SizeOf(pic)
+                If size.IsEmpty Then
+                    answers.Add(String.Format(Localizer.T("_Couldn’t read the picture {0}._"), Path.GetFileName(source)))
+                    Continue For
+                End If
+                Dim target = ZoomTools.EnlargeTarget(size.Width, size.Height, plan.Request)
+                If target.Width < size.Width * 1.05 Then
+                    answers.Add("_" & String.Format(Localizer.T("{0} is already {1}×{2}: ask for a size, e.g. '20 MP'."), Path.GetFileName(source), size.Width, size.Height) & "_")
+                    Continue For
+                End If
+                Dim stem = Path.GetFileNameWithoutExtension(source)
+                If stem.Length > 40 Then stem = stem.Substring(0, 40)
+                Dim out = Path.Combine(MediaStudio.OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{stem}-enlarged.png")
+                File.Copy(pic, out, True)
+                Dim lead = If(plan.Pictures.Count > 1, $"{n}/{plan.Pictures.Count} · ", "")
+                Dim used As String
+                Try
+                    used = Await SeedTools.EnlargeFileAsync(out, target.Width, target.Height,
+                                                            Sub(p, t) ToolStatus(lead & t & If(p > 0 AndAlso p < 100, $" ({p}%)", "")), ct)
+                Catch
+                    Try : File.Delete(out)
+                    Catch : End Try
+                    Throw
+                End Try
+                MediaStudio.SaveInfo(out, "picture", If(used = "", Localizer.T("🔍 Enlarge 4×"), used), plan.Request, Nothing)
+                Dim sb As New System.Text.StringBuilder()
+                sb.Append("**🔍 ").Append(Localizer.T("Enlarged")).Append($"** · {size.Width}×{size.Height} → {target.Width}×{target.Height} ({target.Width * CDbl(target.Height) / 1_000_000:0.#} MP)")
+                sb.AppendLine().AppendLine()
+                sb.Append($"![{ChatAgent.EscapeAlt(Localizer.T("Enlarged"))}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})")
+                sb.AppendLine().AppendLine().Append("_").Append(If(used = "", Localizer.T("Only scaled: no enlarger could be used."), used)).Append("_")
+                answers.Add(sb.ToString())
+            Next
+        Finally
+            MediaStudio.ToolsRelease?.Invoke()
+            Try
+                Directory.Delete(work, True)
+            Catch
+            End Try
+        End Try
+        Return String.Join(vbCrLf & vbCrLf & "---" & vbCrLf & vbCrLf, answers)
+    End Function
+
     ''' <summary>Runs a function on the window's thread (the area window must open there) and waits for it.</summary>
     Private Function OnUi(Of T)(f As Func(Of T)) As T
         If InvokeRequired Then Return CType(Invoke(f), T)
@@ -54,6 +109,8 @@ Partial Class MainForm
     ''' <summary>The zoom: for each picture, the areas (found or marked), each cut, enlarged, cleaned; the answer.</summary>
     Private Async Function RunZoomAsync(plan As ZoomPlan, ct As CancellationToken) As Task(Of String)
         Dim request = plan.Request
+        ' (🔍 "upscale the photo": the whole picture bigger with SeedVR2, not a zoom)
+        If plan.Earlier Is Nothing AndAlso ZoomTools.AsksEnlarge(request) Then Return Await RunEnlargeAsync(plan, ct)
         Dim factor = ZoomTools.FactorAsked(request)
         ' (every zoom: the picture edit model draws fine detail in first, then the enlarger cleans — the user's choice)
         Dim maxDetail = True

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.30.1
+
+### Fixed
+- **"Upscale / enlarge this photo" enlarges the whole picture** with 4x-Nomos8kSC and SeedVR2 instead of going to
+  the zoom. 4× by default (at most 16 MP), or "2x", "4x", "20 MP" as asked. "Zoom in on…" and a named part
+  ("μεγέθυνε το φεγγάρι") stay a zoom.
+
 ## 2.30.0
 
 ### Removed

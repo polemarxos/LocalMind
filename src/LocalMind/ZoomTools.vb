@@ -67,6 +67,64 @@ Public Module ZoomTools
         "^\W*(οχι|λαθοσ|αλλο|αλλη|αλλον)\b|αριστερ|δεξι|\bπιο\s+(πανω|κατω|μεσα|εξω|μεγαλ|μικρ)|\bπανω\b|\bκατω\b|\bτον\s+αλλο|\bτην\s+αλλη|\bτο\s+αλλο|πρωτο|δευτερ|τριτ|τελευται",
         RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
+    ' 🔍 "upscale the photo", "μεγάλωσε την εικόνα", "10 MP": the whole picture bigger (SeedVR2), not a zoom on a part
+    Private ReadOnly UpscaleWords As New Regex(
+        "\bupscal\w*|\bhigher[- ]res\w*|\bhi-?res\b|\bresolution\b|\bsuper[- ]?res\w*|\d\s*mp\b|megapix|αναλυσ|μεγαπιξελ",
+        RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private ReadOnly BiggerWords As New Regex("\b(bigger|larger)\b|μεγαλωσ|μεγαλυτερ|πιο\s+μεγαλ", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private ReadOnly EnlargeVerbWords As New Regex("\benlarg\w*|μεγεθυν", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    ' (a zoom on a part: "zoom", "close-up", "κοντινό")
+    Private ReadOnly ZoomOnlyWords As New Regex(
+        "\bzoom|\bclose[- ]?ups?\b|\bcloser\b|\bmagnif|ζουμ|κοντινο|πιο κοντα|απο κοντα",
+        RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private ReadOnly PictureWords As New Regex(
+        "\b(picture|pictures|photo|photos|image|images|pic|pics|wallpaper)\b|εικον|φωτογραφ|\bφωτο\b|ταπετσαρι",
+        RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private ReadOnly MpWords As New Regex("(\d+(?:[.,]\d+)?)\s*(?:mp\b|mpx\b|megapixels?|μεγαπιξελ)", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+
+    ''' <summary>
+    ''' The whole picture made bigger ("upscale the photo", "μεγάλωσε την εικόνα 2x", "κάν' την 10 MP"): enlarged with
+    ''' 4x-Nomos8kSC and SeedVR2, not a zoom. "Zoom" or "close-up" words, or a part named ("μεγέθυνε το φεγγάρι"), stay a zoom.
+    ''' </summary>
+    Public Function AsksEnlarge(text As String) As Boolean
+        Dim t = BatchPictures.Words(text)
+        If ZoomOnlyWords.IsMatch(t) OrElse VideoWords.IsMatch(t) OrElse PickWords.IsMatch(t) OrElse PreviewWords.IsMatch(t) Then Return False
+        ' ("upscale", "higher resolution", "10 MP": always the whole picture)
+        If UpscaleWords.IsMatch(t) Then Return True
+        ' (the rest without "2x" / "10 MP": "μεγέθυνε την εικόνα 2x" is the whole picture, "μεγέθυνε το φεγγάρι 2x" a zoom)
+        Dim rest = MpWords.Replace(FactorWords.Replace(t, " "), " ").Trim()
+        If BiggerWords.IsMatch(t) AndAlso (PictureWords.IsMatch(t) OrElse WholeWords.IsMatch(rest) OrElse
+                                           Regex.IsMatch(rest, "^\W*(make\s+)?(it|this|them)?\s*(bigger|larger)\W*$|^\W*μεγαλωσε(\s+(την|τη|τισ|το|τα))?\W*$")) Then Return True
+        Return EnlargeVerbWords.IsMatch(t) AndAlso (WholeWords.IsMatch(rest) OrElse Regex.IsMatch(rest, "^\W*(enlarge|μεγεθυνε)(\s+(it|this|them|την|τη|τισ|το|τα))?\W*$"))
+    End Function
+
+    ''' <summary>The megapixels asked for ("10 MP"), or 0.</summary>
+    Public Function MegapixelsAsked(text As String) As Double
+        Dim m = MpWords.Match(BatchPictures.Words(text))
+        If Not m.Success Then Return 0
+        Dim v As Double
+        Return If(Double.TryParse(m.Groups(1).Value.Replace(","c, "."c), NumberStyles.Float, CultureInfo.InvariantCulture, v), v, 0)
+    End Function
+
+    ''' <summary>
+    ''' The size to enlarge to: the megapixels asked for (at most 64 MP), else the factor asked for, else 4× — at most 16 MP
+    ''' without megapixels asked. Never smaller than the picture.
+    ''' </summary>
+    Public Function EnlargeTarget(w As Integer, h As Integer, text As String) As Size
+        If w <= 0 OrElse h <= 0 Then Return Size.Empty
+        Dim px = CDbl(w) * h
+        Dim mp = MegapixelsAsked(text)
+        Dim k As Double
+        If mp > 0 Then
+            k = Math.Sqrt(Math.Min(64, mp) * 1_000_000 / px)
+        Else
+            Dim f = FactorAsked(text)
+            k = Math.Min(If(f > 0, f, 4), Math.Sqrt(16_000_000 / px))
+        End If
+        k = Math.Max(1, k)
+        Return New Size(CInt(Math.Round(w * k)), CInt(Math.Round(h * k)))
+    End Function
+
     ' "8x", "x4", "4 φορές"
     Private ReadOnly FactorWords As New Regex("\b(?:x\s?([248])|([248])\s?x|([248])\s?(?:times|φορεσ))\b", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
