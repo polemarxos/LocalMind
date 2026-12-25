@@ -38,6 +38,12 @@ Public Module VideoTools
         Await ExternalTools.InstallAsync(Package(), progress, ct, onlyIfNewer:=True)
     End Function
 
+    ''' <summary>🔄 Only checks: the version of a newer FFmpeg, or Nothing.</summary>
+    Public Function NewerAsync(ct As CancellationToken) As Task(Of String)
+        If Not FfmpegInstalled() OrElse Not OperatingSystem.IsWindows() Then Return Task.FromResult(Of String)(Nothing)
+        Return ExternalTools.NewerAsync(Package(), ct)
+    End Function
+
     Public Function FfmpegInstalled() As Boolean
         Return ExternalTools.FindExe(Package()) IsNot Nothing
     End Function

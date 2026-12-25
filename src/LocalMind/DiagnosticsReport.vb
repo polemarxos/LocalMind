@@ -127,7 +127,7 @@ Public NotInheritable Class DiagnosticsReport
         Section(sb, "Settings")
         Line(sb, "Backend", s.Backend.ToString())
         Line(sb, "Engine", $"{s.EngineVariant} → {AppCore.Engine.EffectiveVariant}")
-        Line(sb, "Engine updates", "automatic (always)")
+        Line(sb, "Engine updates", "checked after the start and every 6 h; installed with Update now" & If(AppCore.Settings.LastEngineCheck > DateTime.MinValue, $" · last check {AppCore.Settings.LastEngineCheck:yyyy-MM-dd HH:mm}", ""))
         Line(sb, "Pictures / music", $"{If(s.EnableImages, "on", "off")} / {If(s.EnableAudio, "on", "off")}")
         Line(sb, "Content", If(s.UncensoredContent, "Uncensored", "Standard"))
         Line(sb, "Engine state", AppCore.Engine.State.ToString() & " · " & AppCore.Engine.StateMessage)

@@ -108,6 +108,45 @@ Public Module OnnxTools
                         End Sub)
     End Function
 
+    ' ───────── 🙂 CodeFormer (faces) ─────────
+
+    ''' <summary>
+    ''' Faces repaired by CodeFormer: each tensor is a 512 × 512 face (RGB, -1…1, CHW); the answers are the same.
+    ''' <paramref name="fidelity"/> 0 = cleanest, 1 = closest to the photo (0.7: still the same person).
+    ''' </summary>
+    Public Function FacesFrom(modelFile As String, tensors As List(Of Single()), Optional fidelity As Double = 0.7) As List(Of Single())
+        Dim outs As New List(Of Single())()
+        Using opts = Options()
+            Using session As New InferenceSession(modelFile, opts)
+                Dim names = session.InputMetadata.Keys.ToList()
+                Dim xName = names.FirstOrDefault(Function(n) session.InputMetadata(n).ElementType Is GetType(Single))
+                Dim wName = names.FirstOrDefault(Function(n) session.InputMetadata(n).ElementType Is GetType(Double))
+                For Each face In tensors
+                    Dim inputs As New List(Of NamedOnnxValue) From {NamedOnnxValue.CreateFromTensor(xName, New DenseTensor(Of Single)(face, {1, 3, 512, 512}))}
+                    If wName IsNot Nothing Then inputs.Add(NamedOnnxValue.CreateFromTensor(wName, New DenseTensor(Of Double)(New Double() {fidelity}, Array.Empty(Of Integer)())))
+                    Using results = session.Run(inputs)
+                        Dim y = results.FirstOrDefault(Function(r) r.Name = "y")
+                        If y Is Nothing Then y = results.First()
+                        outs.Add(y.AsEnumerable(Of Single)().ToArray())
+                    End Using
+                Next
+            End Using
+        End Using
+        Return outs
+    End Function
+
+    ''' <summary>Square face pictures repaired by CodeFormer, each saved as a 512 × 512 PNG.</summary>
+    Public Function RestoreFacesAsync(modelFile As String, faces As List(Of String), outputs As List(Of String)) As Task
+        Return Task.Run(Sub()
+                            Dim half = {0.5F, 0.5F, 0.5F}
+                            Dim ins = faces.Select(Function(f) ImageTools.ToTensor(f, 512, 512, half, half).Data).ToList()
+                            Dim outs = FacesFrom(modelFile, ins)
+                            For i = 0 To outs.Count - 1
+                                ImageTools.SaveFromTensor(outs(i), 512, 512, outputs(i))
+                            Next
+                        End Sub)
+    End Function
+
     Public Async Function DepthMapAsync(picture As String, output As String, progress As Action(Of Integer, String), ct As CancellationToken) As Task
         Dim missing = DepthFiles.Where(Function(f) Not MediaStudio.IsPresent(f)).ToList()
         For Each f In missing

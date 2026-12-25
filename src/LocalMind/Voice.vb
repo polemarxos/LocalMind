@@ -90,6 +90,16 @@ Public Module Voice
         Next
     End Function
 
+    ''' <summary>🔄 Only checks: the version of a newer speech engine (any installed build), or Nothing.</summary>
+    Public Async Function WhisperNewerAsync(ct As CancellationToken) As Task(Of String)
+        If Not OperatingSystem.IsWindows() Then Return Nothing
+        For Each flavor In {"cuda13", "cuda12", "cpu"}
+            Dim n = Await ExternalTools.NewerAsync(WhisperPackage(flavor), ct)
+            If n IsNot Nothing Then Return n
+        Next
+        Return Nothing
+    End Function
+
     Private Function PreferredFlavor() As String
         If HardwareInfo.Current().PrimaryVendor <> GpuVendor.Nvidia Then Return "cpu"
         Return If(AppCore.Engine.EffectiveVariant = "cuda13", "cuda13", "cuda12")

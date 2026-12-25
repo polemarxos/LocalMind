@@ -561,6 +561,11 @@ Public Module MediaStudio
         Await ExternalTools.InstallAsync(pkg, progress, ct, onlyIfNewer:=True)
     End Function
 
+    ''' <summary>🔄 Only checks: the version of a newer picture engine, or Nothing.</summary>
+    Public Function EngineNewerAsync(ct As CancellationToken) As Task(Of String)
+        Return ExternalTools.NewerAsync(EnginePackage(), ct)
+    End Function
+
     ''' <summary>Startup check: the picture engine's program is there (installed again if it went missing).</summary>
     Public Function RepairEngineAsync(progress As Action(Of String), ct As CancellationToken) As Task(Of String)
         Return ExternalTools.RepairIfBrokenAsync(EnginePackage(), progress, ct)
@@ -1348,7 +1353,7 @@ Public Module MediaStudio
         Return output & ".json"
     End Function
 
-    Private Sub SaveSettingsFor(output As String, req As GenerateRequest, job As String, seed As Long)
+    Public Sub SaveSettingsFor(output As String, req As GenerateRequest, job As String, seed As Long)
         Try
             Dim s As New SavedSettings With {
                 .Recipe = req.Recipe.Id, .Variant = req.Variant.Label, .Task = job, .Prompt = req.Prompt, .Negative = req.Negative,
@@ -1505,6 +1510,8 @@ Public Module MediaStudio
 
     ''' <summary>Non-diffusion tools (background removal).</summary>
     Private Async Function RunToolAsync(req As GenerateRequest, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
+        ' (face repair is a part of the chat's zoom, not a tool of its own)
+        If req.Recipe IsNot Nothing AndAlso Not req.Recipe.Can("remove-bg") Then Throw New Exception(Localizer.T("This tool works inside the chat's 🔍 zoom: attach a photo and write e.g. 'zoom in on the man's face'."))
         Dim pic = req.InputImages.FirstOrDefault(Function(f) Not String.IsNullOrEmpty(f) AndAlso File.Exists(f))
         If pic Is Nothing Then Throw New Exception(Localizer.T("Choose the picture first (click the picture box)."))
         Try

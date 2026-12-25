@@ -233,6 +233,15 @@ Public Class LlamaEngine
         Return If(ok(), "llama.cpp", "!llama.cpp")
     End Function
 
+    ''' <summary>🔄 Only checks: the version of a newer llama.cpp build, or Nothing.</summary>
+    Public Async Function NewerAsync(ct As CancellationToken) As Task(Of String)
+        Dim v = EffectiveVariant
+        If Not IsInstalled(v) Then Return Nothing
+        Dim rel = Await FindLatestReleaseAsync(v, ct)
+        If InstalledVersion(v) = rel.Tag OrElse EngineHistory.IsBad("llama/" & v, rel.Tag) Then Return Nothing
+        Return rel.Tag
+    End Function
+
     ''' <summary>Downloads and installs (or updates) the engine. Safe to call while a model is loaded.</summary>
     Public Async Function InstallAsync(progress As IProgress(Of (Text As String, Percent As Integer)),
                                        ct As CancellationToken,

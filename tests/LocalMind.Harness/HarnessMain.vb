@@ -445,6 +445,112 @@ Module HarnessMain
                 Console.WriteLine("  (BiRefNet model test skipped: set LM_BIREFNET)")
             End If
             Try : Directory.Delete(bt, True) : Catch : End Try
+            ' 🔍 zoom by words
+            Console.WriteLine("== Zoom")
+            For Each z In {("ζούμαρε το φεγγάρι", True), ("θέλω να μου ζουμάρεις τον άνθρωπο με το μαύρο σακάκι", True), ("Ζουμαρε την πινακιδα", True),
+                           ("μεγέθυνε τη φωτογραφία", True), ("κάνε ένα κοντινό στο πρόσωπο", True), ("zoom in on the moon", True),
+                           ("Zoom into the man in the black jacket", True), ("enhance the license plate", True), ("give me a close-up of the dog", True),
+                           ("make a video with a slow zoom", False), ("φτιάξε βίντεο με ζουμ", False), ("what is in this picture?", False),
+                           ("βγάλε το φόντο", False), ("make it black and white", False)}
+                Check(ZoomTools.AsksZoom(z.Item1) = z.Item2, $"zoom: ""{z.Item1}"" → {z.Item2}")
+            Next
+            Check(ZoomTools.AsksToPick("ζούμαρε, θα σου δείξω εγώ πού") AndAlso ZoomTools.AsksToPick("I'll show you where") AndAlso ZoomTools.AsksToPick("let me pick the area") AndAlso
+                  ZoomTools.AsksToPick("να το διαλέξω εγώ") AndAlso ZoomTools.AsksToPick("με το ποντίκι") AndAlso Not ZoomTools.AsksToPick("zoom in on the moon") AndAlso
+                  Not ZoomTools.AsksToPick("ζούμαρε τον άνθρωπο"), "zoom: the user marks the area themselves")
+            Check(ZoomTools.AsksPreview("ζούμαρε το φεγγάρι αλλά δείξε μου πρώτα") AndAlso ZoomTools.AsksPreview("show me where before you zoom") AndAlso
+                  Not ZoomTools.AsksPreview("ζούμαρε το φεγγάρι"), "zoom: show the area first")
+            Check(ZoomTools.AsksWhole("μεγέθυνε τη φωτογραφία") AndAlso ZoomTools.AsksWhole("ζούμαρε") AndAlso ZoomTools.AsksWhole("upscale this picture") AndAlso
+                  ZoomTools.AsksWhole("enhance the whole photo") AndAlso Not ZoomTools.AsksWhole("ζούμαρε το φεγγάρι") AndAlso Not ZoomTools.AsksWhole("zoom in on the moon"),
+                  "zoom: the whole picture vs a part")
+            Check(ZoomTools.AsksMaxDetail("ζούμαρε το φεγγάρι με μέγιστη λεπτομέρεια") AndAlso ZoomTools.AsksMaxDetail("zoom with maximum detail") AndAlso
+                  Not ZoomTools.AsksMaxDetail("ζούμαρε το φεγγάρι"), "zoom: maximum detail only when asked")
+            Check(ZoomTools.IsCorrection("όχι, τον αριστερό") AndAlso ZoomTools.IsCorrection("no, the left one") AndAlso ZoomTools.IsCorrection("πιο πάνω") AndAlso
+                  ZoomTools.IsCorrection("λάθος, τον άλλο") AndAlso Not ZoomTools.IsCorrection("ευχαριστώ!") AndAlso Not ZoomTools.IsCorrection("thanks, perfect") AndAlso
+                  Not ZoomTools.IsCorrection("τι ώρα είναι;"), "zoom: a correction of the last zoom (not a thank-you)")
+            Check(ZoomTools.FactorAsked("ζούμαρε 8x το φεγγάρι") = 8 AndAlso ZoomTools.FactorAsked("zoom x2") = 2 AndAlso ZoomTools.FactorAsked("4 φορές") = 4 AndAlso
+                  ZoomTools.FactorAsked("ζούμαρε το φεγγάρι") = 0, "zoom: 2×, 4×, 8× asked")
+            Check(ZoomTools.MentionsPerson("τον άνθρωπο με το μαύρο σακάκι") AndAlso ZoomTools.MentionsPerson("the woman's face") AndAlso Not ZoomTools.MentionsPerson("το φεγγάρι"),
+                  "zoom: a person (faces repaired)")
+            Check(ZoomTools.VisionSize(640, 480) = New Drawing.Size(616, 476) AndAlso ZoomTools.VisionSize(4000, 3000) = New Drawing.Size(1148, 840) AndAlso
+                  ZoomTools.VisionSize(4000, 3000).Width * ZoomTools.VisionSize(4000, 3000).Height <= ZoomTools.VisionMaxPixels, "zoom: picture size for the vision model (28-pixel blocks)",
+                  ZoomTools.VisionSize(4000, 3000).ToString())
+            ' the vision model's answer (a real one) → boxes in the photo's pixels
+            Dim vlReply = "```json" & vbLf & "[" & vbLf & vbTab & "{""bbox_2d"": [12, 54, 305, 469], ""label"": ""cat""}" & vbLf & "]" & vbLf & "```"
+            Dim bx = ZoomTools.ParseBoxes(vlReply, New Drawing.Size(616, 476), New Drawing.Size(640, 480))
+            Check(bx.Count = 1 AndAlso bx(0).Box = Drawing.Rectangle.FromLTRB(12, 54, 317, 473) AndAlso bx(0).Label = "cat", "zoom: the answer's box mapped to the photo",
+                  If(bx.Count > 0, bx(0).Box.ToString(), "none"))
+            Dim two = ZoomTools.ParseBoxes("[{""bbox_2d"": [319, 77, 356, 187], ""label"": ""remote""}, {""bbox_2d"": [40, 72, 175, 115], ""label"": ""remote""}, {""bbox_2d"": [320, 78, 355, 186], ""label"": ""remote""}]",
+                                           New Drawing.Size(616, 476), New Drawing.Size(616, 476))
+            Check(two.Count = 2, "zoom: several boxes, a repeated one dropped", two.Count.ToString())
+            Check(ZoomTools.ParseBoxes("[]", New Drawing.Size(100, 100), New Drawing.Size(100, 100)).Count = 0 AndAlso
+                  ZoomTools.ParseBoxes("I can't see a moon here.", New Drawing.Size(100, 100), New Drawing.Size(100, 100)).Count = 0, "zoom: nothing found")
+            Check(ZoomTools.ParseBoxes("The moon is at 400, 50, 480, 130.", New Drawing.Size(616, 476), New Drawing.Size(1232, 952)).FirstOrDefault().Box = Drawing.Rectangle.FromLTRB(800, 100, 960, 260),
+                  "zoom: numbers in plain text")
+            Check(ZoomTools.ParseBoxes("[0.1, 0.2, 0.5, 0.6]", New Drawing.Size(100, 100), New Drawing.Size(1000, 1000)).FirstOrDefault().Box = Drawing.Rectangle.FromLTRB(100, 200, 500, 600),
+                  "zoom: 0–1 numbers")
+            Check(ZoomTools.ParseBoxes("[{""bbox_2d"": [-20, -5, 700, 500]}]", New Drawing.Size(640, 480), New Drawing.Size(640, 480)).FirstOrDefault().Box = New Drawing.Rectangle(0, 0, 640, 480),
+                  "zoom: a box outside the picture is cut to it")
+            ' the part to cut: a margin, at least 64 px, inside the picture
+            Check(ZoomTools.CropArea(New Drawing.Rectangle(100, 100, 200, 100), New Drawing.Size(1000, 1000)) = New Drawing.Rectangle(70, 85, 260, 130), "zoom: 15 % margin")
+            Check(ZoomTools.CropArea(New Drawing.Rectangle(0, 0, 10, 10), New Drawing.Size(1000, 1000)) = New Drawing.Rectangle(0, 0, 64, 64), "zoom: a tiny box grows to 64 px (inside the picture)")
+            Check(ZoomTools.CropArea(New Drawing.Rectangle(950, 950, 50, 50), New Drawing.Size(1000, 1000)) = New Drawing.Rectangle(934, 934, 66, 66), "zoom: at the corner it stays inside",
+                  ZoomTools.CropArea(New Drawing.Rectangle(950, 950, 50, 50), New Drawing.Size(1000, 1000)).ToString())
+            Check(ZoomTools.Passes(New Drawing.Size(300, 200), 0) = 2 AndAlso ZoomTools.Passes(New Drawing.Size(800, 600), 0) = 1 AndAlso ZoomTools.Passes(New Drawing.Size(800, 600), 8) = 2 AndAlso
+                  ZoomTools.Passes(New Drawing.Size(100, 100), 2) = 1, "zoom: one or two 4× passes")
+            Check(ZoomTools.ResultSize(New Drawing.Size(300, 200), 2, 0) = New Drawing.Size(4096, 2731) AndAlso ZoomTools.ResultSize(New Drawing.Size(500, 400), 1, 0) = New Drawing.Size(2000, 1600) AndAlso
+                  ZoomTools.ResultSize(New Drawing.Size(500, 400), 1, 2) = New Drawing.Size(1000, 800), "zoom: result size (at most 4096)", ZoomTools.ResultSize(New Drawing.Size(300, 200), 2, 0).ToString())
+            Check(ZoomTools.FaceSquare(New Drawing.Rectangle(100, 100, 50, 80), New Drawing.Size(1000, 1000)) = New Drawing.Rectangle(69, 84, 112, 112) AndAlso
+                  ZoomTools.FaceSquare(New Drawing.Rectangle(0, 0, 50, 50), New Drawing.Size(1000, 1000)).Location = Drawing.Point.Empty, "zoom: face square (40 % around, inside)",
+                  ZoomTools.FaceSquare(New Drawing.Rectangle(100, 100, 50, 80), New Drawing.Size(1000, 1000)).ToString())
+            Dim zr As New List(Of ZoomTools.ZoomResult) From {New ZoomTools.ZoomResult With {.Label = "man in black jacket", .File = "x\20261225-zoom-man.png", .Size = New Drawing.Size(2000, 1600), .Faces = 1}}
+            Dim zmd = ZoomTools.Answer("x\20261225-zoom-area.png", zr, "ζούμαρε τον άνθρωπο", False, Nothing)
+            Dim zh = MarkdownRenderer.ToHtml(zmd)
+            Check(zh.Contains("class=""gallery""") AndAlso zmd.Contains("2000×1600") AndAlso zmd.Contains("CodeFormer") AndAlso zmd.Contains("⚠") AndAlso zmd.Contains("I’ll show you"),
+                  "zoom answer: the marked photo and the zoom side by side, faces noted, how to correct", zmd)
+            Dim zm2 = ZoomTools.Answer("a.png", New List(Of ZoomTools.ZoomResult) From {New ZoomTools.ZoomResult With {.File = "b.png", .Size = New Drawing.Size(800, 800)}}, "zoom in on the moon", True, Nothing)
+            Check(Not zm2.Contains("⚠") AndAlso zm2.Contains("area chosen by you"), "zoom answer: the moon needs no warning; a marked area is said")
+            Check(ZoomTools.Answer(Nothing, New List(Of ZoomTools.ZoomResult)(), "x", False, "not found").Contains("not found"), "zoom answer: nothing found is said")
+            Check(ZoomTools.LocatePrompt("όχι, τον αριστερό", "ζούμαρε τον άνθρωπο").Contains("Now they correct it") AndAlso ZoomTools.LocatePrompt("x").Contains("bbox_2d"),
+                  "zoom: the question (with the earlier request for a correction)")
+            Dim zcat = MediaStudio.Recipes().FirstOrDefault(Function(x) x.Id = "upscale-nomos8ksc")
+            Dim fcat = MediaStudio.Recipes().FirstOrDefault(Function(x) x.Id = "face-codeformer")
+            Check(zcat IsNot Nothing AndAlso zcat.IsUpscaler AndAlso zcat.Variants(0).Size = 33467822 AndAlso fcat IsNot Nothing AndAlso fcat.Kind = "tool" AndAlso fcat.Can("restore-face") AndAlso
+                  Not fcat.Can("remove-bg") AndAlso MediaStudio.CutoutRecipe().Id = "remove-bg", "zoom: the enlarger and face repair are in the model list",
+                  $"{zcat?.Id} {zcat?.IsUpscaler} {zcat?.Variants?.FirstOrDefault()?.Size} | {fcat?.Id} {fcat?.Kind} {String.Join(",", If(fcat?.Tasks, New List(Of String)()))} | {MediaStudio.CutoutRecipe()?.Id}")
+
+            ' 🙂 CodeFormer itself, against the reference (LM_ZOOM = folder with codeformer.onnx, cf-in.bin, cf-out.bin)
+            Dim zDir = Environment.GetEnvironmentVariable("LM_ZOOM")
+            If Not String.IsNullOrEmpty(zDir) AndAlso File.Exists(Path.Combine(zDir, "cf-in.bin")) Then
+                Dim rawIn = File.ReadAllBytes(Path.Combine(zDir, "cf-in.bin")), rawOut = File.ReadAllBytes(Path.Combine(zDir, "cf-out.bin"))
+                Dim tin(rawIn.Length \ 4 - 1) As Single, tout(rawOut.Length \ 4 - 1) As Single
+                Buffer.BlockCopy(rawIn, 0, tin, 0, rawIn.Length)
+                Buffer.BlockCopy(rawOut, 0, tout, 0, rawOut.Length)
+                Dim swf = Diagnostics.Stopwatch.StartNew()
+                Dim got = OnnxTools.FacesFrom(Path.Combine(zDir, "codeformer.onnx"), New List(Of Single()) From {tin})(0)
+                Dim maxD = 0.0
+                For i = 0 To tout.Length - 1
+                    maxD = Math.Max(maxD, Math.Abs(got(i) - tout(i)))
+                Next
+                Check(got.Length = 512 * 512 * 3 AndAlso maxD < 0.01, $"CodeFormer: the same face as the reference ({swf.Elapsed.TotalSeconds:0.0} s)", $"max diff {maxD:0.0000}")
+            Else
+                Console.WriteLine("  (CodeFormer test skipped: set LM_ZOOM)")
+            End If
+
+            ' 🔍 the vision model itself, as LocalMind runs it (LM_MTMD = llama-mtmd-cli; LM_ZOOM with the Qwen2.5-VL files and cats-seen.png)
+            Dim mtmd = Environment.GetEnvironmentVariable("LM_MTMD")
+            If Not String.IsNullOrEmpty(mtmd) AndAlso File.Exists(mtmd) AndAlso Not String.IsNullOrEmpty(zDir) AndAlso File.Exists(Path.Combine(zDir, "cats-seen.png")) Then
+                Dim swv = Diagnostics.Stopwatch.StartNew()
+                Dim reply = Await VisionLocator.AskAsync(mtmd, Path.Combine(zDir, "qwen-vl-7b-q4km.gguf"), Path.Combine(zDir, "mmproj-f16.gguf"), Path.Combine(zDir, "cats-seen.png"),
+                                                         ZoomTools.LocatePrompt("ζούμαρε τη γάτα στα δεξιά"), CancellationToken.None, 0)
+                Dim catR = ZoomTools.ParseBoxes(reply, New Drawing.Size(616, 476), New Drawing.Size(640, 480))
+                ' (the right cat: roughly x 330–640, y 20–370 in the photo)
+                Dim want As Drawing.Rectangle = Drawing.Rectangle.FromLTRB(330, 20, 640, 370)
+                Check(catR.Count >= 1 AndAlso ZoomTools.Overlap(catR(0).Box, want) > 0.75 AndAlso catR(0).Box.Left > 250,
+                      $"vision model: finds 'the cat on the right' from Greek words ({swv.Elapsed.TotalSeconds:0} s)", reply.Trim())
+            Else
+                Console.WriteLine("  (vision model test skipped: set LM_MTMD and LM_ZOOM)")
+            End If
+
             ' 📝 every result in the chat (picture, video, sound) has a Prompt button
             For Each link In {"![x](https://outputs.localmind/a.png)", "[v](https://outputs.localmind/b.mp4)", "[s](https://outputs.localmind/c.wav)"}
                 Dim h = MarkdownRenderer.ToHtml(link)
@@ -520,6 +626,64 @@ Module HarnessMain
         End If
 
         If only = "all" OrElse only = "unit" OrElse only = "prompts" Then
+            ' 🔍 (Windows) the zoom's picture work: cut, resize, mark the areas, blend a repaired square back in
+            If OperatingSystem.IsWindows() Then
+                Console.WriteLine("== Zoom: picture files (Windows)")
+                Dim zt = Path.Combine(Path.GetTempPath(), "lm-zoom-win-" & Guid.NewGuid().ToString("N"))
+                Directory.CreateDirectory(zt)
+                Try
+                    ' 400×300: grey, a red square at (100,80)–(180,160)
+                    Dim src = Path.Combine(zt, "src.png")
+                    Using bmp As New Drawing.Bitmap(400, 300)
+                        Using g = Drawing.Graphics.FromImage(bmp)
+                            g.Clear(Drawing.Color.Gray)
+                            g.FillRectangle(Drawing.Brushes.Red, 100, 80, 80, 80)
+                        End Using
+                        bmp.Save(src, Drawing.Imaging.ImageFormat.Png)
+                    End Using
+                    Check(ImageTools.SizeOf(src) = New Drawing.Size(400, 300), "zoom: picture size read")
+                    Dim cut = Path.Combine(zt, "cut.png")
+                    ImageTools.CropTo(src, New Drawing.Rectangle(100, 80, 80, 80), cut)
+                    Using b = New Drawing.Bitmap(cut)
+                        Check(b.Width = 80 AndAlso b.Height = 80 AndAlso b.GetPixel(40, 40).R > 200 AndAlso b.GetPixel(40, 40).G < 50, "zoom: the part cut out", $"{b.Width}×{b.Height} {b.GetPixel(40, 40)}")
+                    End Using
+                    Dim big = Path.Combine(zt, "big.png")
+                    ImageTools.SaveResized(cut, 320, 320, big)
+                    Check(ImageTools.SizeOf(big) = New Drawing.Size(320, 320), "zoom: resized exactly")
+                    Dim marked = Path.Combine(zt, "marked.png")
+                    ImageTools.DrawAreas(src, New List(Of Drawing.Rectangle) From {New Drawing.Rectangle(100, 80, 80, 80), New Drawing.Rectangle(250, 150, 100, 100)}, marked)
+                    Using b = New Drawing.Bitmap(marked)
+                        Dim edge = b.GetPixel(100, 120)
+                        Check(b.Width = 400 AndAlso edge.R > 200 AndAlso edge.G > 150 AndAlso edge.B < 100, "zoom: the areas marked in yellow", edge.ToString())
+                    End Using
+                    ' a white square blended over the middle: white in the centre, the edge unchanged (soft oval)
+                    Dim white = Path.Combine(zt, "white.png")
+                    Using bmp As New Drawing.Bitmap(512, 512)
+                        Using g = Drawing.Graphics.FromImage(bmp)
+                            g.Clear(Drawing.Color.White)
+                        End Using
+                        bmp.Save(white, Drawing.Imaging.ImageFormat.Png)
+                    End Using
+                    Dim blended = Path.Combine(zt, "blended.png")
+                    ImageTools.BlendPatches(src, New List(Of (File As String, Area As Drawing.Rectangle)) From {(white, New Drawing.Rectangle(200, 100, 100, 100))}, blended)
+                    Using b = New Drawing.Bitmap(blended)
+                        Dim mid = b.GetPixel(250, 150), corner = b.GetPixel(201, 101), outside = b.GetPixel(190, 150)
+                        Check(mid.R > 245 AndAlso mid.G > 245 AndAlso corner.R < 140 AndAlso outside.R < 140, "zoom: a repaired face blends in (no seam at its edge)", $"{mid} {corner} {outside}")
+                    End Using
+                    ' a model's -1…1 output saved as a picture
+                    Dim tens(3 * 4 * 4 - 1) As Single
+                    For i = 0 To 15 : tens(i) = 1.0F : tens(16 + i) = -1.0F : tens(32 + i) = 0.0F : Next
+                    Dim fromT = Path.Combine(zt, "t.png")
+                    ImageTools.SaveFromTensor(tens, 4, 4, fromT)
+                    Using b = New Drawing.Bitmap(fromT)
+                        Dim c = b.GetPixel(1, 1)
+                        Check(c.R = 255 AndAlso c.G = 0 AndAlso (c.B = 127 OrElse c.B = 128), "zoom: model output (−1…1) to colours", c.ToString())
+                    End Using
+                Finally
+                    Try : Directory.Delete(zt, True) : Catch : End Try
+                End Try
+            End If
+
             ' 🖼🖼 (Windows: the picture files themselves) a phone photo stored sideways stands up; the background of a real
             ' photo is removed end to end (picture → model → see-through PNG)
             If OperatingSystem.IsWindows() Then

@@ -39,6 +39,14 @@ AI runs each step and unloads the chat model in between so the GPU has room. Eve
 soon as it's ready, along with the total time it took. Before several steps run, a small window lists them so you
 can untick any you don't want.
 
+**🔍 Zoom by words.** Attach a photo and write what to zoom in on: "zoom in on the moon", "ζούμαρε τον άνθρωπο με
+το μαύρο σακάκι", "enhance the license plate". A vision model (Qwen2.5-VL, the same files the picture edit model
+uses) finds it and marks it on the photo; the real part of the photo is cut out, enlarged 4× or 8× and cleaned with
+4x-Nomos8kSC, and faces are repaired with CodeFormer. When it can't find it, or you write "I'll show you", a window
+opens where you drag a frame around it with the mouse ("show me first" lets you check its frame before it zooms).
+"No, the left one" corrects the last zoom. "With maximum detail" adds a pass with the edit model, which draws in
+fine detail. Nothing is invented without that, but small faces, letters and numbers cleaned by AI may not be exact.
+
 **Many pictures at once.** Attach several pictures, a ZIP of pictures or a whole folder, and say what to do with
 them: "remove the background from all of them", "make them black and white", "put them on a beach". The same
 change is made to each picture, one after another, and the results appear side by side in the chat as they come,
@@ -109,17 +117,21 @@ the window, LocalMind exits and shows it again next time.
    along they are.
 4. Pick a model from the toolbar and type. Ctrl+Enter sends.
 
-LocalMind updates itself, its engines and the model list.
+LocalMind updates itself at the start, refreshes the model list on its own and tells you when an engine has a new version.
 
 ## Updates
+
+At the start LocalMind only checks for a new version of itself, so it opens quickly. The engines are checked
+after the window opens and then every 6 hours: when one has a new version, a notice in the chat offers **Update now**
+(a 🔄 button at the top stays until you install it). The model list is refreshed in the background.
 
 **Help → Check for updates** opens a window straight away with everything it checks: LocalMind, each engine (chat,
 pictures and video, speech, FFmpeg, document export), the model list and your downloaded models. Each line shows
 whether it's being checked, downloading (with a percentage), up to date, updated (old → new version) or failed.
 Every line has a **changelog ↗** link. When an engine was just updated, the list of what changed in it is shown
-under the list, read from GitHub. The daily automatic check opens the same window when it installs a new engine.
+under the list, read from GitHub. **Update now** in the notice opens the same window.
 
-The picture and video engine is built for CUDA 13 by GitHub Actions every week from the newest stable-diffusion.cpp
+The picture and video engine is built for CUDA 13 by GitHub Actions every day from the newest stable-diffusion.cpp
 release, so you never have to compile anything. A new engine is tested the first time it's used. If it fails,
 LocalMind goes back to the version that worked.
 

@@ -354,6 +354,13 @@ Public Module MarkdownRenderer
         sb.AppendLine("  a.zip-btn:hover { background:#28503a; border-color:#4caf7a; color:#fff; border-bottom-style:solid; }")
         sb.AppendLine("  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#1f3a2a; color:#d1fae5; border:1px solid #2f6b47; padding:8px 14px; border-radius:10px; font-size:13px; display:none; z-index:10; max-width:80%; }")
         sb.AppendLine("  #toast.warn { background:#3a2a1f; color:#fde7d1; border-color:#6b4a2f; }")
+        sb.AppendLine("  #updbar { position:fixed; top:12px; right:14px; width:340px; max-width:calc(100% - 28px); background:#1d2433; color:#e5e7eb; border:1px solid #33456b; border-radius:12px; padding:12px 14px 12px; box-shadow:0 8px 24px rgba(0,0,0,.45); display:none; z-index:12; font-size:13px; }")
+        sb.AppendLine("  #updbar .t { font-weight:600; margin-bottom:6px; }")
+        sb.AppendLine("  #updbar .l { color:#b9c3d6; font-size:12.5px; line-height:1.55; margin-bottom:10px; word-break:break-word; }")
+        sb.AppendLine("  #updbar .b { display:flex; gap:8px; justify-content:flex-end; }")
+        sb.AppendLine("  #updbar button { font:inherit; font-size:12.5px; padding:5px 12px; border-radius:8px; border:1px solid #3a3d48; background:#24262d; color:#e5e7eb; cursor:pointer; }")
+        sb.AppendLine("  #updbar button.p { background:#2563eb; border-color:#2563eb; color:#fff; font-weight:600; }")
+        sb.AppendLine("  #updbar button:hover { filter:brightness(1.15); }")
         sb.AppendLine("  .cursor-inline::after { content: '\25CA'; animation: blink 1s steps(2) infinite; color: #4ea1ff; margin-left: 2px; }")
         sb.AppendLine("  @keyframes blink { 50% { opacity: 0; } }")
         sb.AppendLine("  .waiting { color:#888; font-style:italic; }
@@ -381,6 +388,7 @@ Public Module MarkdownRenderer
         sb.AppendLine("<div id='chatBody'></div>")
         sb.AppendLine("<div id='lightbox' onclick='this.style.display=""none""'><img id='lightboxImg'></div>")
         sb.AppendLine("<div id='toast'></div>")
+        sb.AppendLine("<div id='updbar'></div>")
         sb.AppendLine("<script>")
         sb.AppendLine(Js)
         sb.AppendLine("</script>")
@@ -411,6 +419,22 @@ Public Module MarkdownRenderer
     var u = t ? (t.currentSrc || t.src || t.href || '') : '';
     if (u.indexOf('outputs.localmind') >= 0) { try { window.chrome.webview.postMessage({ type: 'mediamenu' }); } catch (x) {} }
   }, true);
+  // 🔄 engines with a new version: a card at the top right with Update now / Later
+  function showUpdates(n) {
+    var d = document.getElementById('updbar');
+    d.innerHTML = '';
+    var t = document.createElement('div'); t.className = 't'; t.textContent = n.title; d.appendChild(t);
+    var l = document.createElement('div'); l.className = 'l';
+    (n.lines || []).forEach(function (x) { var r = document.createElement('div'); r.textContent = x; l.appendChild(r); });
+    d.appendChild(l);
+    var b = document.createElement('div'); b.className = 'b';
+    var later = document.createElement('button'); later.textContent = n.later; later.onclick = hideUpdates;
+    var now = document.createElement('button'); now.className = 'p'; now.textContent = n.now;
+    now.onclick = function () { hideUpdates(); try { window.chrome.webview.postMessage({ type: 'updates-now' }); } catch (x) {} };
+    b.appendChild(later); b.appendChild(now); d.appendChild(b);
+    d.style.display = 'block';
+  }
+  function hideUpdates() { var d = document.getElementById('updbar'); if (d) d.style.display = 'none'; }
   function zoom(src) { document.getElementById('lightboxImg').src = src; document.getElementById('lightbox').style.display = 'flex'; }
   // ⬇ a short note (saved to Downloads…) for a few seconds
   var toastTimer = null;

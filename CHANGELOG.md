@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.28.0
+
+### Added
+- **🔍 Zoom by words.** Attach a photo and write what to zoom in on, in Greek or English ("ζούμαρε το φεγγάρι",
+  "zoom in on the man in the black jacket"). Qwen2.5-VL finds it (the files the picture edit model already uses), the
+  real part of the photo is cut out with a margin, enlarged and cleaned with 4x-Nomos8kSC (twice for small parts, at
+  most 4096 pixels), and faces are repaired with CodeFormer. The answer shows the photo with the area marked next to
+  the zoom. "8x" / "2x" sets the zoom; "with maximum detail" adds a pass with the picture edit model.
+- **Area window.** When the vision model doesn't find it, or you write "I'll show you" / "θα σου δείξω", a window
+  opens where you drag a frame around what to zoom with the mouse. "Show me first" / "δείξε μου πρώτα" shows the
+  area it found, to keep or change. "No, the left one" / "όχι, τον αριστερό" corrects the last zoom.
+
+### Changed
+- **Faster start.** The start screen only checks for a new LocalMind. The AI engines are checked after the window
+  opens and every 6 hours: a notice in the chat offers **Update now** (and a 🔄 button at the top stays until they are
+  installed). The model list is refreshed in the background.
+
 ## 2.27.1
 
 ### Fixed

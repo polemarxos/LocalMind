@@ -39,10 +39,8 @@ Public Module ExternalTools
         Return If(File.Exists(f), File.ReadAllText(f).Trim(), Nothing)
     End Function
 
-    ''' <summary>Downloads the newest release that has every asset the package needs.</summary>
-    Public Async Function InstallAsync(p As ToolPackage, progress As Action(Of String), ct As CancellationToken,
-                                       Optional onlyIfNewer As Boolean = False) As Task(Of String)
-        progress?.Invoke($"Looking for {p.Name} ({p.Flavor}) on GitHub…")
+    ''' <summary>The newest release with every asset the package needs: its files and its version (tag).</summary>
+    Private Async Function FindReleaseAsync(p As ToolPackage, ct As CancellationToken) As Task(Of (Urls As List(Of (Url As String, Size As Long)), Tag As String))
         Dim rx = p.AssetPatterns.Select(Function(x) New Regex(x, RegexOptions.IgnoreCase)).ToArray()
         Dim urls As List(Of (Url As String, Size As Long)) = Nothing
         Dim tag As String = Nothing
@@ -65,6 +63,27 @@ Public Module ExternalTools
             End If
         Next
         If urls Is Nothing Then Throw New Exception($"No Windows build of {p.Name} ({p.Flavor}) found in the latest releases of {p.Repo}.")
+        Return (urls, tag)
+    End Function
+
+    ''' <summary>
+    ''' 🔄 Only checks: the version a newer build would bring (Nothing when the one here is the newest, isn't installed,
+    ''' or that version failed on this PC before).
+    ''' </summary>
+    Public Async Function NewerAsync(p As ToolPackage, ct As CancellationToken) As Task(Of String)
+        If FindExe(p) Is Nothing Then Return Nothing
+        Dim found = Await FindReleaseAsync(p, ct)
+        If found.Tag = InstalledTag(p) OrElse EngineHistory.IsBad(p.Name & "/" & p.Flavor, found.Tag) Then Return Nothing
+        Return found.Tag
+    End Function
+
+    ''' <summary>Downloads the newest release that has every asset the package needs.</summary>
+    Public Async Function InstallAsync(p As ToolPackage, progress As Action(Of String), ct As CancellationToken,
+                                       Optional onlyIfNewer As Boolean = False) As Task(Of String)
+        progress?.Invoke($"Looking for {p.Name} ({p.Flavor}) on GitHub…")
+        Dim found = Await FindReleaseAsync(p, ct)
+        Dim urls = found.Urls
+        Dim tag = found.Tag
         If onlyIfNewer AndAlso FindExe(p) IsNot Nothing AndAlso tag = InstalledTag(p) Then Return tag
         ' (a version that failed on this PC before and was swapped back: wait for the next one)
         If onlyIfNewer AndAlso FindExe(p) IsNot Nothing AndAlso EngineHistory.IsBad(p.Name & "/" & p.Flavor, tag) Then Return InstalledTag(p)

@@ -282,6 +282,14 @@ if bg:
            variants=([dict(label="full 1024", format="onnx", **bg_full)] if bg_full else []) +
                     [dict(label="lite 512", format="onnx", **bg)], parts=[])
 
+cf = one("bluefoxcreation/Codeformer-ONNX", r"^codeformer\.onnx$")
+if cf:
+    # (the chat's 🔍 zoom repairs faces with it; S-Lab License 1.0: non-commercial use)
+    recipe(id="face-codeformer", name="Face repair (CodeFormer)", kind="tool", family="CodeFormer",
+           about="Repairs blurry, small faces when the chat zooms in on people. License: S-Lab 1.0 (non-commercial use).",
+           steps=1, cfg=0, width=0, height=0, input="required", tasks=["restore-face"],
+           variants=[dict(label="512", format="onnx", **cf)], parts=[])
+
 # ── upscalers (ESRGAN) ──────────────────────────────────────────────────────
 def upscaler(rid, name, about, repo, pattern):
     f = one(repo, pattern)
@@ -294,6 +302,9 @@ upscaler("upscale-ultrasharp", "4x-UltraSharp", "Crisp 4× enlargement for photo
          "lokCX/4x-Ultrasharp", r"^4x-UltraSharp\.pth$")
 upscaler("upscale-anime", "Real-ESRGAN 4× (anime)", "4× enlargement tuned for anime and drawings.",
          "amd/realesrgan-x4plus-anime-6b", r"RealESRGAN_x4plus_anime_6B\.pth$")
+# (the chat's 🔍 zoom uses this one: cleans JPEG blocks and slight blur while enlarging; CC BY 4.0, Philip Hofmann)
+upscaler("upscale-nomos8ksc", "4x-Nomos8kSC (photos, cleans)", "4× enlargement for photos that also cleans JPEG blocks and slight blur. Used by the chat's 🔍 zoom.",
+         "Phips/4xNomos8kSC", r"^4xNomos8kSC\.safetensors$")
 
 # ── video ───────────────────────────────────────────────────────────────────
 recipe(id="wan2.2-ti2v-5b", name="Wan 2.2 TI2V 5B (video)", kind="video", family="Wan",

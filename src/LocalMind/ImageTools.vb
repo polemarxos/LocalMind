@@ -99,6 +99,134 @@ Public Module ImageTools
         Return out
     End Function
 
+    ' ───────── 🔍 zoom ─────────
+
+    ''' <summary>The part of a picture (in its pixels) saved as a PNG.</summary>
+    Public Sub CropTo(picture As String, area As Rectangle, output As String)
+        Using img = Load(picture)
+            Dim r = Rectangle.Intersect(area, New Rectangle(0, 0, img.Width, img.Height))
+            Using part As New Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb)
+                Using g = Graphics.FromImage(part)
+                    g.DrawImage(img, New Rectangle(0, 0, r.Width, r.Height), r, GraphicsUnit.Pixel)
+                End Using
+                part.Save(output, ImageFormat.Png)
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>A picture resized to exactly w × h (high quality), saved as a PNG.</summary>
+    Public Sub SaveResized(picture As String, w As Integer, h As Integer, output As String)
+        Using img = Load(picture)
+            Using r = Resized(img, w, h)
+                r.Save(output, ImageFormat.Png)
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>Width and height of a picture (0, 0 when it can't be read).</summary>
+    Public Function SizeOf(picture As String) As Size
+        Try
+            Using fs As New FileStream(picture, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
+                Using img = Image.FromStream(fs, False, False)
+                    Return img.Size
+                End Using
+            End Using
+        Catch
+            Return Size.Empty
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' A copy of the picture (at most <paramref name="maxSide"/> on its longest side) with each area marked: a bright
+    ''' frame, and a number when there are several.
+    ''' </summary>
+    Public Sub DrawAreas(picture As String, areas As List(Of Rectangle), output As String, Optional maxSide As Integer = 1600)
+        Using img = Load(picture)
+            Dim k = Math.Min(1.0, maxSide / CDbl(Math.Max(img.Width, img.Height)))
+            Dim w = Math.Max(1, CInt(Math.Round(img.Width * k))), h = Math.Max(1, CInt(Math.Round(img.Height * k)))
+            Using bmp = Resized(img, w, h)
+                Using g = Graphics.FromImage(bmp)
+                    g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+                    Dim thick = Math.Max(3.0F, CSng(Math.Max(w, h) / 300.0))
+                    For i = 0 To areas.Count - 1
+                        Dim a = areas(i)
+                        Dim r As New RectangleF(CSng(a.X * k), CSng(a.Y * k), CSng(a.Width * k), CSng(a.Height * k))
+                        ' (a dark outline under the bright frame: seen on light and dark photos)
+                        Using dark As New Pen(Color.FromArgb(170, 0, 0, 0), thick + 4)
+                            g.DrawRectangle(dark, r.X, r.Y, r.Width, r.Height)
+                        End Using
+                        Using p As New Pen(Color.FromArgb(255, 250, 204, 21), thick)
+                            g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height)
+                        End Using
+                        If areas.Count > 1 Then
+                            Dim fs = Math.Max(12.0F, thick * 5)
+                            Using f As New Font("Segoe UI", fs, FontStyle.Bold, GraphicsUnit.Pixel)
+                                Dim label = (i + 1).ToString()
+                                Dim sz = g.MeasureString(label, f)
+                                Dim tag As New RectangleF(r.X, Math.Max(0, r.Y - sz.Height - 2), sz.Width + 8, sz.Height + 2)
+                                Using bg As New SolidBrush(Color.FromArgb(255, 250, 204, 21))
+                                    g.FillRectangle(bg, tag)
+                                End Using
+                                g.DrawString(label, f, Brushes.Black, tag.X + 4, tag.Y + 1)
+                            End Using
+                        End If
+                    Next
+                End Using
+                bmp.Save(output, ImageFormat.Png)
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>
+    ''' Puts repaired squares (e.g. faces from CodeFormer) back into a picture, each blended in with a soft oval edge so no
+    ''' seam shows. Each patch is resized to its area.
+    ''' </summary>
+    Public Sub BlendPatches(picture As String, patches As List(Of (File As String, Area As Rectangle)), output As String)
+        Using img = Load(picture)
+            Dim w = img.Width, h = img.Height
+            Dim px = Pixels(img)
+            For Each p In patches
+                Dim a = Rectangle.Intersect(p.Area, New Rectangle(0, 0, w, h))
+                If a.Width < 2 OrElse a.Height < 2 Then Continue For
+                Using src = Load(p.File)
+                    Using fit = Resized(src, p.Area.Width, p.Area.Height)
+                        Dim pp = Pixels(fit)
+                        Dim cx = p.Area.Width / 2.0, cy = p.Area.Height / 2.0
+                        For y = a.Top To a.Bottom - 1
+                            For x = a.Left To a.Right - 1
+                                Dim lx = x - p.Area.Left, ly = y - p.Area.Top
+                                ' (1 inside the inner oval, fading to 0 at the square's edge)
+                                Dim dx = (lx + 0.5 - cx) / cx, dy = (ly + 0.5 - cy) / cy
+                                Dim d = Math.Sqrt(dx * dx + dy * dy)
+                                Dim wgt = If(d <= 0.7, 1.0, If(d >= 1.0, 0.0, 0.5 + 0.5 * Math.Cos(Math.PI * (d - 0.7) / 0.3)))
+                                If wgt <= 0 Then Continue For
+                                Dim i = y * w + x
+                                Dim o = px(i), n = pp(ly * p.Area.Width + lx)
+                                Dim mix = Function(sh As Integer) CInt(Math.Round(((o >> sh) And &HFF) * (1 - wgt) + ((n >> sh) And &HFF) * wgt))
+                                px(i) = (o And &HFF000000) Or (mix(16) << 16) Or (mix(8) << 8) Or mix(0)
+                            Next
+                        Next
+                    End Using
+                End Using
+            Next
+            Using res = FromPixels(px, w, h)
+                res.Save(output, ImageFormat.Png)
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>A picture from model output in CHW order, values -1…1 (CodeFormer), saved as a PNG.</summary>
+    Public Sub SaveFromTensor(values As Single(), w As Integer, h As Integer, output As String)
+        Dim px(w * h - 1) As Integer
+        Dim c = Function(v As Single) CInt(Math.Clamp(Math.Round((v + 1.0F) * 127.5F), 0, 255))
+        For i = 0 To px.Length - 1
+            px(i) = &HFF000000 Or (c(values(i)) << 16) Or (c(values(w * h + i)) << 8) Or c(values(2 * w * h + i))
+        Next
+        Using bmp = FromPixels(px, w, h)
+            bmp.Save(output, ImageFormat.Png)
+        End Using
+    End Sub
+
     ''' <summary>ARGB pixels of a 32-bit copy of the bitmap.</summary>
     Public Function Pixels(bmp As Bitmap) As Integer()
         Using b32 = If(bmp.PixelFormat = PixelFormat.Format32bppArgb, Nothing, New Bitmap(bmp.Width, bmp.Height, PixelFormat.Format32bppArgb))

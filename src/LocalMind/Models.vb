@@ -16,6 +16,9 @@ Public Class ChatMessage
     Public Property PictureFiles As List(Of String) = New List(Of String)()
     ''' <summary>The pictures came from a ZIP or a folder (not attached one by one).</summary>
     Public Property PicturesFromArchive As Boolean
+    ''' <summary>🔍 (an answer) The picture this answer zoomed into, and the words asked: for "no, the left one".</summary>
+    Public Property ZoomSource As String
+    Public Property ZoomRequest As String
     ''' <summary>Model that produced an assistant message (for mixed-model chats).</summary>
     Public Property Model As String
     Public Property TokensPerSecond As Double
@@ -32,6 +35,14 @@ Public Class ChatMessage
 
     Public Function ShouldSerializePictureFiles() As Boolean
         Return PictureFiles IsNot Nothing AndAlso PictureFiles.Count > 0
+    End Function
+
+    Public Function ShouldSerializeZoomSource() As Boolean
+        Return Not String.IsNullOrEmpty(ZoomSource)
+    End Function
+
+    Public Function ShouldSerializeZoomRequest() As Boolean
+        Return Not String.IsNullOrEmpty(ZoomRequest)
     End Function
 
     Public Function ShouldSerializePicturesFromArchive() As Boolean

@@ -15,6 +15,44 @@ Public Module EngineUpdater
         Return If(v, "").Replace("✓", "").Trim()
     End Function
 
+    ''' <summary>A newer version of an engine, found by <see cref="CheckAsync"/>.</summary>
+    Public Class Available
+        Public Property Key As String
+        Public Property Name As String
+        Public Property Installed As String
+        Public Property Newer As String
+    End Class
+
+    ''' <summary>
+    ''' 🔄 Only checks (downloads nothing): which installed engines have a newer version. Used after the start and every
+    ''' 6 hours; the user then chooses to install them (Update now).
+    ''' </summary>
+    Public Async Function CheckAsync(ct As CancellationToken) As Task(Of List(Of Available))
+        Dim s = AppCore.Settings
+        Dim installed = EngineHistory.InstalledVersions()
+        Dim nowOf = Function(word As String) String.Join(", ", installed.Where(Function(kv) kv.Key.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0).Select(Function(kv) Strip(kv.Value)))
+        Dim checks As New List(Of (Key As String, Name As String, Word As String, Run As Func(Of Task(Of String))))()
+        If s.Backend = BackendKind.BuiltIn Then checks.Add(("llama", "llama.cpp", "llama", Function() AppCore.Engine.NewerAsync(ct)))
+        If s.EnableImages Then checks.Add(("sd", "stable-diffusion.cpp", "stable-diffusion", Function() MediaStudio.EngineNewerAsync(ct)))
+        checks.Add(("whisper", "whisper.cpp", "whisper", Function() Voice.WhisperNewerAsync(ct)))
+        checks.Add(("ffmpeg", "FFmpeg", "ffmpeg", Function() VideoTools.NewerAsync(ct)))
+        Dim found As New List(Of Available)()
+        For Each c In checks
+            Try
+                Dim n = Await c.Run()
+                If Not String.IsNullOrEmpty(n) Then
+                    ' (LocalMind's own builds carry the zip name: "engines-cuda13/sd-master-1300-…zip" → "sd-master-1300-…")
+                    Dim shown = n.Substring(n.LastIndexOf("/"c) + 1).Replace("-bin-win-cuda13-x64.zip", "").Replace(".zip", "")
+                    found.Add(New Available With {.Key = c.Key, .Name = c.Name, .Installed = nowOf(c.Word), .Newer = shown})
+                End If
+            Catch
+                ' (GitHub's hourly limit, no internet: asked again in 6 hours)
+            End Try
+        Next
+        s.LastEngineCheck = DateTime.Now
+        Return found
+    End Function
+
     ''' <summary>Changed = "name: old → new" for each engine updated; OldOf = name → old version.</summary>
     Public Async Function RunAsync(stepToOut As Action(Of String, UpdatesForm.StepState, String),
                                    failStep As Action(Of String, String, Exception),

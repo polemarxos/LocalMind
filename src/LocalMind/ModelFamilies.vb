@@ -10,7 +10,7 @@ Imports System.Linq
 Public Module ModelFamilies
     Private ReadOnly MediaKeep As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {
         "FLUX.1", "FLUX.1-Kontext", "FLUX.2", "Krea", "Qwen-Image", "Qwen-Image-Edit", "LTX-2.5", "MiniMax-H3",
-        "ESRGAN", "BiRefNet"}
+        "ESRGAN", "BiRefNet", "CodeFormer"}
 
     Public Function IsQwenOrGemma(e As CatalogEntry) As Boolean
         Dim arch = If(e.Arch, "").ToLowerInvariant()

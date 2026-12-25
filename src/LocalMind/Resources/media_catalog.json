@@ -2248,6 +2248,43 @@
   "repo": "studioludens/birefnet-lite-512"
  },
  {
+  "id": "face-codeformer",
+  "name": "Face repair (CodeFormer)",
+  "kind": "tool",
+  "family": "CodeFormer",
+  "about": "Repairs blurry, small faces when the chat zooms in on people. License: S-Lab 1.0 (non-commercial use).",
+  "steps": 1,
+  "cfg": 0,
+  "width": 0,
+  "height": 0,
+  "input": "required",
+  "tasks": [
+   "restore-face"
+  ],
+  "negative": "",
+  "sampler": "euler",
+  "flowShift": 0,
+  "frames": 0,
+  "highSteps": 0,
+  "refs": 0,
+  "extra": "",
+  "fps": 0,
+  "uncensored": false,
+  "prefix": "",
+  "variants": [
+   {
+    "label": "512",
+    "format": "onnx",
+    "repo": "bluefoxcreation/Codeformer-ONNX",
+    "path": "codeformer.onnx",
+    "size": 376821950
+   }
+  ],
+  "parts": [],
+  "dl": 0,
+  "repo": "bluefoxcreation/Codeformer-ONNX"
+ },
+ {
   "id": "upscale-realesrgan",
   "name": "Real-ESRGAN 4× (photos)",
   "kind": "upscale",
@@ -2431,6 +2468,43 @@
   "parts": [],
   "dl": 0,
   "repo": "amd/realesrgan-x4plus-anime-6b"
+ },
+ {
+  "id": "upscale-nomos8ksc",
+  "name": "4x-Nomos8kSC (photos, cleans)",
+  "kind": "upscale",
+  "family": "ESRGAN",
+  "about": "4× enlargement for photos that also cleans JPEG blocks and slight blur. Used by the chat's 🔍 zoom.",
+  "steps": 1,
+  "cfg": 0,
+  "width": 0,
+  "height": 0,
+  "input": "required",
+  "tasks": [
+   "upscale"
+  ],
+  "negative": "",
+  "sampler": "euler",
+  "flowShift": 0,
+  "frames": 0,
+  "highSteps": 0,
+  "refs": 0,
+  "extra": "",
+  "fps": 0,
+  "uncensored": false,
+  "prefix": "",
+  "variants": [
+   {
+    "label": "4×",
+    "format": "esrgan",
+    "repo": "Phips/4xNomos8kSC",
+    "path": "4xNomos8kSC.safetensors",
+    "size": 33467822
+   }
+  ],
+  "parts": [],
+  "dl": 0,
+  "repo": "Phips/4xNomos8kSC"
  },
  {
   "id": "wan2.2-ti2v-5b",

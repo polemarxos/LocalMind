@@ -182,6 +182,22 @@ Public Class MainForm
                         End Sub)
             Case "box"
                 Me.Post(Sub() Localizer.Box(Me, "Delete Qwen3-8B (Q4_K_M) from disk? The file is 4.7 GB.", "Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning))
+            Case "zoompick"
+                ' 🔍 the area window, with a frame proposed (LOCALMIND_PREVIEW_PIC, else the first picture in Outputs)
+                Me.Post(Sub()
+                            Dim pic = Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW_PIC")
+                            If String.IsNullOrEmpty(pic) OrElse Not File.Exists(pic) Then pic = Directory.GetFiles(MediaStudio.OutputFolder).FirstOrDefault(AddressOf ImageTools.IsPicture)
+                            If pic Is Nothing Then Return
+                            Dim sz = ImageTools.SizeOf(pic)
+                            Using f As New AreaPickerForm(pic, New List(Of Rectangle) From {New Rectangle(sz.Width \ 2, sz.Height \ 12, sz.Width * 9 \ 20, sz.Height * 3 \ 4)})
+                                f.ShowDialog(Me)
+                            End Using
+                        End Sub)
+            Case "updates"
+                ' 🔄 the notice of engines with a new version
+                Me.Post(Sub() ShowEngineUpdatesNotice(New List(Of EngineUpdater.Available) From {
+                            New EngineUpdater.Available With {.Key = "llama", .Name = "llama.cpp", .Installed = "b13696", .Newer = "b13702"},
+                            New EngineUpdater.Available With {.Key = "sd", .Name = "stable-diffusion.cpp", .Installed = "sd-master-1300-43c763e-r21", .Newer = "sd-master-1304-9be1d20-r21"}}))
             Case "settings-look"
                 Me.Post(Sub()
                             Using sf As New SettingsForm()
@@ -219,19 +235,8 @@ Public Class MainForm
         ' LocalMind, the engines and the model list by itself.
         ' (one item: LocalMind, the engines, the model list and your models' updates, with every version in the answer)
         Dim miUpdate As New ToolStripMenuItem(Localizer.T("Check for updates…"))
-        AddHandler miUpdate.Click, Sub()
-                                       ' (the window opens at once with the list of what is being checked; pressed again while
-                                       ' checking: the same window comes to the front)
-                                       If _updatesUi IsNot Nothing AndAlso Not _updatesUi.IsDisposed AndAlso Not _updatesUi.Finished Then
-                                           _updatesUi.Activate()
-                                           Return
-                                       End If
-                                       SetStatus(Localizer.T("Checking for updates…"))
-                                       Dim ui = New UpdatesForm()
-                                       _updatesUi = ui
-                                       ui.Show(Me)
-                                       Task.Run(Function() UpdateEverythingAsync(manual:=True, ui:=ui))
-                                   End Sub
+        ' (the window opens at once with the list of what is being checked)
+        AddHandler miUpdate.Click, Sub() OpenUpdatesWindow()
         ' 📋 what is needed to understand a problem on this PC, ready to paste in a message
         Dim miDiag As New ToolStripMenuItem(Localizer.T("📋 Copy diagnostics"))
         AddHandler miDiag.Click, Sub()
@@ -857,6 +862,10 @@ Public Class MainForm
                 StartEdit(idx, txt)
                 Return
             End If
+            If obj("type")?.ToString() = "updates-now" Then
+                OpenUpdatesWindow()
+                Return
+            End If
             If obj("type")?.ToString() = "mediamenu" Then
                 _mediaMenuAt = DateTime.Now
                 Return
@@ -1027,7 +1036,7 @@ Public Class MainForm
 
         txtInput.Clear()
         ClearAttachments()
-        If _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso BatchKindFor(userMsg, True) = BatchPictures.BatchKind.None Then
+        If _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso BatchKindFor(userMsg, True) = BatchPictures.BatchKind.None AndAlso ZoomPlanFor(userMsg) Is Nothing Then
             Await GenerateImageAsync(text, userMsg)
         Else
             Await GenerateAsync()
@@ -1092,7 +1101,12 @@ Public Class MainForm
                 End If
             End If
             Dim batch = BatchKindFor(lastUser, _btnImage IsNot Nothing AndAlso _btnImage.Checked)
-            If batch <> BatchPictures.BatchKind.None Then
+            ' 🔍 "zoom in on the moon": the real part of the photo, found by words, enlarged and cleaned
+            Dim zoom = ZoomPlanFor(lastUser)
+            _zoomDone = Nothing
+            If zoom IsNot Nothing Then
+                assistantText = Await RunZoomAsync(zoom, ct)
+            ElseIf batch <> BatchPictures.BatchKind.None Then
                 assistantText = Await RunBatchAsync(batch, lastUser, backend, ct)
             Else
                 If _btnDocs.Checked OrElse _btnWeb.Checked Then
@@ -1180,6 +1194,11 @@ Public Class MainForm
         Dim msg As New ChatMessage With {
             .Role = "assistant", .Content = assistantText, .Thinking = thinkingText,
             .Model = _session.Model, .TokensPerSecond = Math.Round(tps, 1), .TotalSeconds = Math.Round(sw.Elapsed.TotalSeconds, 1)}
+        If _zoomDone.HasValue Then
+            msg.ZoomSource = _zoomDone.Value.Source
+            msg.ZoomRequest = _zoomDone.Value.Request
+            _zoomDone = Nothing
+        End If
 
         Await Js(
             $"finalizeAssistant('{_streamMsgId}', {JsonConvert.SerializeObject(MarkdownRenderer.ToHtml(assistantText))}, " &

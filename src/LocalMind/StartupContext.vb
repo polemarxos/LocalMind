@@ -16,9 +16,10 @@ Public Module StartupUpdates
 End Module
 
 ''' <summary>
-''' The start screen: LocalMind does not open until it has checked and installed its updates — LocalMind itself, each
-''' AI engine, the model list — each shown on its own line with what it is doing (downloading 45 % · 54 MB of 120 MB ·
-''' 8 MB/s · 8 s left). Without an internet connection the checks are skipped and LocalMind opens at once.
+''' The start screen: LocalMind checks for a new version of itself and installs it before opening (downloading 45 % ·
+''' 54 MB of 120 MB · 8 MB/s · 8 s left). The AI engines and the model list are checked after it opens, without holding
+''' up the start: a notice in the window offers an engine's new version. Without an internet connection LocalMind opens
+''' at once.
 ''' </summary>
 Public Class StartupContext
     Inherits ApplicationContext
@@ -75,9 +76,7 @@ Public Class StartupContext
         If Not online Then
             ' (no internet: nothing to check — LocalMind opens straight away)
             Dim why = If(preview, Localizer.T("off (preview)"), Localizer.T("skipped — no internet connection"))
-            For Each k In {"app", "llama", "sd", "whisper", "ffmpeg", "list"}
-                stepTo(k, UpdatesForm.StepState.Skipped, why)
-            Next
+            stepTo("app", UpdatesForm.StepState.Skipped, why)
         Else
             StartupUpdates.Ran = True
             ' 1. LocalMind
@@ -106,33 +105,8 @@ Public Class StartupContext
                 failStep("app", "LocalMind", ex)
             End Try
 
-            ' 2. the AI engines (only the ones installed)
-            Try
-                Dim eng = Await EngineUpdater.RunAsync(stepTo, failStep, Nothing)
-                StartupUpdates.Changed = eng.Changed
-                StartupUpdates.OldOf = eng.OldOf
-            Catch
-            End Try
-
-            ' 3. the model list (the whole list at most every 6 hours)
-            If ModelCatalog.CacheIsStale() OrElse ModelCatalog.CacheAge() > TimeSpan.FromHours(6) Then
-                stepTo("list", UpdatesForm.StepState.Busy, Localizer.T("downloading the list of models…"))
-                Try
-                    Dim fetch = ModelCatalog.FetchLiveAsync(CancellationToken.None)
-                    If Await Within(fetch, 40) Then
-                        stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), fetch.Result.Count))
-                    ElseIf fetch.IsFaulted AndAlso TypeOf fetch.Exception?.InnerException Is ModelCatalog.KeptListException Then
-                        stepTo("list", UpdatesForm.StepState.Later, fetch.Exception.InnerException.Message)
-                    Else
-                        stepTo("list", UpdatesForm.StepState.Skipped, Localizer.T("continues in the background"))
-                    End If
-                Catch ex As Exception
-                    stepTo("list", UpdatesForm.StepState.Failed, If(GitHubApi.ConnectionProblem(ex), ex.Message))
-                End Try
-            Else
-                stepTo("list", UpdatesForm.StepState.UpToDate, String.Format(Localizer.T("{0} models"), ModelCatalog.SavedCount()) & "  ·  " &
-                       String.Format(Localizer.T("refreshed {0}"), EngineChanges.Age(DateTime.Now - ModelCatalog.CacheAge())))
-            End If
+            ' (the AI engines and the model list are checked after LocalMind opens: a notice in the window says when an
+            ' engine has a new version, so the start isn't held up by them)
             AppCore.SaveSettings()
         End If
 
@@ -217,9 +191,8 @@ Public Class SplashForm
             Icon = Theme.AppIcon()
         Catch
         End Try
-        For Each k In {("app", "LocalMind"), ("llama", "Chat (llama.cpp)"), ("sd", "Pictures & video (stable-diffusion.cpp)"),
-                       ("whisper", "Speech to text (whisper.cpp)"), ("ffmpeg", "FFmpeg"), ("list", "Model list"), ("ui", "Interface")}
-            _lines.Add(New Line With {.Key = k.Item1, .Name = If(k.Item1 = "app" OrElse k.Item1 = "ffmpeg", k.Item2, Localizer.T(k.Item2))})
+        For Each k In {("app", "LocalMind"), ("ui", "Interface")}
+            _lines.Add(New Line With {.Key = k.Item1, .Name = If(k.Item1 = "app", k.Item2, Localizer.T(k.Item2))})
         Next
         Size = New Size(720, Top0 + _lines.Count * RowH + 70)
         AddHandler _spin.Tick, Sub()

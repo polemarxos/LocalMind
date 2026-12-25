@@ -4,10 +4,11 @@ Imports System.Linq
 Imports System.Threading
 Imports System.Threading.Tasks
 Imports System.Windows.Forms
+Imports Newtonsoft.Json.Linq
 
-' Keeps everything up to date by itself: LocalMind, the AI engines (llama.cpp, stable-diffusion.cpp,
-' whisper.cpp, ffmpeg) and the list of models. Work waits until the AI is idle; a LocalMind update is
-' installed in the background and used from the next start (or right away with "Restart to update").
+' Keeps everything up to date: LocalMind installs its own updates (at the start, or in the background: used from the next
+' start or right away with "Restart to update"); the model list refreshes itself; the AI engines (llama.cpp,
+' stable-diffusion.cpp, whisper.cpp, ffmpeg) are checked and a notice offers their new versions.
 Partial Class MainForm
 
     Private _btnRestartUpdate As ToolStripButton
@@ -16,34 +17,90 @@ Partial Class MainForm
     Private _updatesUi As UpdatesForm
 
     ''' <summary>
-    ''' The quiet update round: shortly after every start, and again every 6 hours while LocalMind stays open (it often
-    ''' runs for days in the tray, and a new engine would otherwise wait for the next start).
+    ''' The quiet round, shortly after every start and every 6 hours while LocalMind stays open (it often runs for days in
+    ''' the tray): a new LocalMind is installed in the background (used after a restart); the model list is refreshed; the
+    ''' AI engines are only checked — when one has a new version, a notice in the window offers to install it.
     ''' </summary>
     Private Sub AutoUpdateEverythingLater()
         If _autoUpdateStarted Then Return
         _autoUpdateStarted = True
         Dim unused = Task.Run(Async Function()
-                                  ' (the start screen already checked everything: what it updated is shown, the next round is in 6 hours)
-                                  If StartupUpdates.Ran Then
-                                      If StartupUpdates.Changed.Count > 0 Then Me.Post(Sub() ShowStartupChanges())
-                                      Await Task.Delay(TimeSpan.FromHours(6))
-                                  Else
-                                      Await Task.Delay(TimeSpan.FromSeconds(15))
-                                  End If
+                                  ' (the window first: the checks wait until it is open and settled)
+                                  Await Task.Delay(TimeSpan.FromSeconds(12))
+                                  Dim first = True
                                   Do
                                       Try
-                                          Await WaitUntilIdleAsync()
-                                          ' (not while Check for updates is running by hand)
+                                          ' 1. LocalMind itself (the start screen did it, unless there was no internet then)
+                                          If Not first OrElse Not StartupUpdates.Ran Then Await InstallAppUpdateQuietlyAsync()
+                                          ' 2. the model list (a list of thousands: at most every 6 hours)
+                                          If ModelCatalog.CacheIsStale() OrElse ModelCatalog.CacheAge() > TimeSpan.FromHours(6) Then
+                                              Try
+                                                  Await ModelCatalog.FetchLiveAsync(CancellationToken.None)
+                                              Catch
+                                              End Try
+                                          End If
+                                          ' 3. the engines: only checked, the user decides
                                           If _updatesUi Is Nothing OrElse _updatesUi.IsDisposed OrElse _updatesUi.Finished Then
-                                              Await UpdateEverythingAsync(manual:=False)
+                                              Dim found = Await EngineUpdater.CheckAsync(CancellationToken.None)
+                                              AppCore.SaveSettings()
+                                              If found.Count > 0 Then Me.Post(Sub() ShowEngineUpdatesNotice(found))
                                           End If
                                       Catch
                                       End Try
-                                      ' (a LocalMind update installed: it is used after a restart, nothing more to do now)
-                                      If _updatedExe IsNot Nothing Then Exit Do
+                                      first = False
                                       Await Task.Delay(TimeSpan.FromHours(6))
                                   Loop
                               End Function)
+    End Sub
+
+    Private _btnEngineUpdates As ToolStripButton
+    Private _noticeShownFor As String = ""
+
+    ''' <summary>
+    ''' 🔄 Engines with a new version: a notice in the chat ("Update now" / "Later"), a button at the top that stays until
+    ''' they are installed, and a note from the tray icon. The same versions are announced only once.
+    ''' </summary>
+    Private Sub ShowEngineUpdatesNotice(found As List(Of EngineUpdater.Available))
+        If IsDisposed OrElse found.Count = 0 Then Return
+        Dim key = String.Join("|", found.Select(Function(f) f.Key & "=" & f.Newer))
+        Dim lines = found.Select(Function(f) If(String.IsNullOrEmpty(f.Installed), $"{f.Name}: {f.Newer}", $"{f.Name}: {f.Installed} → {f.Newer}")).ToList()
+        If _btnEngineUpdates Is Nothing Then
+            _btnEngineUpdates = New ToolStripButton() With {.Tag = Theme.PrimaryTag, .Alignment = ToolStripItemAlignment.Right}
+            AddHandler _btnEngineUpdates.Click, Sub() OpenUpdatesWindow()
+            toolTop.Items.Insert(0, _btnEngineUpdates)
+            _btnEngineUpdates.Alignment = ToolStripItemAlignment.Right
+        End If
+        _btnEngineUpdates.Text = "🔄 " & String.Format(Localizer.T("Updates ({0})"), found.Count)
+        _btnEngineUpdates.ToolTipText = String.Join(vbCrLf, lines) & vbCrLf & vbCrLf & Localizer.T("Click to install them.")
+        _btnEngineUpdates.Visible = True
+        If key = _noticeShownFor Then Return
+        _noticeShownFor = key
+        Dim notice As New JObject From {
+            {"title", "🔄 " & If(found.Count = 1, Localizer.T("An update is available"), String.Format(Localizer.T("{0} updates are available"), found.Count))},
+            {"lines", New JArray(lines)},
+            {"now", Localizer.T("Update now")},
+            {"later", Localizer.T("Later")}}
+        Js($"showUpdates({notice.ToString(Newtonsoft.Json.Formatting.None)});")
+        Try
+            _tray?.ShowBalloonTip(6000, "LocalMind", String.Join(vbCrLf, lines), ToolTipIcon.Info)
+        Catch
+        End Try
+    End Sub
+
+    ''' <summary>The Updates window: checks everything again and installs what is new (Help → Check for updates, the notice).</summary>
+    Private Sub OpenUpdatesWindow()
+        ' (pressed again while checking: the same window comes to the front)
+        If _updatesUi IsNot Nothing AndAlso Not _updatesUi.IsDisposed AndAlso Not _updatesUi.Finished Then
+            _updatesUi.Activate()
+            Return
+        End If
+        Js("hideUpdates();")
+        If _btnEngineUpdates IsNot Nothing Then _btnEngineUpdates.Visible = False
+        SetStatus(Localizer.T("Checking for updates…"))
+        Dim ui = New UpdatesForm()
+        _updatesUi = ui
+        ui.Show(Me)
+        Task.Run(Function() UpdateEverythingAsync(manual:=True, ui:=ui))
     End Sub
 
     ''' <summary>
