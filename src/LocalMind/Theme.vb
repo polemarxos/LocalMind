@@ -331,7 +331,8 @@ Public Module Theme
             .AutoSizeMode = AutoSizeMode.GrowOnly,
             .Margin = New Padding(3),
             .Padding = New Padding(8, 0, 8, 0),
-            .Cursor = Cursors.Hand
+            .Cursor = Cursors.Hand,
+            .UseMnemonic = False
         }
         If width > 0 Then b.Width = width
         StyleFlat(b, primary)

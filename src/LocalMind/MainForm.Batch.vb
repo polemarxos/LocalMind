@@ -68,7 +68,7 @@ Partial Class MainForm
                     Dim upright = If(restore AndAlso PastTintCore.PhotoFiles.Extensions.Contains(Path.GetExtension(src).ToLowerInvariant()), src, ImageTools.UprightCopy(src, work))
                     Dim made As String
                     If restore Then
-                        Dim done = Await RestoreTools.RestoreAsync(upright, src, recipe, nets, colourAnyway,
+                        Dim done = Await RestoreTools.RestoreAsync(upright, src, recipe, nets, colourAnyway, typed,
                                                                    Sub(p, t) ToolStatus(lead & " · " & t & If(p > 0 AndAlso p < 100, $" ({p}%)", "")), ct)
                         made = done.File
                         If done.Coloured Then coloured += 1

@@ -120,7 +120,7 @@ Public Module RestoreTools
     ''' ("grandma.jpg" → "…-grandma-restored.jpg", with the photo's camera data). <paramref name="nets"/> can be kept for the
     ''' next photo (many at once); the files the recipe needs are downloaded first.
     ''' </summary>
-    Public Async Function RestoreAsync(picture As String, named As String, recipe As Recipe, nets As Nets, colourAnyway As Boolean,
+    Public Async Function RestoreAsync(picture As String, named As String, recipe As Recipe, nets As Nets, colourAnyway As Boolean, typed As String,
                                        progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of (File As String, Mono As Boolean, Coloured As Boolean))
         Setup()
         EnsureOnnx()
@@ -151,6 +151,8 @@ Public Module RestoreTools
             n += 1
         End While
         PhotoFiles.Save(result.Item1, out, picture, result.Item4)
+        ' (the Library shows what made it)
+        MediaStudio.SaveInfo(out, "picture", "PastTint · " & Localizer.T("Photo restored"), If(typed, ""), Nothing)
         Return (out, result.Item2, result.Item3)
     End Function
 End Module

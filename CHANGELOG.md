@@ -15,6 +15,13 @@
 - **ONNX Runtime with DirectML.** Background removal, depth, faces and restoration use ONNX Runtime 1.24.4 with
   DirectML, downloaded the first time one of them is used.
 
+### Fixed
+- **Library buttons show "&" correctly** ("✨ Sharper & smoother" showed an underscore).
+- **Restored and enlarged pictures show what made them** in the Library.
+
+### Removed
+- **Unused code** (old update check, unused helpers and imports): no change in what LocalMind does.
+
 ## 2.28.1
 
 ### Changed

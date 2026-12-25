@@ -370,7 +370,9 @@ Public Class LibraryForm
                 result = Path.Combine(MediaStudio.OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Path.GetFileNameWithoutExtension(f)}-enlarged.png")
                 File.Copy(f, result, True)
                 Try
-                    Await SeedTools.EnlargeFileAsync(result, tw, th, prog, _cts.Token)
+                    Dim used = Await SeedTools.EnlargeFileAsync(result, tw, th, prog, _cts.Token)
+                    ' (the Library shows what made it, with the picture's own prompt)
+                    MediaStudio.SaveInfo(result, "picture", If(used = "", Localizer.T("🔍 Enlarge 4×"), used), PromptOf(f), Nothing)
                 Catch
                     Try : File.Delete(result)
                     Catch : End Try
