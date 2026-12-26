@@ -182,8 +182,15 @@ Partial Public Class MainForm
                         .Steps = If(fast, vr.Speed.Steps, vr.Steps), .Cfg = If(fast, vr.Speed.Cfg, vr.Cfg), .Fast = fast,
                         .Loras = loras, .OutputPath = Path.Combine(work, $"clip{i + 1:000}.webm")}
                     Dim clip = Await MediaStudio.GenerateAsync(req, Sub(p, t) ToolStatus(lead & " · " & t & If(p > 0 AndAlso p < 100, $" ({p}%)", "")), ct)
-                    Dim clipSecs = Await VideoTools.DurationAsync(clip, ct)
+                    ' (the length of the picture, not of the file: MiniMax's own sound can run longer than its 56 frames, and then the
+                    '  clip was taken as long enough and not stretched — the video ended long before the song)
+                    Dim clipSecs = MusicVideo.ClipSeconds(frames, If(vr.Fps > 0, vr.Fps, 16), Await VideoTools.DurationAsync(clip, ct))
                     Await VideoTools.FfmpegAsync(MusicVideo.FitArgs(clip, clipSecs, s.Length, w, h, seg), ct)
+                    Dim segSecs = Await VideoTools.DurationAsync(seg, ct)
+                    If segSecs > 0 AndAlso segSecs < s.Length - 0.25 Then
+                        ' (still short: what came out is the clip's real length — fitted again from it)
+                        Await VideoTools.FfmpegAsync(MusicVideo.FitArgs(clip, Math.Min(clipSecs, segSecs), s.Length, w, h, seg), ct)
+                    End If
                 Catch ex As OperationCanceledException When ct.IsCancellationRequested
                     Throw
                 Catch ex As Exception
@@ -212,6 +219,13 @@ Partial Public Class MainForm
             Dim joined = Path.Combine(work, "joined.mp4")
             Await VideoTools.ConcatSameAsync(segments, joined, ct)
             Dim total = story.Scenes.Sum(Function(x) x.Length)
+            ' (never a picture that stops before the song: the last frame held to the end)
+            Dim joinedSecs = Await VideoTools.DurationAsync(joined, ct)
+            If joinedSecs > 0 AndAlso joinedSecs < total - 0.3 Then
+                Dim padded = Path.Combine(work, "joined-full.mp4")
+                Await VideoTools.FfmpegAsync(MusicVideo.PadArgs(joined, total - joinedSecs, padded), ct)
+                joined = padded
+            End If
             Dim stamp = $"{DateTime.Now:yyyyMMdd-HHmmss}"
             Dim safe = String.Concat(songName.Where(Function(c) Char.IsLetterOrDigit(c) OrElse c = "-"c OrElse c = " "c)).Trim().Replace(" ", "-")
             If safe.Length > 40 Then safe = safe.Substring(0, 40)
@@ -292,8 +306,8 @@ Partial Public Class MainForm
                 Dim seen = Path.Combine(work, $"seen{i + 1}.png")
                 ImageTools.SaveResized(pic, seenSize.Width, seenSize.Height, seen)
                 Dim answer = Await VisionLocator.AskAsync(exe, files.Model, files.Proj, seen,
-                    "Describe this picture in one English sentence (under 45 words) for a music video story: the people or animals in it " &
-                    "(apparent age, gender, hair, clothes, look), or the place, the light and the mood. No names. Only the sentence.", ct)
+                    "Describe this picture in one English sentence (under 45 words) for a music video story. If there is a person or animal, describe only them " &
+                    "(apparent age, gender, hair, face, clothes, look), not the place around them. If there is nobody, describe the place, its light and mood. No names. Only the sentence.", ct)
                 Dim line = answer.Replace(vbCr, " ").Replace(vbLf, " ").Trim().Trim(""""c)
                 If line.Length > 8 Then result(i) = If(line.Length > 300, line.Substring(0, 300), line)
             Next

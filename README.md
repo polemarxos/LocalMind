@@ -61,6 +61,8 @@ each, at most 40), makes every scene a picture and then a clip with your video m
 music under the whole song. You choose at the start: automatically, or the story first (change any scene, picture
 or the look before it starts). Add "with lyrics" for the words in the picture, "vertical" for phones,
 "automatically" or "show me the story first" to skip the question. A 3–4 minute song takes about an hour.
+A picture of a person gives the hero's look; the story takes them to other places that fit the song. Short clips
+are slowed or played back and forth to fill their scene, so the video always lasts as long as the song.
 
 **🔍 Enlarging pictures with real detail.** When you ask for a bigger picture ("10 MP") or press Library → Enlarge,
 4x-Nomos8kSC enlarges it and SeedVR2 then cleans it at its final size and gives it sharp detail (7B Sharp on

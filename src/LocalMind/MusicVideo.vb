@@ -250,12 +250,12 @@ Public Module MusicVideo
         Dim sb As New StringBuilder()
         For i = 0 To descriptions.Count - 1
             Dim d = If(descriptions(i), "").Trim().TrimEnd("."c)
-            sb.Append($"<Subject {i + 1}> is {If(d.Length > 0, d, "the one in the picture")}, whose face, body, clothes and look come from <Picture {i + 1}>. ")
+            sb.Append($"<Subject {i + 1}> is {If(d.Length > 0, d, "the one in the picture")}, whose face, hair, body and clothes come from <Picture {i + 1}>. ")
         Next
         sb.Append("[reference generation] ")
         sb.Append(If(scenePrompt, "").Trim().TrimEnd("."c)).Append(". ")
         If Not String.IsNullOrWhiteSpace(style) Then sb.Append(style.Trim().TrimEnd("."c)).Append(". ")
-        If descriptions.Count > 0 Then sb.Append("Keep the people and places looking exactly like their reference pictures.")
+        If descriptions.Count > 0 Then sb.Append("Keep the people and places looking exactly like their reference pictures; from a picture of a person take only the person: the place, light and camera are the ones written here, not the background of the pictures.")
         Return sb.ToString().Trim()
     End Function
 
@@ -272,7 +272,9 @@ Public Module MusicVideo
                "It is a story clip: nobody sings or plays an instrument on screen, unless the user's wishes ask for it (e.g. she sings, they dance): " &
                "then show it in several scenes, most where words are sung and in the loud parts, and keep the story between them. " &
                If(pictureCount > 0, "The user gave " & pictureCount & " pictures (described below). Use them: people in them are the heroes, places are where scenes happen. " &
-                                    "Every picture should appear in at least one scene; list the pictures a scene uses by their numbers. ", "") &
+                                    "Every picture should appear in at least one scene; list the pictures a scene uses by their numbers. " &
+                                    "A picture of a person gives only that hero's look: put them in different places and moments that fit the story " &
+                                    "(streets, the sea, a room, night, a crowd…), not always where the picture was taken, and keep some scenes without them (places, details, other people). ", "") &
                "Each scene prompt is one English sentence for a video model (under 45 words): who, what they do, where, light, and one camera movement. " &
                "Describe the heroes the same way in every scene (same clothes, hair, look). Quiet parts: slow, calm shots. Loud parts (energy near 1): more movement, faster camera. " &
                "Reply with JSON only, no other text: " &
@@ -410,6 +412,23 @@ Public Module MusicVideo
     Public Function AboutText(t As TimeSpan) As String
         Return If(t.TotalHours >= 1, String.Format(Localizer.T("{0} h {1} min"), CInt(Math.Floor(t.TotalHours)), t.Minutes),
                   String.Format(Localizer.T("{0} min"), Math.Max(1, CInt(Math.Round(t.TotalMinutes)))))
+    End Function
+
+    ''' <summary>
+    ''' How long a made clip's picture is: its frames at the model's frame rate. The file's own length can be longer (a
+    ''' model's sound track may run past the last frame), so it only counts when shorter.
+    ''' </summary>
+    Public Function ClipSeconds(frames As Integer, fps As Integer, fileSeconds As Double) As Double
+        Dim byFrames = If(frames > 0 AndAlso fps > 0, frames / CDbl(fps), 0)
+        If byFrames <= 0 Then Return fileSeconds
+        If fileSeconds > 0 AndAlso fileSeconds < byFrames Then Return fileSeconds
+        Return byFrames
+    End Function
+
+    ''' <summary>ffmpeg: the last frame held for <paramref name="extraSeconds"/> more (a video never ends before its song).</summary>
+    Public Function PadArgs(video As String, extraSeconds As Double, output As String) As String
+        Return $"-hide_banner -loglevel error -y -i ""{video}"" -vf ""tpad=stop_mode=clone:stop_duration={Math.Max(0, extraSeconds).ToString("0.###", CultureInfo.InvariantCulture)},format=yuv420p"" " &
+               $"-an -c:v libx264 -crf 18 -preset veryfast ""{output}"""
     End Function
 
     Public Function Clock(seconds As Double) As String

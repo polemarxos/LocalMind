@@ -652,12 +652,17 @@ Module HarnessMain
             Check(cut.Title = "Cut" AndAlso cut.Scenes(0).Prompt = "a girl on a ""red"" bike" AndAlso cut.Scenes(0).Pictures.SequenceEqual({2}) AndAlso cut.Scenes(1).Prompt = "the sea at noon" AndAlso
                   cut.Scenes(1).Pictures.SequenceEqual({1}), "music video: a story cut off mid-way is still used", String.Join(" | ", cut.Scenes.Select(Function(x) $"{String.Join(",", x.Pictures)}:{x.Prompt}")))
             Dim mvRef = MusicVideo.ReferencePrompt("She dances on the balcony at sunset, slow orbit.", "cinematic, warm 35mm", {"a young woman with dark hair, a green top and a long blue skirt.", "a sea view with hills"})
-            Check(mvRef.StartsWith("<Subject 1> is a young woman with dark hair, a green top and a long blue skirt, whose face, body, clothes and look come from <Picture 1>.") AndAlso
+            Check(mvRef.StartsWith("<Subject 1> is a young woman with dark hair, a green top and a long blue skirt, whose face, hair, body and clothes come from <Picture 1>.") AndAlso
                   mvRef.Contains("<Subject 2> is a sea view with hills") AndAlso mvRef.Contains("[reference generation] She dances on the balcony at sunset, slow orbit. cinematic, warm 35mm.") AndAlso
-                  mvRef.EndsWith("Keep the people and places looking exactly like their reference pictures."), "music video: the MiniMax reference prompt (<Picture n> as <Subject n>)", mvRef)
+                  mvRef.EndsWith("not the background of the pictures."), "music video: the MiniMax reference prompt (<Picture n> as <Subject n>)", mvRef)
             Check(MusicVideo.WantsPerformance("make me a music video for this song with this picture.girl will sing and dance") AndAlso MusicVideo.WantsPerformance("η κοπέλα να τραγουδάει και να χορεύει") AndAlso
                   Not MusicVideo.WantsPerformance("make a music video for this song") AndAlso MusicVideo.StorySystemPrompt(10, 1).Contains("unless the user's wishes ask for it"),
                   "music video: singing and dancing asked for are shown")
+            Check(Math.Abs(MusicVideo.ClipSeconds(56, 24, 7.0) - 2.333) < 0.01 AndAlso Math.Abs(MusicVideo.ClipSeconds(56, 24, 2.0) - 2.0) < 0.01 AndAlso
+                  MusicVideo.ClipSeconds(0, 24, 5.0) = 5.0, "music video: a clip's length is its frames, not its sound track")
+            Check(MusicVideo.StorySystemPrompt(30, 1).Contains("not always where the picture was taken") AndAlso
+                  MusicVideo.ReferencePrompt("walks on the beach", "cinematic", {"a woman"}).Contains("not the background of the pictures"),
+                  "music video: a hero's photo gives the look, the scenes go to other places")
             Dim junk = MusicVideo.ParseStory("sorry, I can't", few, 0)
             Check(junk.Scenes.Count = 4 AndAlso junk.Scenes.All(Function(x) x.Prompt.Length > 10) AndAlso junk.Style.Length > 0, "music video: no story written: plain scenes")
             Check(MusicVideo.StorySystemPrompt(30, 3).Contains("exactly 30 scenes") AndAlso MusicVideo.StorySystemPrompt(30, 3).Contains("3 pictures") AndAlso
@@ -705,6 +710,17 @@ Module HarnessMain
                 Dim totalMv = want.Sum()
                 Dim mc = ff(MusicVideo.MuxArgs(joinedMv, song, totalMv, finalMv))
                 Check(mc = 0 AndAlso Math.Abs(dur(finalMv) - totalMv) < 0.2, "music video: the clips joined with the song under them", $"exit {mc}, {dur(finalMv):0.00} s of {totalMv:0.00}")
+                ' a short MiniMax-like clip (56 frames at 24 fps) whose sound runs far longer than its picture
+                Dim h3 = Path.Combine(mvDir, "h3.webm"), h3seg = Path.Combine(mvDir, "h3seg.mp4")
+                ff($"-hide_banner -loglevel error -y -f lavfi -i testsrc=size=864x480:rate=24 -frames:v 56 -c:v libvpx-vp9 -b:v 1M ""{h3}.v.webm""")
+                ff($"-hide_banner -loglevel error -y -i ""{h3}.v.webm"" -f lavfi -i sine=frequency=300:duration=7 -c:v copy -c:a libopus ""{h3}""")
+                Dim h3secs = MusicVideo.ClipSeconds(56, 24, dur(h3))
+                Dim hc = ff(MusicVideo.FitArgs(h3, h3secs, 7.0, 864, 480, h3seg))
+                Check(Math.Abs(h3secs - 56 / 24.0) < 0.01 AndAlso hc = 0 AndAlso Math.Abs(dur(h3seg) - 7.0) < 0.1,
+                      "music video: a 2.3 s clip with a longer sound track still fills its 7 s scene", $"clip {h3secs:0.00} s, file {dur(h3):0.00} s, scene {dur(h3seg):0.00} s")
+                Dim padMv = Path.Combine(mvDir, "padded.mp4")
+                Dim pc = ff(MusicVideo.PadArgs(h3seg, 3.0, padMv))
+                Check(pc = 0 AndAlso Math.Abs(dur(padMv) - 10.0) < 0.15, "music video: a video short of its song is held on its last picture to the end", $"{dur(padMv):0.00} s")
                 Dim raw = Path.Combine(mvDir, "song.raw")
                 ff(MusicVideo.PcmArgs(song, raw))
                 Check(Math.Abs(MusicVideo.ReadPcm(raw).Length / 11025.0 - 20) < 0.1, "music video: the song read as samples for the beat")

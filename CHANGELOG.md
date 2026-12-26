@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.31.2
+
+### Fixed
+- **Music videos stopped long before the song ended.** MiniMax H3 clips carry their own sound, which runs longer than
+  their 2.3 s of picture, so each clip was taken as long enough for its scene and not stretched: a 4:43 song got
+  1:33 of video and then a black screen. A clip's length is now counted from its frames, each scene is checked after
+  it is made and fitted again if short, and the finished video is held on its last picture if it is still shorter
+  than the song.
+
+### Changed
+- **Music videos from one photo: more variety.** A photo of a person now gives only the hero's look (face, hair,
+  clothes); the story is asked to take them to different places and moments that fit the song, and to keep some
+  scenes without them, instead of repeating the photo's background in every scene.
+
 ## 2.31.1
 
 ### Changed
