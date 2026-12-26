@@ -651,6 +651,13 @@ Module HarnessMain
             Dim cut = MusicVideo.ParseStory("```json" & vbLf & "{""title"":""Cut"",""style"":""warm"",""scenes"":[{""n"":1,""pictures"":[2],""prompt"":""a girl on a \""red\"" bike""},{""n"":2,""prompt"":""the sea at noon""},{""n"":3,""prompt"":""the sea at ni", few, 2)
             Check(cut.Title = "Cut" AndAlso cut.Scenes(0).Prompt = "a girl on a ""red"" bike" AndAlso cut.Scenes(0).Pictures.SequenceEqual({2}) AndAlso cut.Scenes(1).Prompt = "the sea at noon" AndAlso
                   cut.Scenes(1).Pictures.SequenceEqual({1}), "music video: a story cut off mid-way is still used", String.Join(" | ", cut.Scenes.Select(Function(x) $"{String.Join(",", x.Pictures)}:{x.Prompt}")))
+            Dim mvRef = MusicVideo.ReferencePrompt("She dances on the balcony at sunset, slow orbit.", "cinematic, warm 35mm", {"a young woman with dark hair, a green top and a long blue skirt.", "a sea view with hills"})
+            Check(mvRef.StartsWith("<Subject 1> is a young woman with dark hair, a green top and a long blue skirt, whose face, body, clothes and look come from <Picture 1>.") AndAlso
+                  mvRef.Contains("<Subject 2> is a sea view with hills") AndAlso mvRef.Contains("[reference generation] She dances on the balcony at sunset, slow orbit. cinematic, warm 35mm.") AndAlso
+                  mvRef.EndsWith("Keep the people and places looking exactly like their reference pictures."), "music video: the MiniMax reference prompt (<Picture n> as <Subject n>)", mvRef)
+            Check(MusicVideo.WantsPerformance("make me a music video for this song with this picture.girl will sing and dance") AndAlso MusicVideo.WantsPerformance("η κοπέλα να τραγουδάει και να χορεύει") AndAlso
+                  Not MusicVideo.WantsPerformance("make a music video for this song") AndAlso MusicVideo.StorySystemPrompt(10, 1).Contains("unless the user's wishes ask for it"),
+                  "music video: singing and dancing asked for are shown")
             Dim junk = MusicVideo.ParseStory("sorry, I can't", few, 0)
             Check(junk.Scenes.Count = 4 AndAlso junk.Scenes.All(Function(x) x.Prompt.Length > 10) AndAlso junk.Style.Length > 0, "music video: no story written: plain scenes")
             Check(MusicVideo.StorySystemPrompt(30, 3).Contains("exactly 30 scenes") AndAlso MusicVideo.StorySystemPrompt(30, 3).Contains("3 pictures") AndAlso

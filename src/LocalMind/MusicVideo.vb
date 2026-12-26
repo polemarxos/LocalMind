@@ -242,10 +242,35 @@ Public Module MusicVideo
         Public Property Scenes As New List(Of Scene)()
     End Class
 
+    ''' <summary>
+    ''' A scene for a video model that takes reference pictures (MiniMax H3 Ref2VA and its merges): the user's pictures
+    ''' are &lt;Picture n&gt;, each one a &lt;Subject n&gt; described in words, then the scene and its look.
+    ''' </summary>
+    Public Function ReferencePrompt(scenePrompt As String, style As String, descriptions As IList(Of String)) As String
+        Dim sb As New StringBuilder()
+        For i = 0 To descriptions.Count - 1
+            Dim d = If(descriptions(i), "").Trim().TrimEnd("."c)
+            sb.Append($"<Subject {i + 1}> is {If(d.Length > 0, d, "the one in the picture")}, whose face, body, clothes and look come from <Picture {i + 1}>. ")
+        Next
+        sb.Append("[reference generation] ")
+        sb.Append(If(scenePrompt, "").Trim().TrimEnd("."c)).Append(". ")
+        If Not String.IsNullOrWhiteSpace(style) Then sb.Append(style.Trim().TrimEnd("."c)).Append(". ")
+        If descriptions.Count > 0 Then sb.Append("Keep the people and places looking exactly like their reference pictures.")
+        Return sb.ToString().Trim()
+    End Function
+
+    ' "she sings", "dancing", "τραγουδάει", "χορεύει": shown on screen (the video model's own mouth movement, not lip-sync)
+    Private ReadOnly PerformWords As New Regex("\bsing\w*|\bsang\b|\bdanc\w*|τραγουδ|χορ(ευ|ο\b|ουσ)", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+
+    Public Function WantsPerformance(text As String) As Boolean
+        Return PerformWords.IsMatch(BatchPictures.Words(text))
+    End Function
+
     Public Function StorySystemPrompt(sceneCount As Integer, pictureCount As Integer) As String
         Return "You are a music video director. From a song (its words, tempo and where it is quiet or loud) and the user's wishes, " &
                "you write a short music video: a simple story that fits the song's meaning and mood, told in exactly " & sceneCount & " scenes, in order. " &
-               "Nobody sings or plays an instrument on screen: it is a story clip. " &
+               "It is a story clip: nobody sings or plays an instrument on screen, unless the user's wishes ask for it (e.g. she sings, they dance): " &
+               "then show it in several scenes, most where words are sung and in the loud parts, and keep the story between them. " &
                If(pictureCount > 0, "The user gave " & pictureCount & " pictures (described below). Use them: people in them are the heroes, places are where scenes happen. " &
                                     "Every picture should appear in at least one scene; list the pictures a scene uses by their numbers. ", "") &
                "Each scene prompt is one English sentence for a video model (under 45 words): who, what they do, where, light, and one camera movement. " &

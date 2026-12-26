@@ -123,12 +123,22 @@ Partial Public Class MainForm
             ' 6a. first every scene's picture (the picture model stays warm), then every clip (the video model stays warm):
             '     switching between two big models for each scene reads them from the disk again every time
             Dim starts(n - 1) As String
+            ' (a video model that takes reference pictures — MiniMax H3 Ref2VA and its merges: the user's pictures go straight
+            '  into the clip and the other scenes are made from words, so no picture model is needed at all)
+            Dim refMode = vr.Can("reference")
+            Dim canCreate = vr.Can("create") AndAlso vr.Input <> "required"
+            Dim picsOf = Function(sc As MusicVideo.Scene) sc.Pictures.Where(Function(k) k >= 1 AndAlso k <= plan.Pictures.Count).Take(Math.Max(1, If(vr.Refs > 0, vr.Refs, 3))).ToList()
+            Dim direct = Function(sc As MusicVideo.Scene) refMode AndAlso (picsOf(sc).Count > 0 OrElse canCreate)
+            Dim needPictures = story.Scenes.Where(Function(sc) Not direct(sc)).Count()
             Dim picTimer = Diagnostics.Stopwatch.StartNew()
+            Dim picDone = 0
             For i = 0 To n - 1
                 ct.ThrowIfCancellationRequested()
                 Dim s = story.Scenes(i)
-                Dim lead = "🖼 " & String.Format(Localizer.T("Scene picture {0}/{1}"), i + 1, n) &
-                           If(i > 0, " · " & String.Format(Localizer.T("about {0} left"), Remaining(picTimer.Elapsed, i, n)), "")
+                If direct(s) Then Continue For
+                Dim lead = "🖼 " & String.Format(Localizer.T("Scene picture {0}/{1}"), picDone + 1, needPictures) &
+                           If(picDone > 0, " · " & String.Format(Localizer.T("about {0} left"), Remaining(picTimer.Elapsed, picDone, needPictures)), "")
+                picDone += 1
                 Dim prompt = s.Prompt.TrimEnd("."c) & ". " & story.Style
                 Dim pics = s.Pictures.Where(Function(k) k >= 1 AndAlso k <= plan.Pictures.Count).Select(Function(k) plan.Pictures(k - 1)).ToList()
                 Try
@@ -157,13 +167,17 @@ Partial Public Class MainForm
                 Dim prompt = s.Prompt.TrimEnd("."c) & ". " & story.Style
                 Dim seg = Path.Combine(work, $"seg{i + 1:000}.mp4")
                 Dim clipFailed = False
+                Dim refPics = If(refMode, picsOf(s), New List(Of Integer)())
                 Try
-                    Dim animate = start IsNot Nothing AndAlso vr.Can("animate")
-                    If Not animate AndAlso Not (vr.Can("create") AndAlso vr.Input <> "required") Then Throw New Exception(Localizer.T("(Your video model needs a photo — attach one and ask again.)"))
+                    Dim animate = Not direct(s) AndAlso start IsNot Nothing AndAlso vr.Can("animate")
+                    Dim task = If(refPics.Count > 0, "reference", If(animate, "animate", "create"))
+                    If task = "create" AndAlso Not canCreate Then Throw New Exception(Localizer.T("(Your video model needs a photo — attach one and ask again.)"))
                     Dim req As New MediaStudio.GenerateRequest With {
-                        .Recipe = vr, .Variant = vv, .Prompt = prompt, .Negative = vr.Negative,
-                        .Task = If(animate, "animate", "create"), .InputImage = If(animate, start, Nothing),
-                        .InputImages = If(animate, New List(Of String) From {start}, New List(Of String)()),
+                        .Recipe = vr, .Variant = vv, .Negative = vr.Negative, .Task = task,
+                        .Prompt = If(task = "reference", MusicVideo.ReferencePrompt(s.Prompt, story.Style, refPics.Select(Function(k) If(k <= described.Count, described(k - 1), "")).ToList()), prompt),
+                        .InputImage = If(animate, start, Nothing),
+                        .InputImages = If(task = "reference", refPics.Select(Function(k) plan.Pictures(k - 1)).ToList(),
+                                          If(animate, New List(Of String) From {start}, New List(Of String)())),
                         .Width = w, .Height = h, .Frames = frames,
                         .Steps = If(fast, vr.Speed.Steps, vr.Steps), .Cfg = If(fast, vr.Speed.Cfg, vr.Cfg), .Fast = fast,
                         .Loras = loras, .OutputPath = Path.Combine(work, $"clip{i + 1:000}.webm")}
@@ -175,6 +189,8 @@ Partial Public Class MainForm
                 Catch ex As Exception
                     ' (the clip failed: the scene's picture stays on screen, slowly coming closer)
                     FailureLog.Write(prompt, "music video: scene clip", ex)
+                    ' (no picture of its own: one of the scene's pictures, else the user's first, else the last scene picture made)
+                    If start Is Nothing Then start = If(refPics.Count > 0, plan.Pictures(refPics(0) - 1), If(plan.Pictures.FirstOrDefault(), starts.LastOrDefault(Function(x) x IsNot Nothing)))
                     ' (the first two clips both failed: the video model cannot run here — stop, rather than a film of stills)
                     If start Is Nothing OrElse (i = 1 AndAlso stills = 1) Then Throw
                     clipFailed = True
@@ -220,8 +236,9 @@ Partial Public Class MainForm
             sb.AppendLine().AppendLine()
             sb.Append(StoryText(story))
             sb.AppendLine().AppendLine().Append("_").Append(vr.Name).Append(" · ").Append(If(vv?.Label, ""))
-            If combiner IsNot Nothing AndAlso story.Scenes.Any(Function(x) x.Pictures.Count > 0) Then sb.Append(" · ").Append(combiner.Name.Split("("c)(0).Trim())
-            If picR IsNot Nothing Then sb.Append(" · ").Append(picR.Name.Split("("c)(0).Trim())
+            If refMode AndAlso plan.Pictures.Count > 0 Then sb.Append(" · ").Append(Localizer.T("your pictures as references"))
+            If needPictures > 0 AndAlso combiner IsNot Nothing AndAlso story.Scenes.Any(Function(x) Not direct(x) AndAlso x.Pictures.Count > 0) Then sb.Append(" · ").Append(combiner.Name.Split("("c)(0).Trim())
+            If needPictures > 0 AndAlso picR IsNot Nothing Then sb.Append(" · ").Append(picR.Name.Split("("c)(0).Trim())
             sb.Append(" · ").Append($"{Math.Round(shape.Bpm)} BPM").Append(" · ").Append(String.Format(Localizer.T("took {0}"), MusicVideo.Clock(sw.Elapsed.TotalSeconds))).Append("_")
             If stills > 0 Then sb.AppendLine().AppendLine().Append("_⚠ ").Append(String.Format(Localizer.T("{0} scenes could not be made into clips: their pictures are shown instead."), stills)).
                 Append(If(lastError Is Nothing, "", " (" & lastError.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() & ")")).Append("_")

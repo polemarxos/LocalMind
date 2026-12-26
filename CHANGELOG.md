@@ -3,6 +3,12 @@
 ## 2.31.1
 
 ### Changed
+- **Music videos with MiniMax H3 (Ref2VA and its merges): your pictures go straight into the clips.** The person in
+  your photo is put into each of her scenes as a reference (same face and clothes), and the other scenes are made from
+  words, with no picture model at all: faster, and the faces stay the same.
+- **"She sings and dances" is shown.** The story used to keep everybody from singing; now what you ask for is in
+  several scenes (singing-like movement, not lip-sync).
+
 - **Music videos are made faster: first every scene's picture, then every clip.** Switching between the picture and the
   video model for each scene loaded both from the disk again every time.
 - **The time estimate learns your PC's real speed** from the last music video.
