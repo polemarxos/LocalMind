@@ -92,7 +92,7 @@ Partial Public Class MainForm
 
             ' 5. the story first, when chosen
             If review Then
-                Dim est = MusicVideo.Estimate(story.Scenes.Count)
+                Dim est = MusicVideo.Estimate(story.Scenes.Count, AppCore.Settings.MusicVideoSecondsPerScene)
                 Dim ok = OnUi(Function()
                                   Using f As New MusicVideoForm(story, plan.Pictures, songName, est)
                                       Return f.ShowDialog(Me) = DialogResult.OK
@@ -119,30 +119,42 @@ Partial Public Class MainForm
             Dim segments As New List(Of String)()
             Dim stills = 0
             Dim lastError As Exception = Nothing
-            Dim made = Diagnostics.Stopwatch.StartNew()
-            For i = 0 To story.Scenes.Count - 1
+            Dim n = story.Scenes.Count
+            ' 6a. first every scene's picture (the picture model stays warm), then every clip (the video model stays warm):
+            '     switching between two big models for each scene reads them from the disk again every time
+            Dim starts(n - 1) As String
+            Dim picTimer = Diagnostics.Stopwatch.StartNew()
+            For i = 0 To n - 1
                 ct.ThrowIfCancellationRequested()
                 Dim s = story.Scenes(i)
-                Dim lead = "🎬 " & String.Format(Localizer.T("Scene {0}/{1}"), i + 1, story.Scenes.Count) &
-                           If(i > 0, " · " & String.Format(Localizer.T("about {0} left"), Remaining(made.Elapsed, i, story.Scenes.Count)), "")
+                Dim lead = "🖼 " & String.Format(Localizer.T("Scene picture {0}/{1}"), i + 1, n) &
+                           If(i > 0, " · " & String.Format(Localizer.T("about {0} left"), Remaining(picTimer.Elapsed, i, n)), "")
                 Dim prompt = s.Prompt.TrimEnd("."c) & ". " & story.Style
                 Dim pics = s.Pictures.Where(Function(k) k >= 1 AndAlso k <= plan.Pictures.Count).Select(Function(k) plan.Pictures(k - 1)).ToList()
-                Dim start As String = Nothing
-                ' (the scene's first picture: the user's pictures combined into it, else made from the words)
                 Try
                     If pics.Count > 0 AndAlso combiner IsNot Nothing Then
-                        start = Await MakeStillAsync(combiner, "combine", prompt & ", film still", pics.Take(Math.Max(1, combiner.Refs)).ToList(), w, h, Path.Combine(work, $"start{i + 1}.png"), lead, ct)
+                        starts(i) = Await MakeStillAsync(combiner, "combine", prompt & ", film still", pics.Take(Math.Max(1, combiner.Refs)).ToList(), w, h, Path.Combine(work, $"start{i + 1}.png"), lead, ct)
                     ElseIf pics.Count > 0 Then
-                        start = pics(0)
+                        starts(i) = pics(0)
                     ElseIf picR IsNot Nothing Then
-                        start = Await MakeStillAsync(picR, "create", prompt & ", film still", New List(Of String)(), w, h, Path.Combine(work, $"start{i + 1}.png"), lead, ct)
+                        starts(i) = Await MakeStillAsync(picR, "create", prompt & ", film still", New List(Of String)(), w, h, Path.Combine(work, $"start{i + 1}.png"), lead, ct)
                     End If
                 Catch ex As OperationCanceledException When ct.IsCancellationRequested
                     Throw
                 Catch ex As Exception
                     FailureLog.Write(prompt, "music video: scene picture", ex)
-                    If pics.Count > 0 Then start = pics(0)
+                    If pics.Count > 0 Then starts(i) = pics(0)
                 End Try
+            Next
+            MediaStudio.ToolsRelease?.Invoke()
+            Dim made = Diagnostics.Stopwatch.StartNew()
+            For i = 0 To n - 1
+                ct.ThrowIfCancellationRequested()
+                Dim s = story.Scenes(i)
+                Dim start = starts(i)
+                Dim lead = "🎬 " & String.Format(Localizer.T("Scene {0}/{1}"), i + 1, n) &
+                           If(i > 0, " · " & String.Format(Localizer.T("about {0} left"), Remaining(made.Elapsed, i, n)), "")
+                Dim prompt = s.Prompt.TrimEnd("."c) & ". " & story.Style
                 Dim seg = Path.Combine(work, $"seg{i + 1:000}.mp4")
                 Dim clipFailed = False
                 Try
@@ -174,6 +186,10 @@ Partial Public Class MainForm
                 End If
                 segments.Add(seg)
             Next
+
+            ' (the real time a scene took on this PC: the next estimate uses it)
+            AppCore.Settings.MusicVideoSecondsPerScene = Math.Round((picTimer.Elapsed.TotalSeconds) / Math.Max(1, n), 1)
+            AppCore.SaveSettings()
 
             ' 7. the clips joined, the song under them (and the words, when asked)
             ToolStatus("🎬 " & Localizer.T("Putting the clips to the music…"))
@@ -228,7 +244,7 @@ Partial Public Class MainForm
             .Caption = Localizer.T("Music video"),
             .Heading = "🎬🎵 " & songName,
             .Text = String.Format(Localizer.T("{0} · about {1} scenes · about {2} to make."), MusicVideo.Clock(seconds), scenes,
-                                  MusicVideo.AboutText(MusicVideo.Estimate(scenes))) &
+                                  MusicVideo.AboutText(MusicVideo.Estimate(scenes, AppCore.Settings.MusicVideoSecondsPerScene))) &
                     If(pictures > 0, " " & String.Format(Localizer.T("Your {0} pictures give the heroes and places."), pictures), "") & vbCrLf & vbCrLf &
                     Localizer.T("Automatically: the story is written and the video made without questions. Story first: you see the story and every scene, and can change them before it starts."),
             .Buttons = New TaskDialogButtonCollection From {first, auto, TaskDialogButton.Cancel},

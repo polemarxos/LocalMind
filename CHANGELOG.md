@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.31.1
+
+### Changed
+- **Music videos are made faster: first every scene's picture, then every clip.** Switching between the picture and the
+  video model for each scene loaded both from the disk again every time.
+- **The time estimate learns your PC's real speed** from the last music video.
+
 ## 2.31.0
 
 ### Added

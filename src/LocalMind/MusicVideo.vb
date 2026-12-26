@@ -397,7 +397,9 @@ Public Module MusicVideo
     End Function
 
     ''' <summary>A rough time for the whole job, for the choice at the start (a picture and a clip a scene).</summary>
-    Public Function Estimate(sceneCount As Integer) As TimeSpan
-        Return TimeSpan.FromSeconds(60 + sceneCount * 110)
+    Public Function Estimate(sceneCount As Integer, Optional learnedPerScene As Double = 0) As TimeSpan
+        ' (what the last music video took a scene on this PC; else a picture and a clip on a 16 GB card)
+        Dim perScene = If(learnedPerScene > 20, learnedPerScene, 150)
+        Return TimeSpan.FromSeconds(120 + sceneCount * perScene)
     End Function
 End Module
