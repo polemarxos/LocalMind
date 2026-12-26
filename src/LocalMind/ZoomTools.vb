@@ -98,6 +98,18 @@ Public Module ZoomTools
         Return EnlargeVerbWords.IsMatch(t) AndAlso (WholeWords.IsMatch(rest) OrElse Regex.IsMatch(rest, "^\W*(enlarge|μεγεθυνε)(\s+(it|this|them|την|τη|τισ|το|τα))?\W*$"))
     End Function
 
+    ' ✨ "enhance and enlarge", "βελτίωσε και μεγάλωσε": the picture edit model goes over it first, then it is enlarged
+    Private ReadOnly EnhanceWords As New Regex(
+        "\benhanc\w*|\bimprov\w*|\bsharpen\w*|\bclean\s*(it\s+|this\s+|the\s+\w+\s+)?up\b|\bfix\w*|\brestor\w*|\bretouch\w*|\bdenois\w*|\b(better|best|higher)\s+quality\b|\bmore\s+detail|" &
+        "βελτιωσ|καθαρισ|διορθωσ|επιδιορθ|αποκαταστ|πιο\s+καθαρ|ευκρινει|ευκρινη|λεπτομερει|ποιοτητα",
+        RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+
+    ''' <summary>With the enlarging, an AI pass first ("enhance image and enlarge to 12 MP", "βελτίωσε την και μεγάλωσέ την").</summary>
+    Public Function AsksEnhance(text As String) As Boolean
+        Dim t = BatchPictures.Words(text)
+        Return EnhanceWords.IsMatch(t) OrElse MaxDetailWords.IsMatch(t)
+    End Function
+
     ''' <summary>The megapixels asked for ("10 MP"), or 0.</summary>
     Public Function MegapixelsAsked(text As String) As Double
         Dim m = MpWords.Match(BatchPictures.Words(text))

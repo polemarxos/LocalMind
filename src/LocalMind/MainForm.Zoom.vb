@@ -73,6 +73,21 @@ Partial Class MainForm
                 Dim out = Path.Combine(MediaStudio.OutputFolder, $"{DateTime.Now:yyyyMMdd-HHmmss}-{stem}-enlarged.png")
                 File.Copy(pic, out, True)
                 Dim lead = If(plan.Pictures.Count > 1, $"{n}/{plan.Pictures.Count} · ", "")
+                ' ✨ "enhance … and enlarge": the picture edit model goes over the picture first (as the zoom's detail pass)
+                Dim detail = False
+                If ZoomTools.AsksEnhance(plan.Request) Then
+                    ToolStatus(lead & "✨ " & Localizer.T("Adding detail…"))
+                    Dim md = Await ChatAgent.MakePictureAsync("Make this photo sharp and clear with fine, realistic detail. Keep everything exactly the same: the same people, faces, shapes, colours and composition. Do not add or remove anything.",
+                                                              pic, Sub(t) ToolStatus(lead & "✨ " & t), ct)
+                    Dim made = BatchPictures.MadeFile(md, MediaStudio.OutputFolder)
+                    If made IsNot Nothing AndAlso File.Exists(made) Then
+                        File.Copy(made, out, True)
+                        detail = True
+                    Else
+                        ' (the edit model could not run: its answer says why, the picture is still enlarged)
+                        answers.Add(md)
+                    End If
+                End If
                 Dim used As String
                 Try
                     used = Await SeedTools.EnlargeFileAsync(out, target.Width, target.Height,
@@ -82,12 +97,14 @@ Partial Class MainForm
                     Catch : End Try
                     Throw
                 End Try
+                If detail Then used = "Qwen Image Edit" & If(used = "", "", " + " & used)
                 MediaStudio.SaveInfo(out, "picture", If(used = "", Localizer.T("🔍 Enlarge 4×"), used), plan.Request, Nothing)
                 Dim sb As New System.Text.StringBuilder()
                 sb.Append("**🔍 ").Append(Localizer.T("Enlarged")).Append($"** · {size.Width}×{size.Height} → {target.Width}×{target.Height} ({target.Width * CDbl(target.Height) / 1_000_000:0.#} MP)")
                 sb.AppendLine().AppendLine()
                 sb.Append($"![{ChatAgent.EscapeAlt(Localizer.T("Enlarged"))}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(out))})")
                 sb.AppendLine().AppendLine().Append("_").Append(If(used = "", Localizer.T("Only scaled: no enlarger could be used."), used)).Append("_")
+                If detail Then sb.AppendLine().AppendLine().Append("_⚠ ").Append(Localizer.T("Cleaned with AI: small details (faces, letters, numbers) may not be exactly as they were.")).Append("_")
                 answers.Add(sb.ToString())
             Next
         Finally

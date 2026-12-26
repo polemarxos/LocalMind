@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.30.3
+
+### Fixed
+- **"Enhance image and enlarge to 12 MP" goes over the picture with AI first.** With "enhance", "improve", "fix",
+  "more detail", "βελτίωσε", "καθάρισε"… the picture edit model (Qwen Image Edit) adds detail first, then 4x-Nomos8kSC
+  and SeedVR2 enlarge it. "Upscale image" alone only enlarges.
+- **SeedVR2 runs show in the diagnostics** (last picture job), like the other engine jobs.
+
 ## 2.30.2
 
 ### Changed

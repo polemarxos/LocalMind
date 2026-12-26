@@ -219,11 +219,18 @@ Public Module SeedTools
             code = p.ExitCode
         End Using
         ct.ThrowIfCancellationRequested()
-        If code = 0 AndAlso files.All(Function(f) File.Exists(f.Output)) Then Return
         Dim all As String
         SyncLock lines
             all = String.Join(vbLf, lines)
         End SyncLock
+        ' (the diagnostics show the last picture job: SeedVR2's too)
+        Try
+            File.WriteAllText(Path.Combine(AppPaths.Roaming, "engine-last-job.log"),
+                              DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") & " · exit " & code & " · SeedVR2 " & Path.GetFileName(dit) & $" · {files.Count} parts" & Environment.NewLine &
+                              exe & " " & String.Join(" ", si.ArgumentList) & Environment.NewLine & Environment.NewLine & all.Replace(vbLf, Environment.NewLine))
+        Catch
+        End Try
+        If code = 0 AndAlso files.All(Function(f) File.Exists(f.Output)) Then Return
         Dim why = all.Split(vbLf).Where(Function(l) l.Contains("[E]") OrElse l.Contains("ERROR", StringComparison.OrdinalIgnoreCase)).LastOrDefault()
         Dim ex As New Exception("SeedVR2: " & If(why?.Trim(), $"the engine stopped (code {code})"))
         ex.Data("engineLog") = all
