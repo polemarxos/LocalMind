@@ -180,7 +180,7 @@ Public Class MainForm
             Case "musicvideo-choice"
                 ' 🎬🎵 the choice at the start of a music video
                 Me.Post(Sub() AskMusicVideoMode("Midnight City", 214, 31, 3))
-            Case "musicvideo-story"
+            Case "musicvideo-story", "musicvideo-sing"
                 ' 🎬🎵 the story before the video is made (an example story, pictures from Outputs)
                 Me.Post(Sub()
                             Dim slots = MusicVideo.SceneSlots(New MusicVideo.SongShape With {.Seconds = 64})
@@ -199,6 +199,8 @@ Public Class MainForm
                                 "{""pictures"":[1],""prompt"":""the red-haired woman throws her arms up as birds fly past, slow motion""}," &
                                 "{""pictures"":[1,2],""prompt"":""the two friends walk away along the river at sunrise, camera rises slowly""}]}", slots, 3)
                             AddWordsForPreview(story)
+                            ' (🎤 lip sync asked for: the sung scenes ticked)
+                            If Environment.GetEnvironmentVariable("LOCALMIND_PREVIEW") = "musicvideo-sing" Then MusicVideo.PickSung(story)
                             Dim pics = Directory.GetFiles(MediaStudio.OutputFolder).Where(AddressOf ImageTools.IsPicture).Take(3).ToList()
                             While pics.Count < 3 : pics.Add("picture.png") : End While
                             Using f As New MusicVideoForm(story, pics, "Midnight City", MusicVideo.Estimate(story.Scenes.Count))

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.32.0
+
+### Added
+- **🎤 Music videos with lip sync.** Write that the hero sings ("make a music video for this song, she sings it",
+  "φτιάξε μουσικό βίντεο, να τραγουδάει") and attach a picture of the singer: with a MiniMax H3 reference (Ref2VA)
+  model and its merges, the singer's lips move with the song's words.
+  - The singing voice is first taken out of the song (Kim Vocal 2, 67 MB, downloaded the first time, runs on the
+    processor), so the lips follow the singer and not the drums.
+  - The story marks the sung scenes (close or medium shots, never more than two in a row); in "story first" you can
+    tick or untick them in the new 🎤 column.
+  - Each sung scene is made at its full length (2–15 s) with its part of the voice as `<Audio 1>`, so nothing is
+    slowed or played back; the song itself is still what you hear.
+  - Sung scenes take about three times longer to make than the others.
+
+
 ## 2.31.2
 
 ### Fixed

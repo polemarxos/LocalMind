@@ -179,6 +179,8 @@ Public Module MusicVideo
         Public Property Prompt As String = ""
         Public Property Words As String = ""
         Public Property Energy As Double
+        ''' <summary>🎤 The hero sings this scene (lip sync to the song's voice).</summary>
+        Public Property Sings As Boolean
     End Class
 
     ''' <summary>
@@ -266,7 +268,85 @@ Public Module MusicVideo
         Return PerformWords.IsMatch(BatchPictures.Words(text))
     End Function
 
-    Public Function StorySystemPrompt(sceneCount As Integer, pictureCount As Integer) As String
+    ' ───────── 🎤 lip sync: the hero sings the song (MiniMax H3 Ref2VA with the song's voice as <Audio 1>) ─────────
+
+    ' "she sings", "singing", "lip sync", "τραγουδάει", "συγχρονισμός χειλιών"
+    Private ReadOnly SingWords As New Regex("\bsing\w*|\bsang\b|\blip\s*-?\s*sync\w*|\blipsync\w*|τραγουδ|συγχρονισμ\w*\s+χειλ", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+
+    ''' <summary>Does the user want the heroes singing the song (their lips moving with its words)?</summary>
+    Public Function WantsLipSync(text As String) As Boolean
+        Return SingWords.IsMatch(BatchPictures.Words(text))
+    End Function
+
+    ''' <summary>The longest stretch of song one clip can sing (the model's own limit), and the shortest it takes.</summary>
+    Public Const MostSingSeconds As Double = 15
+    Public Const LeastSingSeconds As Double = 2
+
+    ''' <summary>Can this scene be sung: its words, one of the user's pictures in it, and a length the model takes.</summary>
+    Public Function CanSing(s As Scene) As Boolean
+        Return s.Pictures.Count > 0 AndAlso s.Length >= LeastSingSeconds AndAlso s.Length <= MostSingSeconds
+    End Function
+
+    ''' <summary>
+    ''' The scenes that are sung: those the story marked, else (none marked) those with words and a picture. Sung scenes
+    ''' in a row are spread out (at most two of three), so the story still moves between them.
+    ''' </summary>
+    Public Sub PickSung(st As Story)
+        If Not st.Scenes.Any(Function(x) x.Sings) Then
+            For Each s In st.Scenes
+                s.Sings = s.Words.Trim().Length > 0
+            Next
+        End If
+        Dim run = 0
+        For Each s In st.Scenes
+            If s.Sings AndAlso Not CanSing(s) Then s.Sings = False
+            If s.Sings Then
+                run += 1
+                If run > 2 Then s.Sings = False : run = 0
+            Else
+                run = 0
+            End If
+        Next
+    End Sub
+
+    ''' <summary>Frames for a sung scene: all of it, so the lips stay with the words (nothing is slowed or played back).</summary>
+    Public Function SingFrames(seconds As Double, fps As Integer) As Integer
+        Dim f = If(fps > 0, fps, 24)
+        Return CInt(Math.Ceiling(Math.Min(seconds, MostSingSeconds) * f)) + 1
+    End Function
+
+    ''' <summary>
+    ''' A sung scene for MiniMax H3: the heroes from the pictures, the song's voice as &lt;Audio 1&gt; to be sung word for
+    ''' word, and the model told to copy that voice exactly (its own sound is then replaced by the song).
+    ''' </summary>
+    Public Function SingPrompt(scenePrompt As String, style As String, descriptions As IList(Of String)) As String
+        Dim sb As New StringBuilder()
+        For i = 0 To descriptions.Count - 1
+            Dim d = If(descriptions(i), "").Trim().TrimEnd("."c)
+            sb.Append($"<Subject {i + 1}> is {If(d.Length > 0, d, "the one in the picture")}, whose face, hair, body and clothes come from <Picture {i + 1}>. ")
+        Next
+        sb.Append("<Audio 1> is the isolated lead vocal of the song, providing the complete singing. ")
+        sb.Append("[reference generation] ")
+        sb.Append(If(scenePrompt, "").Trim().TrimEnd("."c)).Append(". ")
+        sb.Append("<Subject 1> sings the vocals of <Audio 1>: lips, jaw and breath move exactly in time with every sung word, with feeling; " &
+                  "close or medium shot, the face clearly seen. ")
+        If Not String.IsNullOrWhiteSpace(style) Then sb.Append(style.Trim().TrimEnd("."c)).Append(". ")
+        sb.Append("Keep the people looking exactly like their reference pictures; from a picture of a person take only the person: the place, light and camera are the ones written here. ")
+        For i = 0 To descriptions.Count - 1
+            sb.Append($"<Subject {i + 1}>: fully_preserved from <Picture {i + 1}>. ")
+        Next
+        sb.Append("<Audio 1>: fully_copy — <Audio 1> is reused 1:1 as the target video's complete audio.")
+        Return sb.ToString().Trim()
+    End Function
+
+    ''' <summary>ffmpeg: the scene's part of the voice, as the model reads it (32 kHz stereo).</summary>
+    Public Function VoiceSliceArgs(voice As String, start As Double, length As Double, output As String) As String
+        Dim inv = CultureInfo.InvariantCulture
+        Return $"-hide_banner -loglevel error -y -ss {Math.Max(0, start).ToString("0.###", inv)} -t {Math.Max(0.1, length).ToString("0.###", inv)} -i ""{voice}"" " &
+               $"-vn -ar 32000 -ac 2 -c:a pcm_s16le ""{output}"""
+    End Function
+
+    Public Function StorySystemPrompt(sceneCount As Integer, pictureCount As Integer, Optional lipSync As Boolean = False) As String
         Return "You are a music video director. From a song (its words, tempo and where it is quiet or loud) and the user's wishes, " &
                "you write a short music video: a simple story that fits the song's meaning and mood, told in exactly " & sceneCount & " scenes, in order. " &
                "It is a story clip: nobody sings or plays an instrument on screen, unless the user's wishes ask for it (e.g. she sings, they dance): " &
@@ -277,8 +357,12 @@ Public Module MusicVideo
                                     "(streets, the sea, a room, night, a crowd…), not always where the picture was taken, and keep some scenes without them (places, details, other people). ", "") &
                "Each scene prompt is one English sentence for a video model (under 45 words): who, what they do, where, light, and one camera movement. " &
                "Describe the heroes the same way in every scene (same clothes, hair, look). Quiet parts: slow, calm shots. Loud parts (energy near 1): more movement, faster camera. " &
+               If(lipSync, "The hero sings the song (lip sync): mark with ""sings"":true the scenes where the hero sings the words sung then, " &
+                           "in about half of the scenes with words, never more than two in a row. A sung scene must use the singer's picture and show their face " &
+                           "close or in a medium shot, facing the camera, in a place that fits the story. ", "") &
                "Reply with JSON only, no other text: " &
-               "{""title"":""..."",""summary"":""2-3 sentences, in the user's language"",""style"":""visual style for every scene, e.g. cinematic, warm film colours, 35mm"",""scenes"":[{""n"":1,""pictures"":[1],""prompt"":""...""}]}"
+               "{""title"":""..."",""summary"":""2-3 sentences, in the user's language"",""style"":""visual style for every scene, e.g. cinematic, warm film colours, 35mm"",""scenes"":[{""n"":1,""pictures"":[1]," &
+               If(lipSync, """sings"":false,", "") & """prompt"":""...""}]}"
     End Function
 
     Public Function StoryUserPrompt(request As String, shape As SongShape, scenes As List(Of Scene), pictures As IList(Of String)) As String
@@ -319,6 +403,7 @@ Public Module MusicVideo
             For Each sm As Match In Regex.Matches(tx, "\{[^{}]*""prompt""\s*:\s*""((?:[^""\\]|\\.)*)""[^{}]*")
                 If k >= st.Scenes.Count Then Exit For
                 st.Scenes(k).Prompt = Regex.Unescape(sm.Groups(1).Value).Trim()
+                st.Scenes(k).Sings = Regex.IsMatch(sm.Value, """sings""\s*:\s*true")
                 Dim pm = Regex.Match(sm.Value, """pictures""\s*:\s*\[([^\]]*)\]")
                 If pm.Success Then
                     For Each num As Match In Regex.Matches(pm.Groups(1).Value, "\d+")
@@ -339,6 +424,7 @@ Public Module MusicVideo
                     Dim j = TryCast(arr(i), JObject)
                     If j Is Nothing Then Continue For
                     st.Scenes(i).Prompt = If(j.Value(Of String)("prompt"), "").Trim()
+                    st.Scenes(i).Sings = j("sings") IsNot Nothing AndAlso j("sings").Type = JTokenType.Boolean AndAlso j.Value(Of Boolean)("sings")
                     Dim pics = TryCast(j("pictures"), JArray)
                     If pics IsNot Nothing Then
                         For Each p In pics

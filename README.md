@@ -63,6 +63,8 @@ or the look before it starts). Add "with lyrics" for the words in the picture, "
 "automatically" or "show me the story first" to skip the question. A 3–4 minute song takes about an hour.
 A picture of a person gives the hero's look; the story takes them to other places that fit the song. Short clips
 are slowed or played back and forth to fill their scene, so the video always lasts as long as the song.
+**🎤 Lip sync:** write that the hero sings ("she sings it") and attach a picture of the singer. With a MiniMax H3
+reference model, the voice is taken out of the song and the singer's lips move with the words in the sung scenes.
 
 **🔍 Enlarging pictures with real detail.** When you ask for a bigger picture ("10 MP") or press Library → Enlarge,
 4x-Nomos8kSC enlarges it and SeedVR2 then cleans it at its final size and gives it sharp detail (7B Sharp on

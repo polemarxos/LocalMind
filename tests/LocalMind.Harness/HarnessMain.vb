@@ -658,6 +658,66 @@ Module HarnessMain
             Check(MusicVideo.WantsPerformance("make me a music video for this song with this picture.girl will sing and dance") AndAlso MusicVideo.WantsPerformance("η κοπέλα να τραγουδάει και να χορεύει") AndAlso
                   Not MusicVideo.WantsPerformance("make a music video for this song") AndAlso MusicVideo.StorySystemPrompt(10, 1).Contains("unless the user's wishes ask for it"),
                   "music video: singing and dancing asked for are shown")
+            ' 🎤 lip sync
+            Check(MusicVideo.WantsLipSync("make a music video, she sings the song") AndAlso MusicVideo.WantsLipSync("music video with lip sync") AndAlso
+                  MusicVideo.WantsLipSync("φτιάξε μουσικό βίντεο, η κοπέλα να τραγουδάει") AndAlso Not MusicVideo.WantsLipSync("make a music video, they dance on the beach") AndAlso
+                  Not MusicVideo.WantsLipSync("make a music video for this song"), "music video: lip sync asked for (sings / lip sync / τραγουδάει), not for dancing")
+            Check(MusicVideo.StorySystemPrompt(10, 1, True).Contains("""sings"":true") AndAlso MusicVideo.StorySystemPrompt(10, 1, True).Contains("""sings"":false,") AndAlso
+                  Not MusicVideo.StorySystemPrompt(10, 1).Contains("sings"""), "music video: the story marks the sung scenes only when lip sync is asked for")
+            Dim singRaw = "{""title"":""T"",""style"":""s"",""scenes"":[{""n"":1,""pictures"":[1],""sings"":true,""prompt"":""a""},{""n"":2,""pictures"":[1],""sings"":false,""prompt"":""b""}]}"
+            Dim singSt = MusicVideo.ParseStory(singRaw, few, 1)
+            Dim singCut = MusicVideo.ParseStory("{""scenes"":[{""n"":1,""pictures"":[1],""sings"":true,""prompt"":""a""},{""n"":2,""pictures"":[1],""prompt"":""b", few, 1)
+            Check(singSt.Scenes(0).Sings AndAlso Not singSt.Scenes(1).Sings AndAlso singCut.Scenes(0).Sings AndAlso Not singCut.Scenes(1).Sings,
+                  "music video: the sung scenes read from the story (also when cut off)")
+            Dim sungStory As New MusicVideo.Story()
+            For k = 1 To 6
+                sungStory.Scenes.Add(New MusicVideo.Scene With {.Index = k, .Start = (k - 1) * 7, .Length = If(k = 6, 1.5, 7), .Words = If(k = 4, "", "la la"), .Pictures = If(k = 5, New List(Of Integer)(), New List(Of Integer) From {1})})
+            Next
+            MusicVideo.PickSung(sungStory)
+            Check(String.Join("", sungStory.Scenes.Select(Function(x) If(x.Sings, "1", "0"))) = "110000",
+                  "music video: unmarked story: scenes with words and a picture are sung, at most two in a row, never too short", String.Join("", sungStory.Scenes.Select(Function(x) If(x.Sings, "1", "0"))))
+            Check(MusicVideo.SingFrames(7.0, 24) = 169 AndAlso MusicVideo.SingFrames(30, 24) = 361 AndAlso MusicVideo.CanSing(New MusicVideo.Scene With {.Length = 7, .Pictures = New List(Of Integer) From {1}}) AndAlso
+                  Not MusicVideo.CanSing(New MusicVideo.Scene With {.Length = 16, .Pictures = New List(Of Integer) From {1}}), "music video: a sung scene is made at its full length (at most 15 s)")
+            Dim singP = MusicVideo.SingPrompt("She stands by the sea at night, slow push-in.", "cinematic", {"a woman with short brown hair"})
+            Check(singP.StartsWith("<Subject 1> is a woman with short brown hair, whose face, hair, body and clothes come from <Picture 1>. <Audio 1> is the isolated lead vocal") AndAlso
+                  singP.Contains("[reference generation] She stands by the sea at night, slow push-in. <Subject 1> sings the vocals of <Audio 1>") AndAlso
+                  singP.Contains("<Subject 1>: fully_preserved from <Picture 1>.") AndAlso singP.EndsWith("<Audio 1>: fully_copy — <Audio 1> is reused 1:1 as the target video's complete audio."),
+                  "music video: the lip sync prompt (<Audio 1> sung, fully copied)", singP)
+            ' 🎤 the voice taken out: the transform, the pieces put back together, the spectrum the network reads
+            Dim vRnd As New Random(7)
+            Dim odd As New OddFft(15, 512)
+            Dim fr(odd.Size - 1) As Single, fi(odd.Size - 1) As Single
+            For k = 0 To odd.Size - 1 : fr(k) = CSng(vRnd.NextDouble() - 0.5) : fi(k) = CSng(vRnd.NextDouble() - 0.5) : Next
+            Dim fr0 = CType(fr.Clone(), Single()), fi0 = CType(fi.Clone(), Single())
+            Dim small As New OddFft(3, 4)
+            Dim sr = New Single() {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}, si(11) As Single
+            small.Forward(sr, si)
+            Dim dftOk = True
+            For k = 0 To 11
+                Dim er = 0.0, ei = 0.0
+                For j = 0 To 11
+                    er += (j + 1) * Math.Cos(2 * Math.PI * j * k / 12) : ei -= (j + 1) * Math.Sin(2 * Math.PI * j * k / 12)
+                Next
+                If Math.Abs(er - sr(k)) > 0.001 OrElse Math.Abs(ei - si(k)) > 0.001 Then dftOk = False
+            Next
+            odd.Forward(fr, fi) : odd.Inverse(fr, fi)
+            Dim fftErr = Enumerable.Range(0, odd.Size).Max(Function(k) Math.Max(Math.Abs(fr(k) - fr0(k)), Math.Abs(fi(k) - fi0(k))))
+            Check(dftOk AndAlso fftErr < 0.0001, "voice: the 15 × 512 transform (matches the plain sum, and comes back)", $"{fftErr:E1}")
+            Dim songL(700000 - 1) As Single, songR(700000 - 1) As Single
+            For k = 0 To songL.Length - 1 : songL(k) = CSng(Math.Sin(k * 0.031)) : songR(k) = CSng(Math.Cos(k * 0.017) * 0.5) : Next
+            Dim pieces = 0
+            Dim back = VocalSplitter.Split(songL, songR, Function(l, r)
+                                                             pieces += 1
+                                                             Return {CType(l.Clone(), Single()), CType(r.Clone(), Single())}
+                                                         End Function, Nothing, Threading.CancellationToken.None)
+            Dim joinErr = Enumerable.Range(0, songL.Length).Max(Function(k) Math.Max(Math.Abs(back.Left(k) - songL(k)), Math.Abs(back.Right(k) - songR(k))))
+            Check(pieces = 3 AndAlso joinErr < 0.0001, "voice: the song cut into overlapping pieces and put back together exactly", $"{pieces} pieces, {joinErr:E1}")
+            Dim cl(VocalSplitter.Chunk - 1) As Single, cr(VocalSplitter.Chunk - 1) As Single
+            For k = 0 To cl.Length - 1 : cl(k) = CSng(Math.Sin(2 * Math.PI * 440 * k / 44100.0)) : cr(k) = CSng(0.3 * Math.Sin(2 * Math.PI * 1000 * k / 44100.0)) : Next
+            Dim hn = VocalSplitter.Hann(odd.Size)
+            Dim spec = VocalSplitter.FromSpectrum(VocalSplitter.ToSpectrum(cl, cr, odd, hn), cl.Length, odd, hn)
+            Dim specErr = Enumerable.Range(20000, 200000).Max(Function(k) Math.Max(Math.Abs(spec(0)(k) / 1.009F - cl(k)), Math.Abs(spec(1)(k) / 1.009F - cr(k))))
+            Check(specErr < 0.002, "voice: a piece of song to the network's spectrum and back (left and right kept apart)", $"{specErr:E1}")
             Check(Math.Abs(MusicVideo.ClipSeconds(56, 24, 7.0) - 2.333) < 0.01 AndAlso Math.Abs(MusicVideo.ClipSeconds(56, 24, 2.0) - 2.0) < 0.01 AndAlso
                   MusicVideo.ClipSeconds(0, 24, 5.0) = 5.0, "music video: a clip's length is its frames, not its sound track")
             Check(MusicVideo.StorySystemPrompt(30, 1).Contains("not always where the picture was taken") AndAlso
@@ -721,6 +781,14 @@ Module HarnessMain
                 Dim padMv = Path.Combine(mvDir, "padded.mp4")
                 Dim pc = ff(MusicVideo.PadArgs(h3seg, 3.0, padMv))
                 Check(pc = 0 AndAlso Math.Abs(dur(padMv) - 10.0) < 0.15, "music video: a video short of its song is held on its last picture to the end", $"{dur(padMv):0.00} s")
+                ' the voice written as a WAV, and a scene's part of it cut out as the video model reads it
+                Dim vw = Path.Combine(mvDir, "voice.wav"), vs = Path.Combine(mvDir, "voice-slice.wav")
+                Dim tone(44100 * 10 - 1) As Single
+                For k = 0 To tone.Length - 1 : tone(k) = CSng(0.4 * Math.Sin(2 * Math.PI * 330 * k / 44100.0)) : Next
+                VocalSplitter.WriteWav(vw, tone, tone, 44100)
+                Dim vc = ff(MusicVideo.VoiceSliceArgs(vw, 2.5, 7.0, vs))
+                Check(Math.Abs(dur(vw) - 10.0) < 0.05 AndAlso vc = 0 AndAlso Math.Abs(dur(vs) - 7.0) < 0.05,
+                      "voice: written as a WAV, a scene's 7 s cut out at 32 kHz", $"{dur(vw):0.00} s, slice {dur(vs):0.00} s")
                 Dim raw = Path.Combine(mvDir, "song.raw")
                 ff(MusicVideo.PcmArgs(song, raw))
                 Check(Math.Abs(MusicVideo.ReadPcm(raw).Length / 11025.0 - 20) < 0.1, "music video: the song read as samples for the beat")

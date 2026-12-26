@@ -1645,5 +1645,11 @@
 "{0} updates are available": "Υπάρχουν {0} διαθέσιμες ενημερώσεις",
 "Update now": "Ενημέρωση τώρα",
 "Later": "Αργότερα",
-"This tool works inside the chat's 🔍 zoom: attach a photo and write e.g. 'zoom in on the man's face'.": "Αυτό το εργαλείο δουλεύει μέσα στο 🔍 ζουμ της συνομιλίας: επισύναψε φωτογραφία και γράψε π.χ. «ζούμαρε στο πρόσωπο του άντρα»."
+"This tool works inside the chat's 🔍 zoom: attach a photo and write e.g. 'zoom in on the man's face'.": "Αυτό το εργαλείο δουλεύει μέσα στο 🔍 ζουμ της συνομιλίας: επισύναψε φωτογραφία και γράψε π.χ. «ζούμαρε στο πρόσωπο του άντρα».",
+"Taking the voice out of the song… {0}%": "Ξεχωρίζω τη φωνή από το τραγούδι… {0}%",
+"For lip sync, attach a picture of the singer.": "Για συγχρονισμό χειλιών, επισύναψε μια φωτογραφία του τραγουδιστή.",
+"Lip sync needs a MiniMax H3 reference (Ref2VA) video model; the heroes are shown singing without it.": "Ο συγχρονισμός χειλιών θέλει μοντέλο βίντεο MiniMax H3 με αναφορές (Ref2VA)· χωρίς αυτό οι ήρωες φαίνονται να τραγουδούν χωρίς συγχρονισμό.",
+"The voice could not be taken out of the song, so the lips follow the whole song.": "Η φωνή δεν ξεχώρισε από το τραγούδι, οπότε τα χείλη ακολουθούν όλο το τραγούδι.",
+"{0} scenes sung (lip sync)": "{0} σκηνές με τραγούδι (συγχρονισμός χειλιών)",
+"The hero sings this scene (lip sync). Needs one of your pictures and 2–15 seconds.": "Ο ήρωας τραγουδάει σε αυτή τη σκηνή (συγχρονισμός χειλιών). Θέλει μία από τις φωτογραφίες σου και 2–15 δευτερόλεπτα."
 }

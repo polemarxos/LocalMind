@@ -13,6 +13,7 @@ Public Class MusicVideoForm
     Private ReadOnly _style As New TextBox()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _pictureCount As Integer
+    Private _singing As Boolean
 
     Public Sub New(story As MusicVideo.Story, pictures As IList(Of String), songName As String, estimate As TimeSpan)
         _story = story
@@ -65,6 +66,12 @@ Public Class MusicVideoForm
         _grid.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "time", .HeaderText = Localizer.T("Time"), .ReadOnly = True, .Width = 96})
         _grid.Columns.Add(New DataGridViewTextBoxColumn With {.Name = "pics", .HeaderText = Localizer.T("Pictures"), .Width = 76,
                                                               .ToolTipText = Localizer.T("Your pictures in this scene, by number: e.g. 1, 3")})
+        ' 🎤 lip sync asked for: which scenes the hero sings (tick or untick)
+        _singing = story.Scenes.Any(Function(x) x.Sings)
+        If _singing Then
+            _grid.Columns.Add(New DataGridViewCheckBoxColumn With {.Name = "sings", .HeaderText = "🎤", .Width = 44,
+                                                                   .ToolTipText = Localizer.T("The hero sings this scene (lip sync). Needs one of your pictures and 2–15 seconds.")})
+        End If
         Dim promptCol As New DataGridViewTextBoxColumn With {.Name = "prompt", .HeaderText = Localizer.T("What happens"), .AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, .FillWeight = 70}
         promptCol.DefaultCellStyle.WrapMode = DataGridViewTriState.True
         _grid.Columns.Add(promptCol)
@@ -73,8 +80,10 @@ Public Class MusicVideoForm
         wordsCol.DefaultCellStyle.ForeColor = Theme.CDim
         _grid.Columns.Add(wordsCol)
         For Each s In story.Scenes
-            _grid.Rows.Add(s.Index, MusicVideo.Clock(s.Start) & "–" & MusicVideo.Clock(s.Start + s.Length),
-                           String.Join(", ", s.Pictures), s.Prompt, s.Words)
+            Dim row = _grid.Rows.Add(s.Index, MusicVideo.Clock(s.Start) & "–" & MusicVideo.Clock(s.Start + s.Length), String.Join(", ", s.Pictures))
+            _grid.Rows(row).Cells("prompt").Value = s.Prompt
+            _grid.Rows(row).Cells("words").Value = s.Words
+            If _singing Then _grid.Rows(row).Cells("sings").Value = s.Sings
         Next
 
         Dim buttons As New FlowLayoutPanel With {.Dock = DockStyle.Bottom, .FlowDirection = FlowDirection.RightToLeft, .Height = 52, .Padding = New Padding(8)}
@@ -110,6 +119,7 @@ Public Class MusicVideoForm
             Dim p = Convert.ToString(_grid.Rows(i).Cells("prompt").Value).Trim()
             If p.Length > 0 Then s.Prompt = p
             s.Pictures = ParsePictures(Convert.ToString(_grid.Rows(i).Cells("pics").Value), _pictureCount)
+            If _singing Then s.Sings = Convert.ToBoolean(If(_grid.Rows(i).Cells("sings").Value, False)) AndAlso MusicVideo.CanSing(s)
         Next
     End Sub
 
