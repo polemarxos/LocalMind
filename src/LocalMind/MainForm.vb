@@ -177,6 +177,30 @@ Public Class MainForm
                         End Sub)
             Case "box"
                 Me.Post(Sub() Localizer.Box(Me, "Delete Qwen3-8B (Q4_K_M) from disk? The file is 4.7 GB.", "Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning))
+            Case "musicvideo-choice"
+                ' 🎬🎵 the choice at the start of a music video
+                Me.Post(Sub() AskMusicVideoMode("Midnight City", 214, 31, 3))
+            Case "musicvideo-story"
+                ' 🎬🎵 the story before the video is made (an example story, pictures from Outputs)
+                Me.Post(Sub()
+                            Dim slots = MusicVideo.SceneSlots(New MusicVideo.SongShape With {.Seconds = 64})
+                            Dim el = Localizer.Language = "el"
+                            Dim story = MusicVideo.ParseStory(
+                                "{""title"":""Midnight City"",""summary"":""" & If(el, "Δύο φίλοι περιπλανιούνται στην πόλη τη νύχτα, χάνονται στο πλήθος και ξαναβρίσκονται στην ταράτσα την ώρα που ξημερώνει.",
+                                                                                   "Two friends wander the city at night, lose each other in the crowd and meet again on a rooftop at dawn.") &
+                                """,""style"":""cinematic, neon reflections, 35mm film grain, teal and orange"",""scenes"":[" &
+                                "{""pictures"":[1],""prompt"":""a young woman with red hair walks alone down a rainy street at night, neon reflections, slow dolly forward""}," &
+                                "{""pictures"":[2],""prompt"":""her friend in a yellow raincoat waits at a crowded crossing, looking around, handheld camera""}," &
+                                "{""pictures"":[1,2],""prompt"":""the two friends run through the crowd towards each other, lights streaking, fast tracking shot""}," &
+                                "{""pictures"":[3],""prompt"":""a quiet rooftop above the city, first light of dawn, slow crane up""}," &
+                                "{""pictures"":[1,2,3],""prompt"":""the friends sit on the rooftop edge laughing as the sun rises, gentle push-in""}]}", slots, 3)
+                            AddWordsForPreview(story)
+                            Dim pics = Directory.GetFiles(MediaStudio.OutputFolder).Where(AddressOf ImageTools.IsPicture).Take(3).ToList()
+                            While pics.Count < 3 : pics.Add("picture.png") : End While
+                            Using f As New MusicVideoForm(story, pics, "Midnight City", MusicVideo.Estimate(story.Scenes.Count))
+                                f.ShowDialog(Me)
+                            End Using
+                        End Sub)
             Case "zoompick"
                 ' 🔍 the area window, with a frame proposed (LOCALMIND_PREVIEW_PIC, else the first picture in Outputs)
                 Me.Post(Sub()
@@ -997,7 +1021,7 @@ Public Class MainForm
 
         txtInput.Clear()
         ClearAttachments()
-        If _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso BatchKindFor(userMsg, True) = BatchPictures.BatchKind.None AndAlso ZoomPlanFor(userMsg) Is Nothing Then
+        If _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso BatchKindFor(userMsg, True) = BatchPictures.BatchKind.None AndAlso ZoomPlanFor(userMsg) Is Nothing AndAlso MusicVideoPlanFor(userMsg) Is Nothing Then
             Await GenerateImageAsync(text, userMsg)
         Else
             Await GenerateAsync()
@@ -1063,9 +1087,13 @@ Public Class MainForm
             End If
             Dim batch = BatchKindFor(lastUser, _btnImage IsNot Nothing AndAlso _btnImage.Checked)
             ' 🔍 "zoom in on the moon": the real part of the photo, found by words, enlarged and cleaned
-            Dim zoom = ZoomPlanFor(lastUser)
+            ' 🎬🎵 "make a music video for this song": the story, the scenes on the beat, the clips under the song
+            Dim musicVideo = MusicVideoPlanFor(lastUser)
+            Dim zoom = If(musicVideo Is Nothing, ZoomPlanFor(lastUser), Nothing)
             _zoomDone = Nothing
-            If zoom IsNot Nothing Then
+            If musicVideo IsNot Nothing Then
+                assistantText = Await RunMusicVideoAsync(musicVideo, ct)
+            ElseIf zoom IsNot Nothing Then
                 assistantText = Await RunZoomAsync(zoom, ct)
             ElseIf batch <> BatchPictures.BatchKind.None Then
                 assistantText = Await RunBatchAsync(batch, lastUser, backend, ct)

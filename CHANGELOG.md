@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.31.0
+
+### Added
+- **🎬🎵 Music videos from a song.** Attach a song (or use one LocalMind made) and write "make a music video for this
+  song" / "φτιάξε μουσικό βίντεο για αυτό το τραγούδι", with pictures if you like. LocalMind listens to it (tempo,
+  beats, loud and quiet parts, the words), the chat model writes a short story about it in scenes that change on the
+  beat, your pictures give its heroes and places, every scene is a picture made into a clip, and the clips are cut
+  to the music under the whole song. At the start you choose: made automatically, or the story shown first (every
+  scene can be changed). "with lyrics" writes the words in the picture, "vertical" makes it upright for phones.
+
 ## 2.30.4
 
 ### Fixed

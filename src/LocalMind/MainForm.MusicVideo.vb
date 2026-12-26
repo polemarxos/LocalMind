@@ -1,0 +1,311 @@
+Imports System.Drawing
+Imports System.IO
+Imports System.Threading
+Imports System.Windows.Forms
+
+''' <summary>
+''' 🎬🎵 "Make a music video for this song" (with pictures for its heroes and places): the song is listened to, the
+''' chat model writes the story in scenes on the beat, each scene is a picture made into a clip, and the clips are
+''' cut to the music under the song. At the start the user chooses: made automatically, or the story shown first.
+''' </summary>
+Partial Public Class MainForm
+    Private Class MusicVideoPlan
+        Public Song As String
+        Public Pictures As New List(Of String)()
+        Public Request As String
+    End Class
+
+    ''' <summary>Is this message a music video? Its song (attached, else the last in the chat) and pictures.</summary>
+    Private Function MusicVideoPlanFor(lastUser As ChatMessage) As MusicVideoPlan
+        If lastUser Is Nothing OrElse lastUser.Role <> "user" Then Return Nothing
+        Dim typed = BatchPictures.TypedText(lastUser.Content)
+        If typed.Length = 0 OrElse Not MusicVideo.AsksMusicVideo(typed) Then Return Nothing
+        Dim pics = If(lastUser.PictureFiles, New List(Of String)()).Where(AddressOf File.Exists).Take(12).ToList()
+        Return New MusicVideoPlan With {.Song = MusicVideo.LastSong(_session.Messages, MediaStudio.OutputFolder), .Pictures = pics, .Request = typed}
+    End Function
+
+    Private Async Function RunMusicVideoAsync(plan As MusicVideoPlan, ct As CancellationToken) As Task(Of String)
+        If plan.Song Is Nothing Then Return Localizer.T("🎵 Attach the song (mp3, wav…) and ask again, or make a song first.")
+        Dim songName = Path.GetFileNameWithoutExtension(plan.Song)
+        ToolStatus("🎵 " & Localizer.T("Listening to the song…"))
+        Dim seconds = Await VideoTools.DurationAsync(plan.Song, ct)
+        If seconds < 3 Then Return Localizer.T("🎵 The song could not be read (or is shorter than 3 seconds).")
+        Dim sceneGuess = Math.Max(1, Math.Min(MusicVideo.MostScenes, CInt(Math.Round(seconds / MusicVideo.SceneSeconds))))
+
+        ' 1. automatic, or the story first: what the message says, else the user chooses now
+        Dim review As Boolean
+        If MusicVideo.WantsReview(plan.Request) Then
+            review = True
+        ElseIf MusicVideo.WantsAutomatic(plan.Request) Then
+            review = False
+        Else
+            Dim choice = OnUi(Function() AskMusicVideoMode(songName, seconds, sceneGuess, plan.Pictures.Count))
+            If choice Is Nothing Then Return "_" & Localizer.T("Music video cancelled.") & "_"
+            review = choice.Value
+        End If
+
+        Dim work = BatchPictures.NewFolder()
+        Dim sw = Diagnostics.Stopwatch.StartNew()
+        Try
+            ' 2. listening: tempo and beats, loudness, the words
+            ToolStatus("🎵 " & Localizer.T("Listening to the song: tempo and beats…"))
+            Dim raw = Path.Combine(work, "song.raw")
+            Await VideoTools.FfmpegAsync(MusicVideo.PcmArgs(plan.Song, raw), ct)
+            Dim shape = Await Task.Run(Function() MusicVideo.Analyze(MusicVideo.ReadPcm(raw), 11025), ct)
+            If shape.Seconds < 1 Then shape.Seconds = seconds
+            Dim cues As New List(Of (From As Double, [To] As Double, Words As String))()
+            Dim srt As String = Nothing
+            Try
+                ToolStatus("🎵 " & Localizer.T("Listening to the words…"))
+                Dim wav = Path.Combine(work, "song-16k.wav")
+                Await VideoTools.ToSpeechWavAsync(plan.Song, wav, ct)
+                srt = Await Voice.TranscribeSrtAsync(wav, "auto", False, Sub(t) ToolStatus("🎵 " & Localizer.T(t)), ct)
+                If srt IsNot Nothing AndAlso File.Exists(srt) Then cues = MusicVideo.ReadSrt(File.ReadAllText(srt))
+            Catch ex As OperationCanceledException When ct.IsCancellationRequested
+                Throw
+            Catch ex As Exception
+                ' (no words: the story follows the music only)
+                FailureLog.Write(plan.Request, "music video: the words", ex)
+            End Try
+
+            ' 3. the pictures, described by the vision model (heroes and places for the story)
+            Dim described As New List(Of String)()
+            If plan.Pictures.Count > 0 Then described = Await DescribePicturesAsync(plan.Pictures, work, ct)
+
+            ' 4. the story in scenes on the beat (the chat model)
+            Dim scenes = MusicVideo.SceneSlots(shape)
+            MusicVideo.AddWords(scenes, cues)
+            ToolStatus("✍ " & Localizer.T("Writing the story…"))
+            Dim reply = ""
+            Dim storyNote = ""
+            Try
+                reply = Await VideoMaker.ChatOnceAsync(MusicVideo.StorySystemPrompt(scenes.Count, plan.Pictures.Count),
+                                                       MusicVideo.StoryUserPrompt(plan.Request, shape, scenes, described), 4000, 0.8, ct)
+            Catch ex As OperationCanceledException When ct.IsCancellationRequested
+                Throw
+            Catch ex As Exception
+                FailureLog.Write(plan.Request, "music video: the story", ex)
+                storyNote = Localizer.T("The chat model could not write the story, so the scenes are simple ones:") & " " & ex.Message
+            End Try
+            Dim story = MusicVideo.ParseStory(reply, scenes, plan.Pictures.Count)
+            If String.IsNullOrWhiteSpace(story.Title) Then story.Title = songName
+
+            ' 5. the story first, when chosen
+            If review Then
+                Dim est = MusicVideo.Estimate(story.Scenes.Count)
+                Dim ok = OnUi(Function()
+                                  Using f As New MusicVideoForm(story, plan.Pictures, songName, est)
+                                      Return f.ShowDialog(Me) = DialogResult.OK
+                                  End Using
+                              End Function)
+                If Not ok Then Return "_" & Localizer.T("Music video cancelled.") & "_" & vbCrLf & vbCrLf & StoryText(story)
+            End If
+
+            ' 6. every scene: a picture (with the user's pictures in it), made into a clip, fitted to the music
+            Dim vr = ChatAgent.PickVideoRecipe(True)
+            If vr Is Nothing Then Return Localizer.T("(No video model is downloaded yet — open ⬇ Get models → Video to get one.)") & vbCrLf & vbCrLf & StoryText(story)
+            Dim vv = MediaStudio.UsableVariant(vr)
+            Dim picR = ChatAgent.PickImageRecipe(False)
+            Dim combiner = VideoMaker.CastSceneRecipe()
+            Dim vertical = MusicVideo.WantsVertical(plan.Request)
+            Dim w = If(vr.Width > 0, vr.Width, 832), h = If(vr.Height > 0, vr.Height, 480)
+            If vertical AndAlso w > h Then
+                Dim t = w : w = h : h = t
+            End If
+            Dim fast = AppCore.Settings.MediaFast AndAlso vr.Speed IsNot Nothing
+            Dim frames = New MediaSize().FramesFor(vr)
+            Dim loras = LoraLibrary.ForFamily(vr.Family).Where(Function(l) l.Enabled).ToList()
+            If AppCore.Settings.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.CurrentModel IsNot Nothing Then Await AppCore.Engine.StopAsync()
+            Dim segments As New List(Of String)()
+            Dim stills = 0
+            Dim lastError As Exception = Nothing
+            Dim made = Diagnostics.Stopwatch.StartNew()
+            For i = 0 To story.Scenes.Count - 1
+                ct.ThrowIfCancellationRequested()
+                Dim s = story.Scenes(i)
+                Dim lead = "🎬 " & String.Format(Localizer.T("Scene {0}/{1}"), i + 1, story.Scenes.Count) &
+                           If(i > 0, " · " & String.Format(Localizer.T("about {0} left"), Remaining(made.Elapsed, i, story.Scenes.Count)), "")
+                Dim prompt = s.Prompt.TrimEnd("."c) & ". " & story.Style
+                Dim pics = s.Pictures.Where(Function(k) k >= 1 AndAlso k <= plan.Pictures.Count).Select(Function(k) plan.Pictures(k - 1)).ToList()
+                Dim start As String = Nothing
+                ' (the scene's first picture: the user's pictures combined into it, else made from the words)
+                Try
+                    If pics.Count > 0 AndAlso combiner IsNot Nothing Then
+                        start = Await MakeStillAsync(combiner, "combine", prompt & ", film still", pics.Take(Math.Max(1, combiner.Refs)).ToList(), w, h, Path.Combine(work, $"start{i + 1}.png"), lead, ct)
+                    ElseIf pics.Count > 0 Then
+                        start = pics(0)
+                    ElseIf picR IsNot Nothing Then
+                        start = Await MakeStillAsync(picR, "create", prompt & ", film still", New List(Of String)(), w, h, Path.Combine(work, $"start{i + 1}.png"), lead, ct)
+                    End If
+                Catch ex As OperationCanceledException When ct.IsCancellationRequested
+                    Throw
+                Catch ex As Exception
+                    FailureLog.Write(prompt, "music video: scene picture", ex)
+                    If pics.Count > 0 Then start = pics(0)
+                End Try
+                Dim seg = Path.Combine(work, $"seg{i + 1:000}.mp4")
+                Dim clipFailed = False
+                Try
+                    Dim animate = start IsNot Nothing AndAlso vr.Can("animate")
+                    If Not animate AndAlso Not (vr.Can("create") AndAlso vr.Input <> "required") Then Throw New Exception(Localizer.T("(Your video model needs a photo — attach one and ask again.)"))
+                    Dim req As New MediaStudio.GenerateRequest With {
+                        .Recipe = vr, .Variant = vv, .Prompt = prompt, .Negative = vr.Negative,
+                        .Task = If(animate, "animate", "create"), .InputImage = If(animate, start, Nothing),
+                        .InputImages = If(animate, New List(Of String) From {start}, New List(Of String)()),
+                        .Width = w, .Height = h, .Frames = frames,
+                        .Steps = If(fast, vr.Speed.Steps, vr.Steps), .Cfg = If(fast, vr.Speed.Cfg, vr.Cfg), .Fast = fast,
+                        .Loras = loras, .OutputPath = Path.Combine(work, $"clip{i + 1:000}.webm")}
+                    Dim clip = Await MediaStudio.GenerateAsync(req, Sub(p, t) ToolStatus(lead & " · " & t & If(p > 0 AndAlso p < 100, $" ({p}%)", "")), ct)
+                    Dim clipSecs = Await VideoTools.DurationAsync(clip, ct)
+                    Await VideoTools.FfmpegAsync(MusicVideo.FitArgs(clip, clipSecs, s.Length, w, h, seg), ct)
+                Catch ex As OperationCanceledException When ct.IsCancellationRequested
+                    Throw
+                Catch ex As Exception
+                    ' (the clip failed: the scene's picture stays on screen, slowly coming closer)
+                    FailureLog.Write(prompt, "music video: scene clip", ex)
+                    ' (the first two clips both failed: the video model cannot run here — stop, rather than a film of stills)
+                    If start Is Nothing OrElse (i = 1 AndAlso stills = 1) Then Throw
+                    clipFailed = True
+                    lastError = ex
+                End Try
+                If clipFailed Then
+                    Await VideoTools.FfmpegAsync(MusicVideo.StillArgs(start, s.Length, w, h, seg), ct)
+                    stills += 1
+                End If
+                segments.Add(seg)
+            Next
+
+            ' 7. the clips joined, the song under them (and the words, when asked)
+            ToolStatus("🎬 " & Localizer.T("Putting the clips to the music…"))
+            Dim joined = Path.Combine(work, "joined.mp4")
+            Await VideoTools.ConcatSameAsync(segments, joined, ct)
+            Dim total = story.Scenes.Sum(Function(x) x.Length)
+            Dim stamp = $"{DateTime.Now:yyyyMMdd-HHmmss}"
+            Dim safe = String.Concat(songName.Where(Function(c) Char.IsLetterOrDigit(c) OrElse c = "-"c OrElse c = " "c)).Trim().Replace(" ", "-")
+            If safe.Length > 40 Then safe = safe.Substring(0, 40)
+            Dim final = Path.Combine(MediaStudio.OutputFolder, $"{stamp}-{If(safe.Length > 0, safe, "song")}-music-video.mp4")
+            Await VideoTools.FfmpegAsync(MusicVideo.MuxArgs(joined, plan.Song, total, final), ct)
+            If MusicVideo.WantsLyrics(plan.Request) AndAlso srt IsNot Nothing AndAlso File.Exists(srt) AndAlso cues.Count > 0 Then
+                ToolStatus("🎬 " & Localizer.T("Writing the words into the picture…"))
+                Dim withWords = Path.Combine(MediaStudio.OutputFolder, $"{stamp}-{If(safe.Length > 0, safe, "song")}-music-video-lyrics.mp4")
+                Await VideoTools.AddSubtitlesAsync(final, srt, True, "und", withWords, ct)
+                Try : File.Delete(final) : Catch : End Try
+                final = withWords
+            End If
+            MediaStudio.SaveInfo(final, "video", "🎬 Music video · " & vr.Name, plan.Request & vbLf & vbLf & story.Summary & vbLf & vbLf &
+                                 String.Join(vbLf, story.Scenes.Select(Function(x) $"{x.Index}. {x.Prompt}")), Nothing)
+
+            ' 8. the answer
+            Dim sb As New System.Text.StringBuilder()
+            sb.Append("**🎬 ").Append(Localizer.T("Music video")).Append("** · ").Append(story.Title).
+               Append($" · {story.Scenes.Count} ").Append(Localizer.T("scenes")).Append(" · ").Append(MusicVideo.Clock(total))
+            sb.AppendLine().AppendLine()
+            sb.Append($"[🎬 {ChatAgent.EscapeAlt(story.Title)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(final))})")
+            sb.AppendLine().AppendLine()
+            sb.Append(StoryText(story))
+            sb.AppendLine().AppendLine().Append("_").Append(vr.Name).Append(" · ").Append(If(vv?.Label, ""))
+            If combiner IsNot Nothing AndAlso story.Scenes.Any(Function(x) x.Pictures.Count > 0) Then sb.Append(" · ").Append(combiner.Name.Split("("c)(0).Trim())
+            If picR IsNot Nothing Then sb.Append(" · ").Append(picR.Name.Split("("c)(0).Trim())
+            sb.Append(" · ").Append($"{Math.Round(shape.Bpm)} BPM").Append(" · ").Append(String.Format(Localizer.T("took {0}"), MusicVideo.Clock(sw.Elapsed.TotalSeconds))).Append("_")
+            If stills > 0 Then sb.AppendLine().AppendLine().Append("_⚠ ").Append(String.Format(Localizer.T("{0} scenes could not be made into clips: their pictures are shown instead."), stills)).
+                Append(If(lastError Is Nothing, "", " (" & lastError.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() & ")")).Append("_")
+            If storyNote.Length > 0 Then sb.AppendLine().AppendLine().Append("_⚠ ").Append(storyNote).Append("_")
+            Return sb.ToString()
+        Finally
+            MediaStudio.ToolsRelease?.Invoke()
+            Try
+                Directory.Delete(work, True)
+            Catch
+            End Try
+        End Try
+    End Function
+
+    ''' <summary>Automatic (False), the story first (True), or Nothing when cancelled.</summary>
+    Private Function AskMusicVideoMode(songName As String, seconds As Double, scenes As Integer, pictures As Integer) As Boolean?
+        Dim auto As New TaskDialogButton(Localizer.T("Make it automatically"))
+        Dim first As New TaskDialogButton(Localizer.T("Show me the story first"))
+        Dim page As New TaskDialogPage With {
+            .Caption = Localizer.T("Music video"),
+            .Heading = "🎬🎵 " & songName,
+            .Text = String.Format(Localizer.T("{0} · about {1} scenes · about {2} to make."), MusicVideo.Clock(seconds), scenes,
+                                  MusicVideo.AboutText(MusicVideo.Estimate(scenes))) &
+                    If(pictures > 0, " " & String.Format(Localizer.T("Your {0} pictures give the heroes and places."), pictures), "") & vbCrLf & vbCrLf &
+                    Localizer.T("Automatically: the story is written and the video made without questions. Story first: you see the story and every scene, and can change them before it starts."),
+            .Buttons = New TaskDialogButtonCollection From {first, auto, TaskDialogButton.Cancel},
+            .DefaultButton = first,
+            .AllowCancel = True}
+        Dim r = TaskDialog.ShowDialog(Me, page)
+        If r Is auto Then Return False
+        If r Is first Then Return True
+        Return Nothing
+    End Function
+
+    ''' <summary>The pictures described by the vision model; a plain line when it cannot look.</summary>
+    Private Async Function DescribePicturesAsync(pictures As List(Of String), work As String, ct As CancellationToken) As Task(Of List(Of String))
+        Dim result = pictures.Select(Function(p) "a picture (" & Path.GetFileNameWithoutExtension(p) & ")").ToList()
+        Try
+            Dim exe = VisionLocator.CliExe()
+            If exe Is Nothing Then Return result
+            ToolStatus("👁 " & Localizer.T("Looking at your pictures…"))
+            Dim files = Await VisionLocator.EnsureAsync(Sub(t) ToolStatus("👁 " & t), ct)
+            If AppCore.Settings.Backend = BackendKind.BuiltIn AndAlso AppCore.Engine.CurrentModel IsNot Nothing Then Await AppCore.Engine.StopAsync()
+            For i = 0 To pictures.Count - 1
+                ct.ThrowIfCancellationRequested()
+                ToolStatus("👁 " & Localizer.T("Looking at your pictures…") & $" {i + 1}/{pictures.Count}")
+                Dim pic = ImageTools.UprightCopy(pictures(i), work)
+                Dim size = ImageTools.SizeOf(pic)
+                If size.IsEmpty Then Continue For
+                Dim seenSize = ZoomTools.VisionSize(size.Width, size.Height)
+                Dim seen = Path.Combine(work, $"seen{i + 1}.png")
+                ImageTools.SaveResized(pic, seenSize.Width, seenSize.Height, seen)
+                Dim answer = Await VisionLocator.AskAsync(exe, files.Model, files.Proj, seen,
+                    "Describe this picture in one English sentence (under 45 words) for a music video story: the people or animals in it " &
+                    "(apparent age, gender, hair, clothes, look), or the place, the light and the mood. No names. Only the sentence.", ct)
+                Dim line = answer.Replace(vbCr, " ").Replace(vbLf, " ").Trim().Trim(""""c)
+                If line.Length > 8 Then result(i) = If(line.Length > 300, line.Substring(0, 300), line)
+            Next
+        Catch ex As OperationCanceledException When ct.IsCancellationRequested
+            Throw
+        Catch ex As Exception
+            FailureLog.Write("music video", "describe the pictures", ex)
+        End Try
+        Return result
+    End Function
+
+    ''' <summary>One picture for a scene (made, or combined from the user's pictures), saved at <paramref name="output"/>.</summary>
+    Private Async Function MakeStillAsync(r As MediaRecipe, task As String, prompt As String, inputs As List(Of String), w As Integer, h As Integer,
+                                          output As String, lead As String, ct As CancellationToken) As Task(Of String)
+        Dim fast = AppCore.Settings.MediaFast AndAlso r.Speed IsNot Nothing
+        Dim req As New MediaStudio.GenerateRequest With {
+            .Recipe = r, .Variant = MediaStudio.UsableVariant(r), .Task = task, .Prompt = prompt, .Negative = r.Negative,
+            .Width = w, .Height = h, .InputImages = inputs, .InputImage = inputs.FirstOrDefault(),
+            .Steps = If(fast, r.Speed.Steps, r.Steps), .Cfg = If(fast, r.Speed.Cfg, r.Cfg), .Fast = fast, .OutputPath = output}
+        Return Await MediaStudio.GenerateAsync(req, Sub(p, t) ToolStatus(lead & " · 🖼 " & t & If(p > 0 AndAlso p < 100, $" ({p}%)", "")), ct)
+    End Function
+
+    ''' <summary>(the UI preview only) words for the example scenes.</summary>
+    Private Shared Sub AddWordsForPreview(story As MusicVideo.Story)
+        Dim words = {"waiting in the city lights", "", "running through the night", "and the sky turns gold", "we were young"}
+        For i = 0 To Math.Min(words.Length, story.Scenes.Count) - 1
+            story.Scenes(i).Words = words(i)
+        Next
+    End Sub
+
+    Private Shared Function Remaining(elapsed As TimeSpan, done As Integer, total As Integer) As String
+        Dim left = TimeSpan.FromSeconds(elapsed.TotalSeconds / Math.Max(1, done) * (total - done))
+        Return MusicVideo.Clock(left.TotalSeconds)
+    End Function
+
+    ''' <summary>The story as Markdown (its summary and the scenes, in a fold).</summary>
+    Private Shared Function StoryText(story As MusicVideo.Story) As String
+        Dim sb As New System.Text.StringBuilder()
+        If Not String.IsNullOrWhiteSpace(story.Summary) Then sb.Append("> ").Append(story.Summary.Replace(vbLf, " ")).AppendLine().AppendLine()
+        sb.Append("**").Append(Localizer.T("The scenes")).Append("**").AppendLine().AppendLine()
+        For Each s In story.Scenes
+            sb.Append($"{s.Index}. `{MusicVideo.Clock(s.Start)}` ").Append(s.Prompt)
+            If s.Pictures.Count > 0 Then sb.Append(" · 🖼 ").Append(String.Join(", ", s.Pictures))
+            sb.AppendLine()
+        Next
+        Return sb.ToString()
+    End Function
+End Class

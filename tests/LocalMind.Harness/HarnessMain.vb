@@ -582,6 +582,129 @@ Module HarnessMain
                          su.Items.Where(Function(x) x.Kind = "media").All(Function(x) MediaStudio.Recipes().Any(Function(r) r.Id = x.Id AndAlso r.Variants.Any(Function(v) v.Label = x.Variant)))
                 Check(ok, $"setup {tier.Item1}: Nomos + SeedVR2 {seedIt?.Variant} for enlarging, every model in the list exists")
             Next
+            ' 🎬🎵 music video: what it is asked for, the song's beat, the scenes, the story, the clips fitted to the music
+            For Each z In {("make a music video for this song", True), ("φτιάξε μουσικό βίντεο για αυτό το τραγούδι", True), ("θέλω βίντεο κλιπ", True),
+                           ("φτιάξε ένα βίντεο για το τραγούδι με αυτές τις φωτογραφίες", True), ("make a video for this song with these pictures", True),
+                           ("make a video of a cat", False), ("γράψε μου ένα τραγούδι", False), ("animate this photo", False)}
+                Check(MusicVideo.AsksMusicVideo(z.Item1) = z.Item2, $"music video: ""{z.Item1}"" → {z.Item2}")
+            Next
+            Check(MusicVideo.WantsAutomatic("φτιάξε μουσικό βίντεο αυτόματα") AndAlso MusicVideo.WantsAutomatic("make a music video, don't ask") AndAlso
+                  Not MusicVideo.WantsAutomatic("make a music video") AndAlso MusicVideo.WantsReview("φτιάξε βίντεο κλιπ, δείξε μου πρώτα την ιστορία") AndAlso
+                  Not MusicVideo.WantsReview("make a music video"), "music video: automatically / story first / neither (asked at the start)")
+            Check(MusicVideo.WantsLyrics("music video with lyrics") AndAlso MusicVideo.WantsLyrics("με στίχους") AndAlso Not MusicVideo.WantsLyrics("music video") AndAlso
+                  MusicVideo.WantsVertical("κάθετο για tiktok") AndAlso Not MusicVideo.WantsVertical("music video"), "music video: with the words, upright")
+            ' a click every half second (120 BPM) with a little noise, 40 s
+            Dim rate = 11025, rnd As New Random(7)
+            Dim clicks(rate * 40 - 1) As Short
+            For i = 0 To clicks.Length - 1
+                clicks(i) = CShort(rnd.Next(-300, 300))
+            Next
+            For tc = 0.25 To 39.9 Step 0.5
+                Dim at = CInt(tc * rate)
+                For j = 0 To 400
+                    clicks(at + j) = CShort(Math.Max(-32000, Math.Min(32000, 20000 * Math.Exp(-j / 80.0) * Math.Sin(j * 0.7))))
+                Next
+            Next
+            Dim shp = MusicVideo.Analyze(clicks, rate)
+            Dim gaps = shp.Beats.Zip(shp.Beats.Skip(1), Function(a, b) b - a).ToList()
+            Check(Math.Abs(shp.Bpm - 120) <= 2 AndAlso gaps.Count > 50 AndAlso gaps.All(Function(g) Math.Abs(g - 0.5) < 0.05) AndAlso
+                  shp.Beats.All(Function(b) Math.Abs(((b - 0.25) / 0.5) - Math.Round((b - 0.25) / 0.5)) < 0.12),
+                  "music video: tempo and beats of a 120 BPM click track", $"{shp.Bpm} BPM, {shp.Beats.Count} beats, first {String.Join(" ", shp.Beats.Take(4))}")
+            For Each tempo In {84.0, 97.0, 140.0, 172.0}
+                Dim beat = 60 / tempo
+                Dim music(rate * 30 - 1) As Short
+                For i = 0 To music.Length - 1
+                    music(i) = CShort(rnd.Next(-1500, 1500))
+                Next
+                Dim bq = 0.3
+                Dim nb = 0
+                While bq < 29.5
+                    Dim at = CInt(bq * rate), loud = If(nb Mod 2 = 0, 24000.0, 12000.0)
+                    For j = 0 To 600
+                        music(at + j) = CShort(Math.Max(-32000, Math.Min(32000, music(at + j) + loud * Math.Exp(-j / 120.0) * Math.Sin(j * 0.15))))
+                    Next
+                    bq += beat : nb += 1
+                End While
+                Dim sh2 = MusicVideo.Analyze(music, rate)
+                Check(Math.Abs(sh2.Bpm - tempo) <= 1.5, $"music video: tempo of a {tempo} BPM beat with noise", $"{sh2.Bpm} BPM")
+            Next
+            Dim longSong As New MusicVideo.SongShape With {.Seconds = 210, .Bpm = 120}
+            For tb = 0.25 To 209.9 Step 0.5 : longSong.Beats.Add(tb) : Next
+            Dim slots = MusicVideo.SceneSlots(longSong)
+            Check(slots.Count = 30 AndAlso Math.Abs(slots.Sum(Function(x) x.Length) - 210) < 0.05 AndAlso slots.All(Function(x) x.Length >= 2.5) AndAlso
+                  slots.Skip(1).All(Function(x) Math.Abs(((x.Start - 0.25) / 0.5) - Math.Round((x.Start - 0.25) / 0.5)) < 0.01),
+                  "music video: a 3:30 song in 30 scenes, cut on the beat", $"{slots.Count} scenes, starts {String.Join(" ", slots.Take(4).Select(Function(x) x.Start))}")
+            Dim huge = MusicVideo.SceneSlots(New MusicVideo.SongShape With {.Seconds = 600})
+            Check(huge.Count = MusicVideo.MostScenes AndAlso Math.Abs(huge.Sum(Function(x) x.Length) - 600) < 0.05, "music video: a 10-minute song: fewer, longer scenes", $"{huge.Count}")
+            Dim cuesMv = MusicVideo.ReadSrt("1" & vbLf & "00:00:01,000 --> 00:00:04,500" & vbLf & "I walk alone" & vbLf & vbLf & "2" & vbLf & "00:00:08,000 --> 00:00:12,000" & vbLf & "[Music]" & vbLf & vbLf &
+                                            "3" & vbLf & "00:00:15,200 --> 00:00:18,000" & vbLf & "under the city lights" & vbLf)
+            Dim few = MusicVideo.SceneSlots(New MusicVideo.SongShape With {.Seconds = 28})
+            MusicVideo.AddWords(few, cuesMv)
+            Check(cuesMv.Count = 2 AndAlso few.Count = 4 AndAlso few(0).Words = "I walk alone" AndAlso few(2).Words = "under the city lights" AndAlso few(1).Words = "",
+                  "music video: the words sung in each scene ([Music] left out)", String.Join(" | ", few.Select(Function(x) x.Words)))
+            Dim story = MusicVideo.ParseStory("Here it is: {""title"":""Night Walk"",""summary"":""Μια βόλτα."",""style"":""neon noir"",""scenes"":[" &
+                                              "{""n"":1,""pictures"":[1],""prompt"":""a man walks in the rain""},{""n"":2,""pictures"":[5],""prompt"":""city lights""},{""n"":3,""prompt"":""dawn""}]}", few, 2)
+            Check(story.Title = "Night Walk" AndAlso story.Style = "neon noir" AndAlso story.Scenes.Count = 4 AndAlso story.Scenes(0).Pictures.SequenceEqual({1}) AndAlso
+                  story.Scenes(1).Pictures.SequenceEqual({2}) AndAlso story.Scenes(3).Prompt.StartsWith("dawn") AndAlso story.Scenes(3).Words = "",
+                  "music video: the story read; a picture out of range dropped, an unused picture put in; a missing scene carries on",
+                  String.Join(" | ", story.Scenes.Select(Function(x) $"{String.Join(",", x.Pictures)}:{x.Prompt}")))
+            Dim cut = MusicVideo.ParseStory("```json" & vbLf & "{""title"":""Cut"",""style"":""warm"",""scenes"":[{""n"":1,""pictures"":[2],""prompt"":""a girl on a \""red\"" bike""},{""n"":2,""prompt"":""the sea at noon""},{""n"":3,""prompt"":""the sea at ni", few, 2)
+            Check(cut.Title = "Cut" AndAlso cut.Scenes(0).Prompt = "a girl on a ""red"" bike" AndAlso cut.Scenes(0).Pictures.SequenceEqual({2}) AndAlso cut.Scenes(1).Prompt = "the sea at noon" AndAlso
+                  cut.Scenes(1).Pictures.SequenceEqual({1}), "music video: a story cut off mid-way is still used", String.Join(" | ", cut.Scenes.Select(Function(x) $"{String.Join(",", x.Pictures)}:{x.Prompt}")))
+            Dim junk = MusicVideo.ParseStory("sorry, I can't", few, 0)
+            Check(junk.Scenes.Count = 4 AndAlso junk.Scenes.All(Function(x) x.Prompt.Length > 10) AndAlso junk.Style.Length > 0, "music video: no story written: plain scenes")
+            Check(MusicVideo.StorySystemPrompt(30, 3).Contains("exactly 30 scenes") AndAlso MusicVideo.StorySystemPrompt(30, 3).Contains("3 pictures") AndAlso
+                  MusicVideo.StoryUserPrompt("in anime style", longSong, slots, {"a woman with red hair"}).Contains("Picture 1: a woman with red hair"), "music video: the story prompt")
+            ' the clips fitted to the scenes and put under the song (real ffmpeg)
+            Dim ffm = Environment.GetEnvironmentVariable("LM_FFMPEG")
+            If Not String.IsNullOrEmpty(ffm) AndAlso File.Exists(ffm) Then
+                Dim mvDir = Path.Combine(Path.GetTempPath(), "lm-mv-test")
+                Directory.CreateDirectory(mvDir)
+                Dim ff = Function(fa As String) As Integer
+                             Using p = Process.Start(New ProcessStartInfo(ffm, fa) With {.UseShellExecute = False, .RedirectStandardError = True, .CreateNoWindow = True})
+                                 p.StandardError.ReadToEnd()
+                                 p.WaitForExit()
+                                 Return p.ExitCode
+                             End Using
+                         End Function
+                Dim dur = Function(f As String) As Double
+                              Using p = Process.Start(New ProcessStartInfo("ffprobe", $"-v error -show_entries format=duration -of csv=p=0 ""{f}""") With {.UseShellExecute = False, .RedirectStandardOutput = True})
+                                  Dim o = p.StandardOutput.ReadToEnd()
+                                  p.WaitForExit()
+                                  Dim d As Double
+                                  Double.TryParse(o.Trim(), Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, d)
+                                  Return d
+                              End Using
+                          End Function
+                Dim clip = Path.Combine(mvDir, "clip.webm"), song = Path.Combine(mvDir, "song.mp3"), still = Path.Combine(mvDir, "still.png")
+                ff($"-hide_banner -loglevel error -y -f lavfi -i testsrc=size=832x480:rate=16 -t 5.06 -c:v libvpx-vp9 -b:v 1M ""{clip}""")
+                ff($"-hide_banner -loglevel error -y -f lavfi -i sine=frequency=440:duration=20 ""{song}""")
+                ff($"-hide_banner -loglevel error -y -f lavfi -i testsrc=size=640x640 -frames:v 1 ""{still}""")
+                Dim segs As New List(Of String)()
+                Dim want = {3.5, 7.2, 6.1, 3.2}
+                Dim got As New List(Of Double)()
+                For i = 0 To want.Length - 1
+                    Dim seg = Path.Combine(mvDir, $"seg{i}.mp4")
+                    Dim code = If(i = 3, ff(MusicVideo.StillArgs(still, want(i), 480, 832, seg)), ff(MusicVideo.FitArgs(clip, 5.06, want(i), 480, 832, seg)))
+                    got.Add(If(code = 0, dur(seg), -1))
+                    segs.Add(seg)
+                Next
+                Check(got.Zip(want, Function(g, w) Math.Abs(g - w) < 0.1).All(Function(x) x), "music video: clips cut, slowed, played back and forth, a still — each lasts its scene (upright 480×832)",
+                      String.Join(" ", got.Select(Function(g) g.ToString("0.00"))))
+                Dim list = Path.Combine(mvDir, "list.txt")
+                File.WriteAllLines(list, segs.Select(Function(x) "file '" & x.Replace("'", "'\''") & "'"))
+                Dim joinedMv = Path.Combine(mvDir, "joined.mp4"), finalMv = Path.Combine(mvDir, "final.mp4")
+                ff($"-hide_banner -loglevel error -y -f concat -safe 0 -i ""{list}"" -c copy ""{joinedMv}""")
+                Dim totalMv = want.Sum()
+                Dim mc = ff(MusicVideo.MuxArgs(joinedMv, song, totalMv, finalMv))
+                Check(mc = 0 AndAlso Math.Abs(dur(finalMv) - totalMv) < 0.2, "music video: the clips joined with the song under them", $"exit {mc}, {dur(finalMv):0.00} s of {totalMv:0.00}")
+                Dim raw = Path.Combine(mvDir, "song.raw")
+                ff(MusicVideo.PcmArgs(song, raw))
+                Check(Math.Abs(MusicVideo.ReadPcm(raw).Length / 11025.0 - 20) < 0.1, "music video: the song read as samples for the beat")
+            Else
+                Console.WriteLine("  (music video ffmpeg test skipped: set LM_FFMPEG)")
+            End If
+
             Dim sdDir = Environment.GetEnvironmentVariable("LM_SEED"), sdExe = Environment.GetEnvironmentVariable("LM_SDCLI")
             If Not String.IsNullOrEmpty(sdDir) AndAlso File.Exists(Path.Combine(sdDir, "dit3b.safetensors")) AndAlso File.Exists(sdExe) Then
                 Dim swsd = Diagnostics.Stopwatch.StartNew()

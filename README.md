@@ -54,6 +54,14 @@ with a **📦 Save all as ZIP** button (each file keeps its picture's name). Rem
 the processor: the full model (cleaner hair and edges) on PCs with 16 GB of RAM or more, the small one on others.
 Any other change goes to the picture edit model. Phone photos stored sideways are turned upright first.
 
+**🎬🎵 Music videos.** Attach a song and write "make a music video for this song" (or "φτιάξε μουσικό βίντεο
+για αυτό το τραγούδι"), and attach pictures for its heroes and places if you like. LocalMind finds the tempo and
+beats, listens to the words, has the chat model write a short story about the song in scenes on the beat (about 7 s
+each, at most 40), makes every scene a picture and then a clip with your video model, and cuts the clips to the
+music under the whole song. You choose at the start: automatically, or the story first (change any scene, picture
+or the look before it starts). Add "with lyrics" for the words in the picture, "vertical" for phones,
+"automatically" or "show me the story first" to skip the question. A 3–4 minute song takes about an hour.
+
 **🔍 Enlarging pictures with real detail.** When you ask for a bigger picture ("10 MP") or press Library → Enlarge,
 4x-Nomos8kSC enlarges it and SeedVR2 then cleans it at its final size and gives it sharp detail (7B Sharp on
 graphics cards with 11 GB or more, 3B on smaller ones, downloaded the first time). Without a graphics card only
