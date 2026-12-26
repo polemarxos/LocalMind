@@ -953,6 +953,12 @@ Public Class MainForm
                         Dim copy = Path.Combine(keep, BatchPictures.UniqueName(Path.GetFileName(a.Path), used))
                         File.Copy(a.Path, copy, True)
                         userMsg.PictureFiles.Add(copy)
+                    ElseIf a.IsImage AndAlso Not String.IsNullOrEmpty(a.Base64) Then
+                        ' (a pasted picture has no file: saved as one, so zoom, enlarge, background removal and the rest find it)
+                        If keep Is Nothing Then keep = BatchPictures.NewFolder()
+                        Dim saved = Path.Combine(keep, BatchPictures.UniqueName(Path.GetFileName(a.Path), used))
+                        File.WriteAllBytes(saved, Convert.FromBase64String(a.Base64))
+                        userMsg.PictureFiles.Add(saved)
                     End If
                 Next
                 userMsg.PicturesFromArchive = archives.Count > 0
@@ -1421,8 +1427,16 @@ Public Class MainForm
                 If Clipboard.ContainsImage() Then
                     e.SuppressKeyPress = True
                     Using img = Clipboard.GetImage()
+                        ' (kept whole as a file too: zoom and enlarging use the full picture, the chat model a smaller copy)
+                        Dim pasted = $"pasted-{DateTime.Now:HHmmss}.png"
+                        Try
+                            Dim full = Path.Combine(BatchPictures.NewFolder(), pasted)
+                            img.Save(full, Drawing.Imaging.ImageFormat.Png)
+                            pasted = full
+                        Catch
+                        End Try
                         AddAttachment(New AttachmentItem With {
-                            .Path = $"pasted-{DateTime.Now:HHmmss}.png", .IsImage = True,
+                            .Path = pasted, .IsImage = True,
                             .Base64 = DocumentService.ImageToBase64(img)})
                     End Using
                     SetStatus("Image pasted as attachment")

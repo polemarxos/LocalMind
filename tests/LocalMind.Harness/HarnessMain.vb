@@ -465,6 +465,10 @@ Module HarnessMain
             For Each z In {("enhance image and enlarge to 12mp", True, True), ("βελτίωσε την εικόνα και μεγάλωσέ την 12 MP", True, True), ("upscale image", True, False), ("καθάρισε τη φωτογραφία και κάν' την 20 MP", True, True), ("enlarge the photo 2x", True, False), ("upscale with more detail", True, True), ("μεγέθυνε την εικόνα", True, False)}
                 Check(ZoomTools.AsksEnlarge(z.Item1) = z.Item2 AndAlso ZoomTools.AsksEnhance(z.Item1) = z.Item3, $"enlarge: ""{z.Item1}"" → enlarge {z.Item2}, AI pass first {z.Item3}")
             Next
+            For Each z In {"i want to zoom selected area", "zoom into the selected area", "zoom the area I select", "ζούμαρε την επιλεγμένη περιοχή", "κάνε ζουμ στην περιοχή που θα διαλέξω"}
+                Check(ZoomTools.AsksZoom(z) AndAlso ZoomTools.AsksToPick(z) AndAlso Not ZoomTools.AsksEnlarge(z), $"zoom: ""{z}"" opens the area window")
+            Next
+            Check(Not ZoomTools.AsksToPick("zoom in on the moon") AndAlso Not ZoomTools.AsksToPick("ζούμαρε το φεγγάρι"), "zoom: a named part is found, not marked")
             Dim et1 = ZoomTools.EnlargeTarget(1000, 1000, "upscale"), et2 = ZoomTools.EnlargeTarget(1000, 500, "enlarge 2x"), et3 = ZoomTools.EnlargeTarget(1024, 1024, "κάν' την 10 MP"), et4 = ZoomTools.EnlargeTarget(4000, 4000, "upscale")
             Check(et1 = New Drawing.Size(4000, 4000) AndAlso et2 = New Drawing.Size(2000, 1000) AndAlso Math.Abs(et3.Width * et3.Height / 1000000.0 - 10) < 0.1 AndAlso et4 = New Drawing.Size(4000, 4000),
                   "enlarge: 4× by default (16 MP at most), 2× asked, 10 MP asked, a large picture stays", $"{et1} {et2} {et3} {et4}")

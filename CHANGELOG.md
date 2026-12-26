@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.30.4
+
+### Fixed
+- **Pasted pictures (Ctrl+V) work with zoom, enlarging and background removal.** They had no file, so the request
+  went to the picture edit model instead ("zoom into the selected area" changed the picture). They are now kept as a
+  file, at full size.
+- **"Zoom the selected area" opens the area window** so you mark it yourself ("selected area", "the area I select",
+  "επιλεγμένη περιοχή", "η περιοχή που θα διαλέξω").
+
 ## 2.30.3
 
 ### Fixed

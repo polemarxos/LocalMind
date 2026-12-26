@@ -28,7 +28,9 @@ Public Module ZoomTools
     ' "let me show you where", "θα σου δείξω", "να διαλέξω εγώ", "with the mouse"
     Private ReadOnly PickWords As New Regex(
         "\b(let me|i'?ll|i will|i want to|i'd like to|can i)\s+(show|pick|choose|select|mark|draw|point)\b|\bshow you where\b|\bmanually\b|\bwith the mouse\b|" &
-        "(θα|να)\s+σου\s+(δειξω|δειχνω)|(να|θα)\s+(το\s+|την\s+|τον\s+)?(διαλεξω|επιλεξω|δειξω|σημαδεψω|σημειωσω)|μονοσ\s+μου|με\s+το\s+ποντικι|χειροκινητ",
+        "(θα|να)\s+σου\s+(δειξω|δειχνω)|(να|θα)\s+(το\s+|την\s+|τον\s+)?(διαλεξω|επιλεξω|δειξω|σημαδεψω|σημειωσω)|μονοσ\s+μου|με\s+το\s+ποντικι|χειροκινητ|" &
+        "\bselect(ed)?\s+(an\s+|the\s+)?(area|part|region|spot)\b|\b(area|part|region|spot)\s+(that\s+)?i\s+(select|choose|pick|mark)|\bmark(ed)?\s+(an\s+|the\s+)?(area|part|region|spot)\b|" &
+        "επιλεγμεν\w*\s+(περιοχ|σημει|κομματ)|(περιοχ\w*|σημειο|κομματι)\s+που\s+(θα\s+)?(επιλεξω|διαλεξω|δειξω|σημαδεψω|σημειωσω)|επελεξα|σημαδεψα",
         RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
     ' "show me where you'll zoom (first)": the box is shown to be checked before zooming
