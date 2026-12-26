@@ -1,7 +1,7 @@
 {
   "Name": "8 GB graphics card",
   "Vram": 8,
-  "Version": 5,
+  "Version": 6,
   "Items": [
     {
       "Kind": "llm",
@@ -35,11 +35,25 @@
     },
     {
       "Kind": "media",
-      "Id": "upscale-realesrgan",
+      "Id": "upscale-nomos8ksc",
       "Repo": "",
       "Quant": "Auto",
       "Variant": "4×",
-      "Name": "Real-ESRGAN 4× (photos)",
+      "Name": "4x-Nomos8kSC (photos, cleans)",
+      "About": "",
+      "Url": "",
+      "FileName": "",
+      "Family": "",
+      "Triggers": "",
+      "Recommended": true
+    },
+    {
+      "Kind": "media",
+      "Id": "restore-seedvr2",
+      "Repo": "",
+      "Quant": "Auto",
+      "Variant": "3B INT8",
+      "Name": "SeedVR2 3B (sharp detail when enlarging photos)",
       "About": "",
       "Url": "",
       "FileName": "",

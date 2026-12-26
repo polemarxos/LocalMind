@@ -566,6 +566,15 @@ Module HarnessMain
             Dim seedRec = SeedTools.Recipe()
             Check(seedRec IsNot Nothing AndAlso SeedTools.VariantFor(seedRec, 16).Label.StartsWith("7B") AndAlso SeedTools.VariantFor(seedRec, 8).Label.StartsWith("3B") AndAlso
                   seedRec.Parts.Any(Function(x) x.Role = "vae") AndAlso ModelFamilies.MediaAllowed(seedRec), "SeedVR2: in the model list, 7B on 16 GB, 3B on 8 GB")
+            ' (the recommended sets: Nomos + SeedVR2 for enlarging, the edition LocalMind uses on that card; no Real-ESRGAN)
+            For Each tier In {("8gb", 8.0), ("12gb", 12.0), ("16gb", 16.0)}
+                Dim su = SetupLibrary.BuiltIn(tier.Item1)
+                Dim seedIt = su?.Items.FirstOrDefault(Function(x) x.Id = SeedTools.RecipeId)
+                Dim ok = su IsNot Nothing AndAlso seedIt IsNot Nothing AndAlso seedIt.Variant = SeedTools.VariantFor(seedRec, tier.Item2 - 0.1).Label AndAlso
+                         su.Items.Any(Function(x) x.Id = SeedTools.EnlargerId) AndAlso Not su.Items.Any(Function(x) x.Id = "upscale-realesrgan") AndAlso
+                         su.Items.Where(Function(x) x.Kind = "media").All(Function(x) MediaStudio.Recipes().Any(Function(r) r.Id = x.Id AndAlso r.Variants.Any(Function(v) v.Label = x.Variant)))
+                Check(ok, $"setup {tier.Item1}: Nomos + SeedVR2 {seedIt?.Variant} for enlarging, every model in the list exists")
+            Next
             Dim sdDir = Environment.GetEnvironmentVariable("LM_SEED"), sdExe = Environment.GetEnvironmentVariable("LM_SDCLI")
             If Not String.IsNullOrEmpty(sdDir) AndAlso File.Exists(Path.Combine(sdDir, "dit3b.safetensors")) AndAlso File.Exists(sdExe) Then
                 Dim swsd = Diagnostics.Stopwatch.StartNew()

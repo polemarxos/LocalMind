@@ -22,6 +22,9 @@
     <EmbeddedResource Include="../../src/LocalMind/Resources/hljs-dark.min.css" LogicalName="hljs-dark.min.css" />
     <EmbeddedResource Include="../../src/LocalMind/Resources/webui.html" LogicalName="webui.html" />
     <EmbeddedResource Include="../../src/LocalMind/Resources/media_catalog.json" LogicalName="media_catalog.json" />
+    <EmbeddedResource Include="../../src/LocalMind/Resources/setup-8gb.json" LogicalName="setup-8gb.json" />
+    <EmbeddedResource Include="../../src/LocalMind/Resources/setup-12gb.json" LogicalName="setup-12gb.json" />
+    <EmbeddedResource Include="../../src/LocalMind/Resources/setup-16gb.json" LogicalName="setup-16gb.json" />
     <EmbeddedResource Include="../../src/LocalMind/Resources/audio_catalog.json" LogicalName="audio_catalog.json" />
     <EmbeddedResource Include="../../src/LocalMind/Resources/katex.min.js" LogicalName="katex.min.js" />
     <EmbeddedResource Include="../../src/LocalMind/Resources/katex.min.css" LogicalName="katex.min.css" />

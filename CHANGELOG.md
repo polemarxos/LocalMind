@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.30.2
+
+### Changed
+- **Recommended models: SeedVR2 instead of Real-ESRGAN 4×.** The 16 GB and 12 GB sets have SeedVR2 7B Sharp, the 8 GB
+  set SeedVR2 3B, each with 4x-Nomos8kSC: the models that enlarge pictures (chat and Library → Enlarge 4×). The
+  updated set is offered at the next start. Real-ESRGAN stays in "All models" for videos.
+
 ## 2.30.1
 
 ### Fixed
