@@ -193,7 +193,11 @@ Public Class MainForm
                                 "{""pictures"":[2],""prompt"":""her friend in a yellow raincoat waits at a crowded crossing, looking around, handheld camera""}," &
                                 "{""pictures"":[1,2],""prompt"":""the two friends run through the crowd towards each other, lights streaking, fast tracking shot""}," &
                                 "{""pictures"":[3],""prompt"":""a quiet rooftop above the city, first light of dawn, slow crane up""}," &
-                                "{""pictures"":[1,2,3],""prompt"":""the friends sit on the rooftop edge laughing as the sun rises, gentle push-in""}]}", slots, 3)
+                                "{""pictures"":[1,2,3],""prompt"":""the friends sit on the rooftop edge laughing as the sun rises, gentle push-in""}," &
+                                "{""pictures"":[],""prompt"":""a tram passes below the rooftop, morning mist over the river, wide shot""}," &
+                                "{""pictures"":[2],""prompt"":""close-up of the friend in the yellow raincoat smiling, golden light on her face""}," &
+                                "{""pictures"":[1],""prompt"":""the red-haired woman throws her arms up as birds fly past, slow motion""}," &
+                                "{""pictures"":[1,2],""prompt"":""the two friends walk away along the river at sunrise, camera rises slowly""}]}", slots, 3)
                             AddWordsForPreview(story)
                             Dim pics = Directory.GetFiles(MediaStudio.OutputFolder).Where(AddressOf ImageTools.IsPicture).Take(3).ToList()
                             While pics.Count < 3 : pics.Add("picture.png") : End While

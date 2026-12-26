@@ -51,7 +51,7 @@ Public Class MusicVideoForm
         Theme.StyleInput(_style)
         top.Controls.Add(Theme.MakeLabel(Localizer.T("Story")), 0, 0)
         top.Controls.Add(_summary, 1, 0)
-        top.Controls.Add(Theme.MakeLabel(Localizer.T("Look")), 0, 1)
+        top.Controls.Add(Theme.MakeLabel(Localizer.T("Visual style")), 0, 1)
         top.Controls.Add(_style, 1, 1)
 
         _grid.Dock = DockStyle.Fill
