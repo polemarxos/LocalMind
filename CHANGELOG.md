@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.37.2
+
+### Fixed
+- **Recommended models still showed Fish Audio S2 Pro.** The setups LocalMind downloads from GitHub were older than
+  the ones built in, so VoxCPM2 (and the SeedVR2 enlarger from 2.30.2) never showed. They are now the same, the
+  newer of the two is always used, and a test keeps them the same.
+
 ## 2.37.1
 
 ### Fixed

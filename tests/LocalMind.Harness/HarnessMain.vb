@@ -675,6 +675,12 @@ Module HarnessMain
                   Voice.ForVox("(sad, slow)Already styled.") = "(sad, slow)Already styled." AndAlso Voice.ForVox("No cues.") = "No cues." AndAlso
                   Voice.ForVox("[ψιθυριστά] Καλημέρα σε όλους.") = "(ψιθυριστά)Καλημέρα σε όλους.",
                   "voice: VoxCPM2 gets the [cues] as a style in round brackets (never spoken aloud)")
+            For Each tierName In {"8gb", "12gb", "16gb"}
+                Dim root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..")
+                Dim own = JToken.Parse(File.ReadAllText(Path.Combine(root, "src", "LocalMind", "Resources", $"setup-{tierName}.json")))
+                Dim pub = JToken.Parse(File.ReadAllText(Path.Combine(root, "setups", $"{tierName}.json")))
+                Check(JToken.DeepEquals(own, pub), $"setups/{tierName}.json (downloaded by the app) is the same as the built-in setup")
+            Next
             For Each setupName In {"setup-8gb.json", "setup-12gb.json", "setup-16gb.json"}
                 Dim sj = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "LocalMind", "Resources", setupName)))
                 Check(sj("Items").Any(Function(x) x.Value(Of String)("Id") = "voxcpm2") AndAlso Not sj.ToString().Contains("""s2-pro""") AndAlso

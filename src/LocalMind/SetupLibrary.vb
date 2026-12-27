@@ -77,14 +77,16 @@ Public Module SetupLibrary
         Return If(hw.VramGB < 14, "12gb", "16gb")
     End Function
 
-    ''' <summary>The setup for a tier: the published one when it can be read, else the one built into LocalMind.</summary>
+    ''' <summary>The setup for a tier: the published one or the one built into LocalMind, whichever is newer.</summary>
     Public Async Function LoadAsync(tier As String, ct As CancellationToken) As Task(Of SetupFile)
         Try
             Using cts = CancellationTokenSource.CreateLinkedTokenSource(ct)
                 cts.CancelAfter(TimeSpan.FromSeconds(10))
                 Dim json = Await Downloader.Http.GetStringAsync(OnlineBase & tier & ".json", cts.Token)
                 Dim s = JsonConvert.DeserializeObject(Of SetupFile)(json)
-                If s IsNot Nothing AndAlso s.Items.Count > 0 Then Return s
+                ' (an older published copy never hides a newer built-in one)
+                Dim own = BuiltIn(tier)
+                If s IsNot Nothing AndAlso s.Items.Count > 0 Then Return If(own IsNot Nothing AndAlso own.Version > s.Version, own, s)
             End Using
         Catch ex As OperationCanceledException When Not ct.IsCancellationRequested
         Catch ex As HttpRequestException
