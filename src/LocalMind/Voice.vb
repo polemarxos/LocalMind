@@ -381,6 +381,46 @@ Public Module Voice
         Return list
     End Function
 
+    ''' <summary>
+    ''' Keeps one voice when no saved voice is chosen: a seed for the whole text, and the first sentence made (with its
+    ''' words) as the voice the next sentences copy, for models that copy voices. With a saved voice it does nothing.
+    ''' </summary>
+    Public NotInheritable Class NewVoiceKeep
+        Implements IDisposable
+        Public ReadOnly Property Seed As Integer = -1
+        Public Property Sample As String
+        Public Property SampleText As String
+        Private ReadOnly _copy As Boolean
+
+        Public Sub New(m As AudioModel, saved As SavedVoice)
+            If saved IsNot Nothing OrElse m Is Nothing Then Return
+            Seed = Random.Shared.Next(1, Integer.MaxValue)
+            _copy = m.Clone
+        End Sub
+
+        ''' <summary>The first sentence made: its sound is copied before it is played and deleted.</summary>
+        Public Sub Take(wav As String, words As String)
+            If Not _copy OrElse Sample IsNot Nothing OrElse String.IsNullOrEmpty(wav) OrElse Not IO.File.Exists(wav) Then Return
+            Dim copy = IO.Path.Combine(IO.Path.GetTempPath(), $"localmind-readvoice-{Guid.NewGuid():N}.wav")
+            Try
+                IO.File.Copy(wav, copy, True)
+                Sample = copy
+                SampleText = words
+            Catch
+            End Try
+        End Sub
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+            If Sample Is Nothing Then Return
+            Try : IO.File.Delete(Sample) : Catch : End Try
+            Sample = Nothing
+        End Sub
+    End Class
+
+    Private Function NewVoiceKeeper(m As AudioModel, saved As SavedVoice) As NewVoiceKeep
+        Return New NewVoiceKeep(m, saved)
+    End Function
+
     ''' <summary>The AI voice for this text: the chosen one, or for Greek one that speaks Greek (Nothing = none can).</summary>
     Private Function AiVoiceFor(greek As Boolean) As AudioModel
         Dim m = AudioStudio.Models().FirstOrDefault(Function(x) x.Id = AppCore.Settings.ReadAloudModel AndAlso Not x.IsMusic)
@@ -416,14 +456,19 @@ Public Module Voice
         Dim lang = If(greek, "el", If(saved?.Language, "en"))
         _speaking = True
         Return Task.Run(Async Function()
+                            ' (no saved voice: one seed for the whole answer, and the sentences after the first copy its voice —
+                            '  else a model like Fish S2 Pro makes up a new voice for every sentence)
+                            Dim keep = NewVoiceKeeper(m, saved)
                             Try
                                 Dim pieces = Chunks(clean)
                                 Dim makeOne = Function(s As String) AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
-                                                  .Model = m, .Text = s, .Language = lang, .SpeakerFile = saved?.FullPath, .SpeakerText = saved?.Words},
+                                                  .Model = m, .Text = s, .Language = lang, .Seed = keep.Seed,
+                                                  .SpeakerFile = If(saved?.FullPath, keep.Sample), .SpeakerText = If(saved IsNot Nothing, saved.Words, keep.SampleText)},
                                                   Sub(p, t) onStatus?.Invoke(t), ct)
                                 Dim nextWav = If(pieces.Count > 0, makeOne(pieces(0)), Nothing)
                                 For i = 0 To pieces.Count - 1
                                     Dim wav = Await nextWav
+                                    If i = 0 Then keep.Take(wav, pieces(0))
                                     nextWav = If(i + 1 < pieces.Count, makeOne(pieces(i + 1)), Nothing)
                                     If ct.IsCancellationRequested Then Exit For
                                     PlaySound(wav, IntPtr.Zero, SND_FILENAME Or SND_SYNC Or SND_NODEFAULT)
@@ -434,6 +479,7 @@ Public Module Voice
                                 onStatus?.Invoke("⚠ " & ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
                             Finally
                                 _speaking = False
+                                keep.Dispose()
                             End Try
                         End Function)
     End Function
@@ -451,10 +497,14 @@ Public Module Voice
             Dim saved = VoiceLibrary.Find(AppCore.Settings.ReadAloudVoice)
             Dim lang = If(greek, "el", If(saved?.Language, "en"))
             Dim parts As New Collections.Generic.List(Of String)
-            For Each piece In Chunks(clean)
-                parts.Add(Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
-                    .Model = m, .Text = piece, .Language = lang, .SpeakerFile = saved?.FullPath, .SpeakerText = saved?.Words}, Nothing, ct))
-            Next
+            Using keep = NewVoiceKeeper(m, saved)
+                For Each piece In Chunks(clean)
+                    parts.Add(Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
+                        .Model = m, .Text = piece, .Language = lang, .Seed = keep.Seed,
+                        .SpeakerFile = If(saved?.FullPath, keep.Sample), .SpeakerText = If(saved IsNot Nothing, saved.Words, keep.SampleText)}, Nothing, ct))
+                    If parts.Count = 1 Then keep.Take(parts(0), piece)
+                Next
+            End Using
             JoinWavs(parts, out)
             For Each p In parts
                 Try : IO.File.Delete(p) : Catch : End Try

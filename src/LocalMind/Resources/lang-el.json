@@ -1651,5 +1651,11 @@
 "Lip sync needs a MiniMax H3 reference (Ref2VA) video model; the heroes are shown singing without it.": "Ο συγχρονισμός χειλιών θέλει μοντέλο βίντεο MiniMax H3 με αναφορές (Ref2VA)· χωρίς αυτό οι ήρωες φαίνονται να τραγουδούν χωρίς συγχρονισμό.",
 "The voice could not be taken out of the song, so the lips follow the whole song.": "Η φωνή δεν ξεχώρισε από το τραγούδι, οπότε τα χείλη ακολουθούν όλο το τραγούδι.",
 "{0} scenes sung (lip sync)": "{0} σκηνές με τραγούδι (συγχρονισμός χειλιών)",
-"The hero sings this scene (lip sync). Needs one of your pictures and 2–15 seconds.": "Ο ήρωας τραγουδάει σε αυτή τη σκηνή (συγχρονισμός χειλιών). Θέλει μία από τις φωτογραφίες σου και 2–15 δευτερόλεπτα."
+"The hero sings this scene (lip sync). Needs one of your pictures and 2–15 seconds.": "Ο ήρωας τραγουδάει σε αυτή τη σκηνή (συγχρονισμός χειλιών). Θέλει μία από τις φωτογραφίες σου και 2–15 δευτερόλεπτα.",
+"(No voice model is downloaded yet — get Fish Audio S2 Pro, Qwen3-TTS or another one in ⬇ Get models → Voice.)": "(Δεν έχει κατέβει ακόμη μοντέλο φωνής — κατέβασε το Fish Audio S2 Pro, το Qwen3-TTS ή άλλο από ⬇ Λήψη μοντέλων → Φωνή.)",
+"Last new voice": "Τελευταία νέα φωνή",
+"new voice": "νέα φωνή",
+"a new voice": "μια νέα φωνή",
+"(kept as \"{0}\" — say \"with the voice {0}: …\" to use it again, or ask for a new one and add \"save the voice as Anna\" to name it)": "(κρατήθηκε ως «{0}» — γράψε «με τη φωνή {0}: …» για να την ξαναχρησιμοποιήσεις, ή ζήτα νέα και πρόσθεσε «αποθήκευσε τη φωνή ως Άννα» για να της δώσεις όνομα)",
+"(There is no saved voice called \"{0}\", so a new voice was made. To copy a voice, attach a recording of it.)": "(Δεν υπάρχει αποθηκευμένη φωνή «{0}», οπότε φτιάχτηκε μια νέα φωνή. Για να αντιγράψεις μια φωνή, επισύναψε μια ηχογράφησή της.)"
 }

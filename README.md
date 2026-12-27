@@ -33,6 +33,8 @@ and turn a picture into a video. Longer videos are made by extending and merging
 
 **Music and voice.** Songs with vocals, speech in many languages (Greek included) and voice cloning from a short
 recording. A song can be sung in a cloned voice. Songs export to MP3 or MP4.
+No recording is needed for plain speech: "say in a new voice: Good morning" (or "πες με φωνή: Καλημέρα") makes up a
+voice and keeps it the same from the first word to the last, and you can save it by name to use again.
 
 **From the chat.** You can ask for something like "make a picture of a lighthouse, then a video from it". The
 AI runs each step and unloads the chat model in between so the GPU has room. Every result shows up in the chat as

@@ -163,6 +163,50 @@
         "song",
         "picture"
       ]
+    },
+    {
+      "prompt": "say in a new voice: Good morning everyone, welcome to the show",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "read this aloud: The meeting starts at nine",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "make a voice clip saying happy birthday Maria",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "πες με φωνή: Καλημέρα σε όλους",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "διάβασε φωναχτά: Το πρωινό είναι έτοιμο",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "say it in a deep male voice: you shall not pass",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "what did he say in the meeting?",
+      "steps": []
+    },
+    {
+      "prompt": "say hello to my friend Nick in your answer",
+      "steps": []
     }
   ]
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.33.0
+
+### Added
+- **🗣 Speech without a voice sample.** "say in a new voice: …", "read this aloud: …", "a voice clip saying …",
+  "πες με φωνή: …", "διάβασε φωναχτά: …" now make a voice clip with Fish Audio S2 Pro (or your other voice model)
+  without asking for a recording. The new voice is kept as "Last new voice", or under a name ("… and save the voice
+  as Anna"), so later messages can use it again.
+
+### Fixed
+- **One voice from start to end.** With no saved voice, Fish S2 Pro made up a new voice for every sentence, so a clip
+  or a reply read aloud changed voice halfway. Now one seed is used for the whole text and the sentences after the
+  first copy the first sentence's voice.
+- **"Voice clip" no longer starts a video.**
+
+
 ## 2.32.0
 
 ### Added

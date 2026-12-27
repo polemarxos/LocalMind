@@ -30,6 +30,11 @@ Public Module ChatAgent
     Private ReadOnly AskClone As New Regex("\b(clone|copy|mimic|imitate|use)\b(?:[^.?!\n]|\.(?=\d)){0,40}\bvoice\b|\b(this|that|his|her|the same|my)\s+voice\b|\bvoice\s+(clone|cloning)\b|" &
                                            "(κλών|κλωνοπ|αντέγραψ|μιμήσ|μιμου)(?:[^.?!;\n]|\.(?=\d)){0,40}φων|(αυτή|ίδια|τη|την|του|της|μου)\s+(τη\s+)?φωνή",
                                            RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+    ' 🗣 speech with no sample: "say in a new voice: …", "read this aloud", "a voice clip of …", "πες με φωνή: …", "διάβασε φωναχτά"
+    Private ReadOnly AskSpeak As New Regex("\b(say|speak|read|narrate)\b(?:[^.?!\n]|\.(?=\d)){0,40}\b(aloud|out loud|(in|with) an? ([\p{L}-]+\s+){0,3}voice)\b|" &
+                                           "\bvoice\s*(clip|message|over|recording|file)\b|\btext[ -]to[ -]speech\b|\btts\b|" &
+                                           "(πες|διάβασε|μίλα|εκφώνησε)(?:[^.?!;\n]|\.(?=\d)){0,40}(φωναχτά|δυνατά|με (μια |μία |καινούρια |καινούργια |νέα |άλλη )?φωνή)|(ηχητικό|φωνητικό)\s+(μήνυμα|κλιπ|αρχείο)",
+                                           RegexOptions.IgnoreCase Or RegexOptions.Compiled)
     ' "generate music about…", "make a song", "φτιάξε ένα τραγούδι"
     Private ReadOnly AskSong As New Regex("\b(generate|make|create|compose|write|produce|sing|record)\b(?:[^.?!\n]|\.(?=\d)){0,60}\b(song|music|track|tune|ballad|anthem|rap|melody)s?\b|" &
                                           "(φτιά[χξ]|δημιούργ|κάνε|γράψε|σύνθεσε|συνθεσε|τραγούδησε|βγάλε)(?:[^.?!;\n]|\.(?=\d)){0,60}(τραγούδι|μουσικ|κομμάτι|μελωδ|ραπ|ύμνο)",
@@ -60,9 +65,10 @@ Public Module ChatAgent
         If tools Is Nothing OrElse String.IsNullOrWhiteSpace(text) OrElse HowTo.IsMatch(text) Then Return result
         Dim offered = tools.Select(Function(t) t("function")?.Value(Of String)("name")).ToList()
         Dim found As New List(Of (Name As String, At As Integer))()
-        For Each c In {("clone_voice", AskClone), ("extend_video", AskExtend), ("generate_video", AskVideo), ("generate_image", AskEditPicture),
+        For Each c In {("clone_voice", AskClone), ("clone_voice", AskSpeak), ("extend_video", AskExtend), ("generate_video", AskVideo), ("generate_image", AskEditPicture),
                        ("generate_image", AskPicture), ("make_song", AskSong)}
-            Dim at = AskAt(c.Item2, text)
+            ' (a "voice clip" is sound, not a video clip)
+            Dim at = AskAt(c.Item2, If(c.Item1 = "generate_video", Regex.Replace(text, "\b(voice|audio|sound)[ -]?clips?\b|(ηχητικό|φωνητικό)\s+κλιπ", "voice", RegexOptions.IgnoreCase), text))
             If at >= 0 AndAlso offered.Contains(c.Item1) Then found.Add((c.Item1, at))
         Next
         ' (a song "by cloning this voice" is one step, not two)
@@ -208,14 +214,15 @@ Public Module ChatAgent
                     {"persona", PersonaArg()}},
                 {"style"}))
         End If
-        If s.EnableAudio AndAlso CanCloneVoice() Then
+        If s.EnableAudio AndAlso CanSpeak() Then
             Dim saved = String.Join(", ", VoiceLibrary.All().Select(Function(v) v.Name))
-            list.Add(Tool("clone_voice", "Speak text in a copied voice: the voice of the recording the user attached (MP3, WAV…) or a saved voice. " &
-                          "Use it when the user asks to clone / copy / use a voice, or to say something in someone's voice.",
+            list.Add(Tool("clone_voice", "Speak text aloud into a voice clip: in the voice of the recording the user attached (MP3, WAV…), in a saved voice, " &
+                          "or — with no recording and no voice named — in a new AI voice (no sample needed). " &
+                          "Use it when the user asks to clone / copy / use a voice, to say something in someone's voice, or to say / read something aloud in a voice.",
                 New JObject From {
                     {"text", New JObject From {{"type", "string"}, {"description", "The exact words to speak, in the user's language, as the user wrote them"}}},
                     {"voice_name", New JObject From {{"type", "string"}, {"description", "A saved voice to use when no recording is attached" & If(saved <> "", " (saved voices: " & saved & ")", "")}}},
-                    {"save_as", New JObject From {{"type", "string"}, {"description", "Name to save the attached voice under, only if the user gave one"}}}},
+                    {"save_as", New JObject From {{"type", "string"}, {"description", "Name to save the voice under (the attached one, or the new one made), only if the user gave one"}}}},
                 {"text"}))
         End If
         If s.EnableImages Then
@@ -1380,6 +1387,11 @@ Public Module ChatAgent
     End Function
 
     ''' <summary>A voice model that can copy a voice is installed.</summary>
+    ''' <summary>A downloaded voice model of any kind (speaking needs no sample).</summary>
+    Public Function CanSpeak() As Boolean
+        Return AudioStudio.Models().Any(Function(m) Not m.IsMusic AndAlso AudioStudio.IsInstalled(m))
+    End Function
+
     Public Function CanCloneVoice() As Boolean
         Return AudioStudio.Models().Any(Function(m) Not m.IsMusic AndAlso m.Clone AndAlso AudioStudio.IsInstalled(m))
     End Function
@@ -1583,6 +1595,35 @@ Public Module ChatAgent
     ''' 15-second sample, its words are written down when the model works better with them, and it is kept in
     ''' the voice library ("saveAs", or "Last chat voice"), so later messages can use it by name.
     ''' </summary>
+    ''' <summary>
+    ''' 🗣 The words in a new AI voice — no recording needed (Fish Audio S2 Pro and the other voice models make one up). The
+    ''' voice is kept as "Last new voice" (or the name asked for) so later messages can use it again.
+    ''' </summary>
+    Private Async Function SpeakNewVoiceAsync(words As String, saveAs As String, status As Action(Of String), ct As CancellationToken) As Task(Of String)
+        Dim vprof = ProfileLibrary.ForChatAudio("voice")
+        Dim m = AudioStudio.Models().Where(Function(x) Not x.IsMusic AndAlso AudioStudio.IsInstalled(x)).
+                    OrderBy(Function(x) If(vprof IsNot Nothing AndAlso x.Id = vprof.Model, 0, If(x.Id = AppCore.Settings.ReadAloudModel, 1, If(x.Id = "s2-pro", 2, 3)))).FirstOrDefault()
+        If m Is Nothing Then Return Localizer.T("(No voice model is downloaded yet — get Fish Audio S2 Pro, Qwen3-TTS or another one in ⬇ Get models → Voice.)")
+        Dim made = Await VideoMaker.SpeakNewAsync(words, m, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
+        Dim name = If(String.IsNullOrWhiteSpace(saveAs), Localizer.T("Last new voice"), saveAs.Trim())
+        Try
+            If m.Clone AndAlso made.Sample IsNot Nothing Then VoiceLibrary.Add(name, made.Sample, made.SampleText, made.Language)
+        Catch
+            ' (the clip is made; only keeping its voice failed)
+        Finally
+            Try : If made.Sample IsNot Nothing Then File.Delete(made.Sample)
+            Catch : End Try
+        End Try
+        MediaStudio.SaveInfo(made.Wav, "voice", m.Name & " · " & Localizer.T("new voice"), words, Nothing)
+        Dim note = $"_{Localizer.T("Voice")}: {Localizer.T("a new voice")} · {m.Name}_"
+        If m.Clone Then
+            note &= "  " & If(String.IsNullOrWhiteSpace(saveAs),
+                              String.Format(Localizer.T("(kept as ""{0}"" — say ""with the voice {0}: …"" to use it again, or ask for a new one and add ""save the voice as Anna"" to name it)"), name),
+                              String.Format(Localizer.T("(saved — say ""with {0}'s voice"" next time)"), name))
+        End If
+        Return $"[🗣 {EscapeAlt(words)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(made.Wav))})" & ExportLink(made.Wav) & vbCrLf & vbCrLf & note
+    End Function
+
     Public Async Function CloneVoiceAsync(words As String, recording As String, voiceName As String, saveAs As String,
                                           status As Action(Of String), ct As CancellationToken) As Task(Of String)
         ' 🗣 the chat's voice profile: its model, and its saved voice when no recording is attached
@@ -1592,8 +1633,17 @@ Public Module ChatAgent
             If String.IsNullOrEmpty(recording) AndAlso String.IsNullOrWhiteSpace(voiceName) AndAlso String.IsNullOrWhiteSpace(saveAs) Then voiceName = vprof.Voice
             If String.IsNullOrWhiteSpace(words) Then words = vprof.DefaultPrompt
         End If
-        If m Is Nothing Then Return Localizer.T("(No voice model that can copy a voice is downloaded yet — get Qwen3-TTS, Chatterbox or VoxCPM2 in ⬇ Get models → Voice.)")
         If String.IsNullOrWhiteSpace(words) Then Return Localizer.T("(Tell me what the voice should say, e.g. clone this voice and say: Good morning!)")
+        ' 🗣 no recording and no voice named: a new AI voice, the same from the first word to the last
+        ' (a voice named that is not saved — "in a male voice" read as a name — is a new voice too, and the answer says so)
+        Dim unknown = Not String.IsNullOrWhiteSpace(voiceName) AndAlso VoiceLibrary.Find(voiceName) Is Nothing
+        If String.IsNullOrEmpty(recording) AndAlso (String.IsNullOrWhiteSpace(voiceName) OrElse unknown) AndAlso
+           (String.IsNullOrWhiteSpace(saveAs) OrElse VoiceLibrary.Find(saveAs) Is Nothing) Then
+            Dim spoken = Await SpeakNewVoiceAsync(words, saveAs, status, ct)
+            If unknown Then spoken &= vbCrLf & vbCrLf & "_" & String.Format(Localizer.T("(There is no saved voice called ""{0}"", so a new voice was made. To copy a voice, attach a recording of it.)"), voiceName.Trim()) & "_"
+            Return spoken
+        End If
+        If m Is Nothing Then Return Localizer.T("(No voice model that can copy a voice is downloaded yet — get Qwen3-TTS, Chatterbox or VoxCPM2 in ⬇ Get models → Voice.)")
 
         Dim prepared = Await PrepareVoiceAsync(m, recording, voiceName, saveAs, words, status, ct)
         If prepared.Problem IsNot Nothing Then Return prepared.Problem

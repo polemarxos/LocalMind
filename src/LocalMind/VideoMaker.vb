@@ -153,6 +153,41 @@ Public Module VideoMaker
                   ThenBy(Function(m) If(m.Id = AppCore.Settings.ReadAloudModel, 0, 1)).FirstOrDefault()
     End Function
 
+    ''' <summary>
+    ''' 🗣 Speaks the words in a new AI voice (no sample): the first sentence is made with a seed of its own, and every
+    ''' sentence after it copies that first sentence's voice (models that copy voices), so the voice stays the same from
+    ''' the first word to the last. Returns the WAV in the outputs folder and the first sentence (to keep the voice).
+    ''' </summary>
+    Public Async Function SpeakNewAsync(words As String, m As AudioModel, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of (Wav As String, Sample As String, SampleText As String, Language As String))
+        Dim clean = Voice.CleanForSpeech(words)
+        Dim lang = If(Voice.IsGreek(clean), "el", "en")
+        Dim pieces = Voice.Chunks(clean)
+        If pieces.Count = 0 Then pieces.Add(clean)
+        Dim seed = Random.Shared.Next(1, Integer.MaxValue)
+        Dim wavs As New List(Of String)
+        Dim sample As String = Nothing
+        Try
+            For i = 0 To pieces.Count - 1
+                Dim k = i
+                wavs.Add(Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
+                    .Model = m, .Text = pieces(i), .Language = lang, .Seed = seed,
+                    .SpeakerFile = If(i > 0 AndAlso m.Clone, sample, Nothing), .SpeakerText = If(i > 0 AndAlso m.Clone AndAlso m.Transcript, pieces(0), Nothing)},
+                    Sub(p, t) progress?.Invoke(CInt((k * 100 + p) / pieces.Count), Localizer.T("🗣 Speaking the words") & " — " & Localizer.T(t)), ct))
+                If i = 0 Then
+                    sample = Path.Combine(Path.GetTempPath(), $"localmind-newvoice-{Guid.NewGuid():N}.wav")
+                    File.Copy(wavs(0), sample, True)
+                End If
+            Next
+            Dim out = NewOutput("voice.wav")
+            Voice.JoinWavs(wavs, out)
+            Return (out, sample, pieces(0), lang)
+        Finally
+            For Each w In wavs
+                Try : File.Delete(w) : Catch : End Try
+            Next
+        End Try
+    End Function
+
     ''' <summary>Speaks the words (with a saved voice if given) into one WAV in the outputs folder.</summary>
     Public Async Function SpeakAsync(words As String, voiceName As String, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
         Dim saved = If(String.IsNullOrEmpty(voiceName), Nothing, VoiceLibrary.Find(voiceName))
