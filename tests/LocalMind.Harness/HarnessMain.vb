@@ -707,7 +707,7 @@ Module HarnessMain
             Dim wParts = Voice.SplitByCues("[woman] [sad] I lost him. [whisper] He is gone.")
             Check(Voice.VoiceCueIn("[woman] [sad] I lost him.") = "woman" AndAlso wParts.Count = 2 AndAlso wParts(0).Style = "sad" AndAlso wParts(1).Style = "whisper" AndAlso
                   Not Voice.HasMidCues("[woman] [sad] Just one tone.") AndAlso Voice.ForVox("[old man] Hello.") = "(old man)Hello." AndAlso
-                  VideoMaker.VoiceDescription("woman") = "woman, a clear, natural voice, calm and steady",
+                  VideoMaker.VoiceDescription("woman") = "woman, a clear, natural voice, calm and steady, normal speaking volume",
                   "voice: [woman] picks the voice of the new voice, not the tone of a part")
             Check(ChatAgent.SpeakerAsked("say in a woman's voice: good morning") = "woman" AndAlso ChatAgent.SpeakerAsked("read this aloud in an old man's voice: hello") = "old man" AndAlso
                   ChatAgent.SpeakerAsked("say it in a deep male voice: you shall not pass") = "deep male voice" AndAlso ChatAgent.SpeakerAsked("a little girl says: hi") = "little girl" AndAlso
@@ -854,6 +854,13 @@ Module HarnessMain
                 Dim vc = ff(MusicVideo.VoiceSliceArgs(vw, 2.5, 7.0, vs))
                 Check(Math.Abs(dur(vw) - 10.0) < 0.05 AndAlso vc = 0 AndAlso Math.Abs(dur(vs) - 7.0) < 0.05,
                       "voice: written as a WAV, a scene's 7 s cut out at 32 kHz", $"{dur(vw):0.00} s, slice {dur(vs):0.00} s")
+                ' a quiet voice clip brought to normal speech loudness
+                Dim quiet = Path.Combine(mvDir, "quiet.wav"), loud = Path.Combine(mvDir, "loud.wav")
+                Dim qt(48000 * 6 - 1) As Single
+                For k = 0 To qt.Length - 1 : qt(k) = CSng(0.01 * Math.Sin(2 * Math.PI * 220 * k / 48000.0) * (1 + Math.Sin(k / 9000.0))) : Next
+                VocalSplitter.WriteWav(quiet, qt, qt, 48000)
+                Dim lc = ff(VideoMaker.LoudnessArgs(quiet, loud))
+                Check(lc = 0 AndAlso File.Exists(loud) AndAlso Math.Abs(dur(loud) - 6.0) < 0.1, "voice: a quiet clip evened out to speech loudness", $"{dur(loud):0.00} s")
                 Dim raw = Path.Combine(mvDir, "song.raw")
                 ff(MusicVideo.PcmArgs(song, raw))
                 Check(Math.Abs(MusicVideo.ReadPcm(raw).Length / 11025.0 - 20) < 0.1, "music video: the song read as samples for the beat")

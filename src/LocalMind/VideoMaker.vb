@@ -155,7 +155,29 @@ Public Module VideoMaker
 
     ''' <summary>The description a new voice is made from: who speaks ([woman], [old man]…) if asked, always clear and calm.</summary>
     Public Function VoiceDescription(who As String) As String
-        Return If(String.IsNullOrWhiteSpace(who), "A clear, natural storyteller voice", who.Trim() & ", a clear, natural voice") & ", calm and steady"
+        Return If(String.IsNullOrWhiteSpace(who), "A clear, natural storyteller voice", who.Trim() & ", a clear, natural voice") & ", calm and steady, normal speaking volume"
+    End Function
+
+    ''' <summary>
+    ''' Brings a voice clip to normal speech loudness (−16 LUFS, peaks under −1.5 dB): the voice models answer quietly,
+    ''' around −30 to −40 LUFS. Whispers stay quieter than the rest — the whole clip is raised, not each part.
+    ''' </summary>
+    Public Async Function EvenLoudnessAsync(wav As String, ct As CancellationToken) As Task
+        Dim tmp = Path.Combine(Path.GetDirectoryName(wav), Path.GetFileNameWithoutExtension(wav) & ".loud.wav")
+        Try
+            Await VideoTools.FfmpegAsync(LoudnessArgs(wav, tmp), ct)
+            If File.Exists(tmp) AndAlso New FileInfo(tmp).Length > 1000 Then File.Move(tmp, wav, True)
+        Catch ex As OperationCanceledException When ct.IsCancellationRequested
+            Throw
+        Catch
+            ' (the clip is fine as it is, only quieter)
+        Finally
+            Try : File.Delete(tmp) : Catch : End Try
+        End Try
+    End Function
+
+    Public Function LoudnessArgs(input As String, output As String) As String
+        Return $"-hide_banner -loglevel error -y -i ""{input}"" -af ""loudnorm=I=-16:TP=-1.5:LRA=11"" -ar 48000 -c:a pcm_s16le ""{output}"""
     End Function
 
     ''' <summary>The voice model that keeps one voice while the [cues] change its tone (VoxCPM2: a copied voice plus a style description), if downloaded.</summary>
@@ -189,8 +211,10 @@ Public Module VideoMaker
                 sample = saved.FullPath
                 sampleText = saved.Words
             Else
-                sampleText = Voice.WithoutCues(parts(0).Text)
-                If sampleText.Length > 200 Then sampleText = sampleText.Substring(0, 200)
+                ' (a neutral sentence: the first part's own words — "lost everyone he loved" — made the voice sad and soft,
+                '  and every part copied that)
+                sampleText = If(Voice.IsGreek(clean), "Γεια σας. Αυτή είναι η κανονική μου φωνή, καθαρή και σταθερή, σε ήρεμο, φυσικό ρυθμό.",
+                                "Hello. This is my normal speaking voice, clear and steady, at an even, natural pace.")
                 Dim refWav = Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
                     .Model = m, .Text = "(" & VoiceDescription(Voice.VoiceCueIn(clean)) & ")" & sampleText, .Seed = seed},
                     Sub(p, t) progress?.Invoke(0, Localizer.T("🗣 Making the voice") & " — " & Localizer.T(t)), ct)
@@ -222,6 +246,7 @@ Public Module VideoMaker
             Next
             Dim out = NewOutput("voice.wav")
             Voice.JoinWavs(made, out)
+            Await EvenLoudnessAsync(out, ct)
             Dim keep As String = Nothing
             If saved Is Nothing Then
                 keep = Path.Combine(Path.GetTempPath(), $"localmind-newvoice-{Guid.NewGuid():N}.wav")
@@ -265,6 +290,7 @@ Public Module VideoMaker
             Next
             Dim out = NewOutput("voice.wav")
             Voice.JoinWavs(wavs, out)
+            Await EvenLoudnessAsync(out, ct)
             Return (out, sample, Voice.WithoutCues(pieces(0)), lang, m.Name)
         Finally
             For Each w In wavs

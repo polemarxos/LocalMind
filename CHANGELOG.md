@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.37.3
+
+### Fixed
+- **One voice, many tones came out quiet and breathy.** The shared voice was made from the first part's own words,
+  so a sad opening made it sad and soft, and every part copied that. It is now made from a neutral sentence at normal
+  volume, so the voice stays clear and steady and each part's tone comes only from its [cue].
+- **Voice clips were very quiet** (about −40 LUFS). New voices and one-voice-many-tones clips are now brought to normal
+  speech loudness (−16 LUFS); quiet parts like whispers stay quieter than the rest.
+
 ## 2.37.2
 
 ### Fixed
