@@ -3,7 +3,7 @@ Imports System.Threading
 Imports System.Windows.Forms
 Imports Newtonsoft.Json
 
-' 🎵 Music mode and 🗣 Voice mode, next to 🖼 Picture mode: the message goes straight to the music or voice model,
+' 🎵 Music mode and 🔊 Voice mode, next to 🖼 Picture mode: the message goes straight to the music or voice model,
 ' with no chat model in between (nothing rewritten, nothing to wait for, and the chat model never has to load).
 '   🎵 the first line is the style, the lines after it the lyrics (none = instrumental); a recording attached sings them.
 '   🗣 the message is spoken exactly as written, [cues] included; "@Name" first uses a saved voice, a recording attached
@@ -15,7 +15,7 @@ Partial Class MainForm
 
     Private Sub BuildAudioModeUi()
         _btnMusic = New ToolStripButton("🎵 Music mode") With {.CheckOnClick = True}
-        _btnVoice = New ToolStripButton("🗣 Voice mode") With {.CheckOnClick = True}
+        _btnVoice = New ToolStripButton("🔊 Voice mode") With {.CheckOnClick = True}
         AddHandler _btnMusic.CheckedChanged, Sub() ModeChanged(_btnMusic)
         AddHandler _btnVoice.CheckedChanged, Sub() ModeChanged(_btnVoice)
         AddHandler _btnImage.CheckedChanged, Sub() ModeChanged(_btnImage)

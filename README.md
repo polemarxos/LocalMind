@@ -41,7 +41,7 @@ VoxCPM2 is downloaded, each part gets its own tone while the voice stays the sam
 cue sets the tone for the whole text.
 Type `[` in the chat box for a list of cues: who speaks (`[woman]`, `[old man]`…), tones (`[whisper]`, `[sad]`…) and
 breaks (`[pause]`). A voice cue at the start, or "say in a woman's voice: …", chooses who speaks.
-**🎵 Music mode / 🗣 Voice mode** (next to 🖼 Picture mode) send the message straight to the music or voice model,
+**🎵 Music mode / 🔊 Voice mode** (next to 🖼 Picture mode) send the message straight to the music or voice model,
 without the chat model: for music the first line is the style and the rest the lyrics; for voice the text is spoken
 exactly as written.
 

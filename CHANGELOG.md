@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.37.1
+
+### Fixed
+- **Voice mode had the same microphone icon as the talk buttons.** It now has a speaker icon 🔊.
+
 ## 2.37.0
 
 ### Added

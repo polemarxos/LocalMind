@@ -1698,7 +1698,7 @@
 "a sigh": "αναστεναγμός",
 "a breath in": "εισπνοή",
 "🎵 Music mode": "🎵 Λειτουργία μουσικής",
-"🗣 Voice mode": "🗣 Λειτουργία φωνής",
+"🔊 Voice mode": "🔊 Λειτουργία φωνής",
 "Your next messages go straight to the music model: first line = style, the rest = lyrics": "Τα επόμενα μηνύματα πηγαίνουν κατευθείαν στο μοντέλο μουσικής: πρώτη γραμμή = στυλ, οι υπόλοιπες = στίχοι",
 "Your next messages are spoken exactly as written (type [ for cues, @ for a saved voice)": "Τα επόμενα μηνύματα εκφωνούνται ακριβώς όπως γράφτηκαν (γράψε [ για ενδείξεις, @ για αποθηκευμένη φωνή)",
 "No music model is downloaded yet. Open the Model Manager to get one?": "Δεν έχει κατέβει ακόμη μοντέλο μουσικής. Να ανοίξει η Διαχείριση μοντέλων για να κατεβάσεις ένα;",

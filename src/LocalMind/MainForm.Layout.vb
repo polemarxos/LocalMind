@@ -294,7 +294,7 @@ Partial Class MainForm
             items.Add(_btnMusic)
         End If
         If _btnVoice IsNot Nothing Then
-            _btnVoice.Text = ItemText("🗣 Voice mode")
+            _btnVoice.Text = ItemText("🔊 Voice mode")
             _btnVoice.ToolTipText = Localizer.T("Your next messages are spoken exactly as written (type [ for cues, @ for a saved voice)")
             items.Add(_btnVoice)
         End If
@@ -383,7 +383,7 @@ Partial Class MainForm
         If _btnDocs IsNot Nothing Then _btnDocs.Text = ItemText(If(compact, "📚", "📚 My documents"))
         If _btnImage IsNot Nothing Then _btnImage.Text = ItemText(If(compact, "🖼", "🖼 Picture mode"))
         If _btnMusic IsNot Nothing Then _btnMusic.Text = ItemText(If(compact, "🎵", "🎵 Music mode"))
-        If _btnVoice IsNot Nothing Then _btnVoice.Text = ItemText(If(compact, "🗣", "🗣 Voice mode"))
+        If _btnVoice IsNot Nothing Then _btnVoice.Text = ItemText(If(compact, "🔊", "🔊 Voice mode"))
         If _btnTalk IsNot Nothing Then
             _btnTalk.Text = If(compact, "🎙", Localizer.T("🎙 Talk"))
             _btnTalk.Width = If(compact, 38, 78)
