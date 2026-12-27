@@ -1610,7 +1610,11 @@ Public Module ChatAgent
         Dim m = AudioStudio.Models().Where(Function(x) Not x.IsMusic AndAlso AudioStudio.IsInstalled(x)).
                     OrderBy(Function(x) If(vprof IsNot Nothing AndAlso x.Id = vprof.Model, 0, If(x.Id = AppCore.Settings.ReadAloudModel, 1, If(x.Id = "s2-pro", 2, 3)))).FirstOrDefault()
         If m Is Nothing Then Return Localizer.T("(No voice model is downloaded yet — get Fish Audio S2 Pro, Qwen3-TTS or another one in ⬇ Get models → Voice.)")
-        Dim made = Await VideoMaker.SpeakNewAsync(words, m, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct)
+        ' ([cues] that change the tone in the middle: VoxCPM2 keeps one voice and gives each part its tone)
+        Dim styled = VideoMaker.WantsStyledSpeech(words)
+        Dim made = If(styled, Await VideoMaker.SpeakStyledAsync(words, Nothing, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct),
+                      Await VideoMaker.SpeakNewAsync(words, m, Sub(p, t) status?.Invoke(If(p > 0, $"{t} ({p}%)", t)), ct))
+        If styled Then m = VideoMaker.StyleModel()
         Dim name = If(String.IsNullOrWhiteSpace(saveAs), Localizer.T("Last new voice"), saveAs.Trim())
         Try
             If m.Clone AndAlso made.Sample IsNot Nothing Then VoiceLibrary.Add(name, made.Sample, made.SampleText, made.Language)
@@ -1626,6 +1630,9 @@ Public Module ChatAgent
             note &= "  " & If(String.IsNullOrWhiteSpace(saveAs),
                               String.Format(Localizer.T("(kept as ""{0}"" — say ""with the voice {0}: …"" to use it again, or ask for a new one and add ""save the voice as Anna"" to name it)"), name),
                               String.Format(Localizer.T("(saved — say ""with {0}'s voice"" next time)"), name))
+        End If
+        If Not styled AndAlso Voice.HasMidCues(Voice.CleanForSpeech(words)) AndAlso VideoMaker.StyleModel() Is Nothing AndAlso Not Voice.IsGreek(words) Then
+            note &= vbCrLf & vbCrLf & "_" & Localizer.T("(The [cues] in the middle barely change the tone with this model. Get VoxCPM2 in ⬇ Get models → Voice, and each [cue] will change the tone while the voice stays the same.)") & "_"
         End If
         Return $"[🗣 {EscapeAlt(words)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(made.Wav))})" & ExportLink(made.Wav) & vbCrLf & vbCrLf & note
     End Function

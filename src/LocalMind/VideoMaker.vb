@@ -153,12 +153,92 @@ Public Module VideoMaker
                   ThenBy(Function(m) If(m.Id = AppCore.Settings.ReadAloudModel, 0, 1)).FirstOrDefault()
     End Function
 
+    ''' <summary>The voice model that keeps one voice while the [cues] change its tone (VoxCPM2: a copied voice plus a style description), if downloaded.</summary>
+    Public Function StyleModel() As AudioModel
+        Return AudioStudio.Models().FirstOrDefault(Function(x) x.Id = "voxcpm2" AndAlso AudioStudio.IsInstalled(x))
+    End Function
+
+    ''' <summary>Should this text be spoken part by part in one voice with changing tones: [cues] in the middle, VoxCPM2 downloaded, not Greek.</summary>
+    Public Function WantsStyledSpeech(words As String) As Boolean
+        Dim clean = Voice.CleanForSpeech(words)
+        Return StyleModel() IsNot Nothing AndAlso Not Voice.IsGreek(clean) AndAlso Voice.HasMidCues(clean)
+    End Function
+
+    ''' <summary>
+    ''' 🎭 A text whose [cues] change the tone in the middle, in ONE voice: the voice is the saved one, or a calm new one
+    ''' made first; every part is then made with VoxCPM2 copying that voice, its cues given as the style ("(sad, slow
+    ''' storyteller voice)…"), and the parts are joined with the [pause]s as silence. (Fish S2 Pro follows only the
+    ''' first cue of a text, and a copied voice there overrides the cues.)
+    ''' </summary>
+    Public Async Function SpeakStyledAsync(words As String, saved As SavedVoice, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of (Wav As String, Sample As String, SampleText As String, Language As String, ModelName As String))
+        Dim m = StyleModel()
+        If m Is Nothing Then Throw New Exception(Localizer.T("Download VoxCPM2 first (⬇ Get models → Voice)."))
+        Dim clean = Voice.CleanForSpeech(words)
+        Dim parts = Voice.SplitByCues(clean)
+        Dim seed = Random.Shared.Next(1, Integer.MaxValue)
+        Dim made As New List(Of String)
+        Dim sample As String = Nothing, sampleText As String = Nothing
+        Try
+            ' the one voice: the saved one, else a calm, clear new voice from the first words
+            If saved IsNot Nothing Then
+                sample = saved.FullPath
+                sampleText = saved.Words
+            Else
+                sampleText = Voice.WithoutCues(parts(0).Text)
+                If sampleText.Length > 200 Then sampleText = sampleText.Substring(0, 200)
+                Dim refWav = Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
+                    .Model = m, .Text = "(A clear, natural storyteller voice, calm and steady)" & sampleText, .Seed = seed},
+                    Sub(p, t) progress?.Invoke(0, Localizer.T("🗣 Making the voice") & " — " & Localizer.T(t)), ct)
+                sample = Path.Combine(Path.GetTempPath(), $"localmind-stylevoice-{Guid.NewGuid():N}.wav")
+                File.Move(refWav, sample, True)
+            End If
+            ' each part in that voice, with its own tone
+            Dim pieces As New List(Of (Style As String, Text As String, Pause As Double))
+            For Each part In parts
+                Dim first = True
+                For Each c In Voice.Chunks(part.Text)
+                    pieces.Add((part.Style, c, If(first, part.PauseBefore, 0)))
+                    first = False
+                Next
+            Next
+            For i = 0 To pieces.Count - 1
+                Dim k = i
+                Dim pc = pieces(i)
+                Dim wav = Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
+                    .Model = m, .Text = If(pc.Style.Length > 0, "(" & pc.Style & ")", "") & pc.Text, .Seed = seed, .SpeakerFile = sample},
+                    Sub(p, t) progress?.Invoke(CInt((k * 100 + p) / pieces.Count), String.Format(Localizer.T("🎭 Speaking part {0} of {1}"), k + 1, pieces.Count) &
+                                                   If(pc.Style.Length > 0, $" ({pc.Style})", "")), ct)
+                If made.Count > 0 OrElse pc.Pause > 0 Then
+                    Dim gap = Path.Combine(Path.GetTempPath(), $"localmind-gap-{Guid.NewGuid():N}.wav")
+                    Voice.WriteSilenceLike(wav, Math.Max(0.12, pc.Pause), gap)
+                    made.Add(gap)
+                End If
+                made.Add(wav)
+            Next
+            Dim out = NewOutput("voice.wav")
+            Voice.JoinWavs(made, out)
+            Dim keep As String = Nothing
+            If saved Is Nothing Then
+                keep = Path.Combine(Path.GetTempPath(), $"localmind-newvoice-{Guid.NewGuid():N}.wav")
+                File.Copy(sample, keep, True)
+            End If
+            Return (out, keep, sampleText, "en", m.Name)
+        Finally
+            For Each w In made
+                Try : File.Delete(w) : Catch : End Try
+            Next
+            If saved Is Nothing AndAlso sample IsNot Nothing Then
+                Try : File.Delete(sample) : Catch : End Try
+            End If
+        End Try
+    End Function
+
     ''' <summary>
     ''' 🗣 Speaks the words in a new AI voice (no sample): the first sentence is made with a seed of its own, and every
     ''' sentence after it copies that first sentence's voice (models that copy voices), so the voice stays the same from
     ''' the first word to the last. Returns the WAV in the outputs folder and the first sentence (to keep the voice).
     ''' </summary>
-    Public Async Function SpeakNewAsync(words As String, m As AudioModel, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of (Wav As String, Sample As String, SampleText As String, Language As String))
+    Public Async Function SpeakNewAsync(words As String, m As AudioModel, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of (Wav As String, Sample As String, SampleText As String, Language As String, ModelName As String))
         Dim clean = Voice.CleanForSpeech(words)
         Dim lang = If(Voice.IsGreek(clean), "el", "en")
         Dim pieces = Voice.Chunks(clean, Voice.PieceSize(m))
@@ -180,7 +260,7 @@ Public Module VideoMaker
             Next
             Dim out = NewOutput("voice.wav")
             Voice.JoinWavs(wavs, out)
-            Return (out, sample, Voice.WithoutCues(pieces(0)), lang)
+            Return (out, sample, Voice.WithoutCues(pieces(0)), lang, m.Name)
         Finally
             For Each w In wavs
                 Try : File.Delete(w) : Catch : End Try
@@ -191,6 +271,8 @@ Public Module VideoMaker
     ''' <summary>Speaks the words (with a saved voice if given) into one WAV in the outputs folder.</summary>
     Public Async Function SpeakAsync(words As String, voiceName As String, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of String)
         Dim saved = If(String.IsNullOrEmpty(voiceName), Nothing, VoiceLibrary.Find(voiceName))
+        ' ([cues] that change the tone in the middle: one voice, a tone per part)
+        If saved IsNot Nothing AndAlso WantsStyledSpeech(words) Then Return (Await SpeakStyledAsync(words, saved, progress, ct)).Wav
         Dim m = SpeechModel(saved IsNot Nothing)
         If m Is Nothing Then Throw New Exception(Localizer.T("Download a voice model first (🎵 Music & voice)."))
         Dim clean = Voice.CleanForSpeech(words)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.0
+
+### Added
+- **🎭 One voice, many tones.** A text whose [cues] change the tone in the middle ("[sad] … [whisper] … [deep,
+  firm voice] …") is now spoken part by part in ONE voice with VoxCPM2: a calm new voice is made first (or your
+  saved voice is used), every part copies it with its cues as the style, and [pause] becomes a short silence.
+  Fish S2 Pro follows only the first cue of a text, and a copied voice there cancels the cues, so it could not do
+  both. Needs VoxCPM2 (⬇ Get models → Voice); without it the text is read by S2 Pro as before, with a tip. Greek
+  text stays on the voice models that speak Greek.
+
+
 ## 2.33.2
 
 ### Changed

@@ -545,6 +545,88 @@ Public Module Voice
     End Function
 
     ''' <summary>Joins PCM WAV files of the same format into one.</summary>
+    ''' <summary>A part of a text with [cues]: its style (the cues joined, e.g. "sad, slow storyteller voice"), its words, and the pause before it.</summary>
+    Public NotInheritable Class CuePart
+        Public Property Style As String = ""
+        Public Property Text As String = ""
+        Public Property PauseBefore As Double
+    End Class
+
+    ''' <summary>
+    ''' Splits a text at its [cues]: each change of cues starts a new part with that style; [pause] / [short pause] /
+    ''' [long pause] become silence before the part (and keep the style before them).
+    ''' </summary>
+    Public Function SplitByCues(text As String) As List(Of CuePart)
+        Dim parts As New List(Of CuePart)
+        Dim cur As New CuePart()
+        Dim pendingStyles As New List(Of String)
+        Dim pendingPause = 0.0
+        Dim pos = 0
+        Dim flushText = Sub(t As String)
+                            If String.IsNullOrWhiteSpace(t) Then Return
+                            Dim style = If(pendingStyles.Count > 0, String.Join(", ", pendingStyles), cur.Style)
+                            ' (the same cue again with no pause: the same part goes on)
+                            If pendingPause = 0 AndAlso style.Equals(cur.Style, StringComparison.OrdinalIgnoreCase) Then pendingStyles.Clear()
+                            If pendingStyles.Count > 0 OrElse pendingPause > 0 Then
+                                If cur.Text.Trim().Length > 0 Then parts.Add(cur)
+                                cur = New CuePart With {.Style = style, .PauseBefore = pendingPause}
+                                pendingStyles.Clear()
+                                pendingPause = 0
+                            End If
+                            cur.Text = (cur.Text & " " & t.Trim()).Trim()
+                        End Sub
+        For Each m As Match In Regex.Matches(If(text, ""), "\[([^\[\]]+)\]")
+            flushText(text.Substring(pos, m.Index - pos))
+            Dim cue = m.Groups(1).Value.Trim()
+            Dim low = cue.ToLowerInvariant()
+            If low = "pause" Then
+                pendingPause += 0.7
+            ElseIf low = "short pause" Then
+                pendingPause += 0.35
+            ElseIf low = "long pause" Then
+                pendingPause += 1.4
+            ElseIf cue.Length > 0 Then
+                pendingStyles.Add(cue)
+            End If
+            pos = m.Index + m.Length
+        Next
+        flushText(If(text, "").Substring(Math.Min(pos, If(text, "").Length)))
+        If cur.Text.Trim().Length > 0 Then parts.Add(cur)
+        Return parts
+    End Function
+
+    ''' <summary>Does the tone change inside the text (more than one style of [cues])? One cue at the start does not count.</summary>
+    Public Function HasMidCues(text As String) As Boolean
+        Return SplitByCues(text).Select(Function(p) p.Style.ToLowerInvariant()).Distinct().Count() > 1
+    End Function
+
+    ''' <summary>A WAV of silence in the same format as <paramref name="likeWav"/>.</summary>
+    Public Sub WriteSilenceLike(likeWav As String, seconds As Double, output As String)
+        Dim b = IO.File.ReadAllBytes(likeWav)
+        Dim i = 12, rate = 0, align = 0
+        Dim header As Byte() = Nothing
+        While i + 8 <= b.Length
+            Dim id = Encoding.ASCII.GetString(b, i, 4)
+            Dim size = BitConverter.ToInt32(b, i + 4)
+            If id = "fmt " Then
+                rate = BitConverter.ToInt32(b, i + 12)
+                align = BitConverter.ToInt16(b, i + 20)
+            ElseIf id = "data" Then
+                header = b.Take(i + 8).ToArray()
+                Exit While
+            End If
+            i += 8 + size + (size And 1)
+        End While
+        If header Is Nothing OrElse rate <= 0 OrElse align <= 0 Then Throw New Exception("Not a WAV file.")
+        Dim n = CInt(Math.Round(seconds * rate)) * align
+        Array.Copy(BitConverter.GetBytes(header.Length - 8 + n), 0, header, 4, 4)
+        Array.Copy(BitConverter.GetBytes(n), 0, header, header.Length - 4, 4)
+        Using o = IO.File.Create(output)
+            o.Write(header, 0, header.Length)
+            o.Write(New Byte(n - 1) {}, 0, n)
+        End Using
+    End Sub
+
     Public Sub JoinWavs(files As Collections.Generic.List(Of String), output As String)
         Dim header As Byte() = Nothing
         Using ms As New MemoryStream()

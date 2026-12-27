@@ -671,6 +671,14 @@ Module HarnessMain
             Dim talePieces = Voice.Chunks(SpeechText.Plain(tale), Voice.PieceSize(s2))
             Check(s2 IsNot Nothing AndAlso talePieces.Count = 1 AndAlso talePieces(0).Contains("[whisper] I only call them") AndAlso Voice.Chunks(tale).Count > 3,
                   "voice: S2 Pro reads a whole story with its [cues] in one go (others in short pieces)", $"{talePieces.Count} piece(s)")
+            Dim taleParts = Voice.SplitByCues(SpeechText.Plain(tale))
+            Check(taleParts.Count = 9 AndAlso taleParts(0).Style = "sad, slow storyteller voice" AndAlso taleParts(0).PauseBefore = 0 AndAlso
+                  taleParts(1).Style = "low voice" AndAlso Math.Abs(taleParts(1).PauseBefore - 0.7) < 0.01 AndAlso taleParts(1).Text.EndsWith("from their graves every night.") AndAlso
+                  taleParts(3).Style = "soft, sad voice" AndAlso taleParts(4).Style = "whisper" AndAlso taleParts(4).PauseBefore = 0 AndAlso
+                  taleParts(4).Text.StartsWith("I only call them") AndAlso taleParts(7).Style = "sad" AndAlso taleParts(8).Style = "deep, firm voice" AndAlso Voice.HasMidCues(tale) AndAlso
+                  Not Voice.HasMidCues("[whisper] Only one cue, at the start. Still one tone.") AndAlso Not Voice.HasMidCues("No cues at all."),
+                  "voice: a story split at its [cues] — a tone per part, [pause] as silence, a repeated cue goes on",
+                  String.Join(" | ", taleParts.Select(Function(x) $"{x.Style}/{x.PauseBefore}")))
             Check(Voice.WithoutCues("[pause] [low voice] He died before he could say its last word.") = "He died before he could say its last word.",
                   "voice: a voice sample's words without the [cues]")
             ' 🎤 lip sync

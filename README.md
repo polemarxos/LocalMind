@@ -35,7 +35,9 @@ and turn a picture into a video. Longer videos are made by extending and merging
 recording. A song can be sung in a cloned voice. Songs export to MP3 or MP4.
 No recording is needed for plain speech: "say this: Good morning" (or "πες αυτό: Καλημέρα") makes up a
 voice and keeps it the same from the first word to the last, and you can save it by name to use again.
-With Fish S2 Pro, cues in brackets such as `[whisper]`, `[sad]` or `[pause]` change the tone where they stand.
+Cues in brackets such as `[whisper]`, `[sad]` or `[pause]` set the tone. When they change in the middle of a text and
+VoxCPM2 is downloaded, each part gets its own tone while the voice stays the same; with Fish S2 Pro alone, the first
+cue sets the tone for the whole text.
 
 **From the chat.** You can ask for something like "make a picture of a lighthouse, then a video from it". The
 AI runs each step and unloads the chat model in between so the GPU has room. Every result shows up in the chat as
