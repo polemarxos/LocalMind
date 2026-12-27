@@ -352,9 +352,11 @@ Public Module AudioStudio
                 a.Append($"--tts-speaker-file {Q(req.SpeakerFile)} ")
                 If m.Transcript AndAlso Not String.IsNullOrWhiteSpace(req.SpeakerText) Then a.Append($"--tts-speaker-text {Q(req.SpeakerText.Trim())} ")
             End If
-            If m.Id = "s2-pro" Then a.Append("-n 2000 ")
+            ' (S2 Pro takes long texts in one go: room for about 2.5 frames — 0.11 s — per letter, and the context to hold them)
+            Dim frames = If(m.Id = "s2-pro", Math.Max(2000, CInt(If(req.Text, "").Length * 2.5)), 0)
+            If frames > 0 Then a.Append($"-n {frames} ")
             ' Speech needs a few thousand positions; the default (the model's 128K) would reserve many GB for nothing.
-            a.Append("-c 8192 ")
+            a.Append($"-c {Math.Max(8192, frames * 2 + 2048)} ")
         End If
         If req.Seed >= 0 Then a.Append($"--seed {req.Seed} ")
         Dim hw = HardwareInfo.Current()

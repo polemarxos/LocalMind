@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.33.1
+
+### Fixed
+- **Fish S2 Pro kept one tone and ignored the [cues].** A story with [sad], [whisper], [low voice]… was made in short
+  pieces, and every piece after the first copied the first piece's voice — its mood included. S2 Pro now makes the
+  whole text in one go (up to about 1,400 letters), so each cue changes the tone where it stands and the voice stays
+  the same. Longer texts are still split, and the voice they copy no longer carries the cues as spoken words.
+
+
 ## 2.33.0
 
 ### Added

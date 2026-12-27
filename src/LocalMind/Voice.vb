@@ -365,13 +365,26 @@ Public Module Voice
         Return letters > 0 AndAlso Regex.Matches(t, "[Ͱ-Ͽἀ-῿]").Count > letters * 0.3
     End Function
 
+    ''' <summary>
+    ''' How much text one run of the model makes: Fish S2 Pro takes long texts in one go (its [cues] — [whisper], [sad] —
+    ''' then change the tone where they stand, and the voice stays one); the others get ~240 characters at a time.
+    ''' </summary>
+    Public Function PieceSize(m As AudioModel) As Integer
+        Return If(m IsNot Nothing AndAlso m.Id = "s2-pro", 1400, 240)
+    End Function
+
+    ''' <summary>Words without their [cues] (for the words of a voice sample: the cues are not spoken).</summary>
+    Public Function WithoutCues(text As String) As String
+        Return Regex.Replace(Regex.Replace(If(text, ""), "\[[^\[\]]*\]", " "), "\s{2,}", " ").Trim()
+    End Function
+
     ''' <summary>Splits text into sentence groups of up to ~240 characters (short pieces start playing sooner).</summary>
-    Public Function Chunks(text As String) As List(Of String)
+    Public Function Chunks(text As String, Optional maxChars As Integer = 240) As List(Of String)
         Dim parts = Regex.Split(text, "(?<=[.!?;·…])\s+")
         Dim list As New Collections.Generic.List(Of String)
         Dim cur As New StringBuilder()
         For Each p In parts
-            If cur.Length > 0 AndAlso cur.Length + p.Length > 240 Then
+            If cur.Length > 0 AndAlso cur.Length + p.Length > maxChars Then
                 list.Add(cur.ToString().Trim())
                 cur.Clear()
             End If
@@ -468,7 +481,7 @@ Public Module Voice
                                 Dim nextWav = If(pieces.Count > 0, makeOne(pieces(0)), Nothing)
                                 For i = 0 To pieces.Count - 1
                                     Dim wav = Await nextWav
-                                    If i = 0 Then keep.Take(wav, pieces(0))
+                                    If i = 0 Then keep.Take(wav, WithoutCues(pieces(0)))
                                     nextWav = If(i + 1 < pieces.Count, makeOne(pieces(i + 1)), Nothing)
                                     If ct.IsCancellationRequested Then Exit For
                                     PlaySound(wav, IntPtr.Zero, SND_FILENAME Or SND_SYNC Or SND_NODEFAULT)
@@ -498,11 +511,11 @@ Public Module Voice
             Dim lang = If(greek, "el", If(saved?.Language, "en"))
             Dim parts As New Collections.Generic.List(Of String)
             Using keep = NewVoiceKeeper(m, saved)
-                For Each piece In Chunks(clean)
+                For Each piece In Chunks(clean, PieceSize(m))
                     parts.Add(Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
                         .Model = m, .Text = piece, .Language = lang, .Seed = keep.Seed,
                         .SpeakerFile = If(saved?.FullPath, keep.Sample), .SpeakerText = If(saved IsNot Nothing, saved.Words, keep.SampleText)}, Nothing, ct))
-                    If parts.Count = 1 Then keep.Take(parts(0), piece)
+                    If parts.Count = 1 Then keep.Take(parts(0), WithoutCues(piece))
                 Next
             End Using
             JoinWavs(parts, out)

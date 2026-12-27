@@ -658,6 +658,19 @@ Module HarnessMain
             Check(MusicVideo.WantsPerformance("make me a music video for this song with this picture.girl will sing and dance") AndAlso MusicVideo.WantsPerformance("η κοπέλα να τραγουδάει και να χορεύει") AndAlso
                   Not MusicVideo.WantsPerformance("make a music video for this song") AndAlso MusicVideo.StorySystemPrompt(10, 1).Contains("unless the user's wishes ask for it"),
                   "music video: singing and dancing asked for are shown")
+            ' 🗣 Fish S2 Pro: a story with [cues] made in one go (each cue then changes the tone where it stands)
+            Dim tale = "[sad, slow storyteller voice] Long ago the First Mage lost everyone he loved. So he began one great spell that would end death itself. " &
+                       "[pause] [low voice] He died before he could say its last word. [low voice] The spell never stopped, and now the dead rise from their graves every night. " &
+                       "[pause] [serious, warning] His three pupils closed his grave with three seals. They guard them still, afraid of what would come out. [serious, warning] Until somebody ends the spell, the sun will not rise. " &
+                       "[pause] [soft, sad voice] She was his first pupil. [whisper] I only call them so that he is not alone, she whispers. [calm storyteller voice] Then she points north, where the snow never melts. " &
+                       "[pause] [cold, tired voice] He froze a whole village so that nobody in it would ever grow old. The seals must hold, he says. [sad] He would not know us any more. " &
+                       "[pause] [deep, firm voice] He made the seals with his own hammer. They break only in the deepest night. If you go down that far, finish what he began."
+            Dim s2 = AudioStudio.Models().FirstOrDefault(Function(x) x.Id = "s2-pro")
+            Dim talePieces = Voice.Chunks(SpeechText.Plain(tale), Voice.PieceSize(s2))
+            Check(s2 IsNot Nothing AndAlso talePieces.Count = 1 AndAlso talePieces(0).Contains("[whisper] I only call them") AndAlso Voice.Chunks(tale).Count > 3,
+                  "voice: S2 Pro reads a whole story with its [cues] in one go (others in short pieces)", $"{talePieces.Count} piece(s)")
+            Check(Voice.WithoutCues("[pause] [low voice] He died before he could say its last word.") = "He died before he could say its last word.",
+                  "voice: a voice sample's words without the [cues]")
             ' 🎤 lip sync
             Check(MusicVideo.WantsLipSync("make a music video, she sings the song") AndAlso MusicVideo.WantsLipSync("music video with lip sync") AndAlso
                   MusicVideo.WantsLipSync("φτιάξε μουσικό βίντεο, η κοπέλα να τραγουδάει") AndAlso Not MusicVideo.WantsLipSync("make a music video, they dance on the beach") AndAlso

@@ -161,7 +161,7 @@ Public Module VideoMaker
     Public Async Function SpeakNewAsync(words As String, m As AudioModel, progress As Action(Of Integer, String), ct As CancellationToken) As Task(Of (Wav As String, Sample As String, SampleText As String, Language As String))
         Dim clean = Voice.CleanForSpeech(words)
         Dim lang = If(Voice.IsGreek(clean), "el", "en")
-        Dim pieces = Voice.Chunks(clean)
+        Dim pieces = Voice.Chunks(clean, Voice.PieceSize(m))
         If pieces.Count = 0 Then pieces.Add(clean)
         Dim seed = Random.Shared.Next(1, Integer.MaxValue)
         Dim wavs As New List(Of String)
@@ -171,7 +171,7 @@ Public Module VideoMaker
                 Dim k = i
                 wavs.Add(Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
                     .Model = m, .Text = pieces(i), .Language = lang, .Seed = seed,
-                    .SpeakerFile = If(i > 0 AndAlso m.Clone, sample, Nothing), .SpeakerText = If(i > 0 AndAlso m.Clone AndAlso m.Transcript, pieces(0), Nothing)},
+                    .SpeakerFile = If(i > 0 AndAlso m.Clone, sample, Nothing), .SpeakerText = If(i > 0 AndAlso m.Clone AndAlso m.Transcript, Voice.WithoutCues(pieces(0)), Nothing)},
                     Sub(p, t) progress?.Invoke(CInt((k * 100 + p) / pieces.Count), Localizer.T("🗣 Speaking the words") & " — " & Localizer.T(t)), ct))
                 If i = 0 Then
                     sample = Path.Combine(Path.GetTempPath(), $"localmind-newvoice-{Guid.NewGuid():N}.wav")
@@ -180,7 +180,7 @@ Public Module VideoMaker
             Next
             Dim out = NewOutput("voice.wav")
             Voice.JoinWavs(wavs, out)
-            Return (out, sample, pieces(0), lang)
+            Return (out, sample, Voice.WithoutCues(pieces(0)), lang)
         Finally
             For Each w In wavs
                 Try : File.Delete(w) : Catch : End Try
@@ -195,7 +195,7 @@ Public Module VideoMaker
         If m Is Nothing Then Throw New Exception(Localizer.T("Download a voice model first (🎵 Music & voice)."))
         Dim clean = Voice.CleanForSpeech(words)
         Dim lang = If(Voice.IsGreek(clean), "el", If(saved?.Language, "en"))
-        Dim pieces = Voice.Chunks(clean)
+        Dim pieces = Voice.Chunks(clean, Voice.PieceSize(m))
         Dim wavs As New List(Of String)
         For i = 0 To pieces.Count - 1
             Dim k = i
