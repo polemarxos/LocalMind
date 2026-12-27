@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.36.0
+
+### Added
+- **[ list in the chat box.** Typing "[" opens a list of speech cues, like "@" does for characters: 🧑 who speaks
+  ([woman], [man], [old man], [girl], [deep male voice]…), 🎭 tones ([whisper], [sad], [angry], [laughing]…) and
+  ⏸ breaks ([pause], [sigh]…). Typing narrows it (in English or Greek), Enter or a click writes the cue.
+- **Choose who speaks.** A cue like [woman] or [old man] at the start makes the new voice a woman or an old man
+  (with VoxCPM2); "say in a woman's voice: …" or "πες με γυναικεία φωνή: …" does the same. With a recording or a
+  saved voice (also in the @ list), that voice is used instead.
+
+
 ## 2.35.0
 
 ### Changed

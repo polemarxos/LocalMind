@@ -681,6 +681,21 @@ Module HarnessMain
                       sj("Profiles").Any(Function(x) x.Value(Of String)("Kind") = "voice" AndAlso x.Value(Of String)("Model") = "voxcpm2"),
                       $"{setupName}: VoxCPM2 is the recommended voice model")
             Next
+            ' 🧑 who speaks
+            Check(Voice.IsVoiceCue("woman") AndAlso Voice.IsVoiceCue("old man") AndAlso Voice.IsVoiceCue("deep male voice") AndAlso Voice.IsVoiceCue("a young woman") AndAlso
+                  Voice.IsVoiceCue("γυναίκα") AndAlso Not Voice.IsVoiceCue("whisper") AndAlso Not Voice.IsVoiceCue("sad, slow storyteller voice") AndAlso
+                  Voice.SpeechCues.Where(Function(c) c.Group = "voice").All(Function(c) Voice.IsVoiceCue(c.Cue)) AndAlso
+                  Voice.SpeechCues.Where(Function(c) c.Group <> "voice").All(Function(c) Not Voice.IsVoiceCue(c.Cue)),
+                  "voice: [woman] / [old man] / [deep male voice] say who speaks; tones don't")
+            Dim wParts = Voice.SplitByCues("[woman] [sad] I lost him. [whisper] He is gone.")
+            Check(Voice.VoiceCueIn("[woman] [sad] I lost him.") = "woman" AndAlso wParts.Count = 2 AndAlso wParts(0).Style = "sad" AndAlso wParts(1).Style = "whisper" AndAlso
+                  Not Voice.HasMidCues("[woman] [sad] Just one tone.") AndAlso Voice.ForVox("[old man] Hello.") = "(old man)Hello." AndAlso
+                  VideoMaker.VoiceDescription("woman") = "woman, a clear, natural voice, calm and steady",
+                  "voice: [woman] picks the voice of the new voice, not the tone of a part")
+            Check(ChatAgent.SpeakerAsked("say in a woman's voice: good morning") = "woman" AndAlso ChatAgent.SpeakerAsked("read this aloud in an old man's voice: hello") = "old man" AndAlso
+                  ChatAgent.SpeakerAsked("say it in a deep male voice: you shall not pass") = "deep male voice" AndAlso ChatAgent.SpeakerAsked("a little girl says: hi") = "little girl" AndAlso
+                  ChatAgent.SpeakerAsked("πες με γυναικεία φωνή: Καλημέρα") = "woman" AndAlso ChatAgent.SpeakerAsked("πες με φωνή: ένας άντρας λέει") = "" AndAlso
+                  ChatAgent.SpeakerAsked("say this: the woman left") = "", "voice: who speaks, asked in words (English and Greek)")
             Dim taleParts = Voice.SplitByCues(SpeechText.Plain(tale))
             Check(taleParts.Count = 9 AndAlso taleParts(0).Style = "sad, slow storyteller voice" AndAlso taleParts(0).PauseBefore = 0 AndAlso
                   taleParts(1).Style = "low voice" AndAlso Math.Abs(taleParts(1).PauseBefore - 0.7) < 0.01 AndAlso taleParts(1).Text.EndsWith("from their graves every night.") AndAlso

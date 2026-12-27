@@ -224,7 +224,8 @@ Public Module ChatAgent
                 New JObject From {
                     {"text", New JObject From {{"type", "string"}, {"description", "The exact words to speak, in the user's language, as the user wrote them"}}},
                     {"voice_name", New JObject From {{"type", "string"}, {"description", "A saved voice to use when no recording is attached" & If(saved <> "", " (saved voices: " & saved & ")", "")}}},
-                    {"save_as", New JObject From {{"type", "string"}, {"description", "Name to save the voice under (the attached one, or the new one made), only if the user gave one"}}}},
+                    {"save_as", New JObject From {{"type", "string"}, {"description", "Name to save the voice under (the attached one, or the new one made), only if the user gave one"}}},
+                    {"speaker", New JObject From {{"type", "string"}, {"description", "Who speaks, only when the user asks for it and gives no recording or saved voice: woman, man, young woman, old man, girl, boy… in English"}}}},
                 {"text"}))
         End If
         If s.EnableImages Then
@@ -635,6 +636,10 @@ Public Module ChatAgent
                             Dim words = If(args.Value(Of String)("text"), args.Value(Of String)("prompt"))
                             ' (a forced call carries the whole message: keep only the words to say)
                             If String.IsNullOrWhiteSpace(words) OrElse words = userText Then words = WordsToSay(userText)
+                            ' (who speaks, asked in words — "in a woman's voice" — becomes a [woman] cue at the start of a new voice)
+                            Dim speaker = If(args.Value(Of String)("speaker"), "").Trim().Trim("["c, "]"c)
+                            If speaker = "" Then speaker = SpeakerAsked(userText)
+                            If speaker <> "" AndAlso LastRecording(asked) Is Nothing AndAlso VoiceLibrary.Find(If(args.Value(Of String)("voice_name"), "")) Is Nothing AndAlso Voice.VoiceCueIn(words) = "" AndAlso Voice.IsVoiceCue(speaker) Then words = $"[{speaker}] " & words
                             md.AppendLine().AppendLine().Append(Await CloneVoiceAsync(words, LastRecording(asked), args.Value(Of String)("voice_name"),
                                                                                       args.Value(Of String)("save_as"), status, ct))
                             stepsThisRound.Add("voice clip made")
@@ -1410,6 +1415,34 @@ Public Module ChatAgent
             End If
         Next
         Return Nothing
+    End Function
+
+    ''' <summary>Who should speak, asked in words: "in a woman's voice", "an old man says", "με γυναικεία φωνή"… ("" when not asked).</summary>
+    Public Function SpeakerAsked(userText As String) As String
+        Dim t = Regex.Replace(If(userText, ""), "\[Attached [^\]]*\]", "")
+        ' (only the request part, not the words to say after the colon)
+        Dim c = t.IndexOf(":"c)
+        If c > 0 Then t = t.Substring(0, c)
+        Dim m = Regex.Match(t, "\b(?:in|with)\s+(?:an?\s+)?((?:young|old|older|deep|soft|little)\s+)?(woman|man|girl|boy|female|male|child)(?:'s)?\s+voice\b|\b(?:an?\s+)((?:young|old|little)\s+)?(woman|man|girl|boy|child)\s+(?:says|speaks|reads|voice)\b", RegexOptions.IgnoreCase)
+        If m.Success Then
+            Dim age = If(m.Groups(1).Success AndAlso m.Groups(1).Value <> "", m.Groups(1).Value, m.Groups(3).Value).Trim().ToLowerInvariant()
+            Dim who = If(m.Groups(2).Success AndAlso m.Groups(2).Value <> "", m.Groups(2).Value, m.Groups(4).Value).ToLowerInvariant()
+            who = If(who = "female", "woman", If(who = "male", "man", who))
+            If age = "deep" Then Return "deep male voice"
+            If age = "soft" Then Return If(who = "man", "soft male voice", "soft female voice")
+            Return (age & " " & who).Trim()
+        End If
+        Dim g = Regex.Match(t, "(γυναικεία|ανδρική|αντρική|παιδική)\s+φωνή|(μια|μία)\s+(γυναίκα|κοπέλα)|(ένας|ενας)\s+(άντρας|άνδρας)|(ένα|ενα)\s+(κορίτσι|αγόρι|παιδί)|(γέρος|ηλικιωμένος)|(γριά|ηλικιωμένη)", RegexOptions.IgnoreCase)
+        If Not g.Success Then Return ""
+        Dim v = g.Value.ToLowerInvariant()
+        If v.Contains("γυναικεία") OrElse v.Contains("γυναίκα") OrElse v.Contains("κοπέλα") Then Return If(v.Contains("κοπέλα"), "young woman", "woman")
+        If v.Contains("ανδρική") OrElse v.Contains("αντρική") OrElse v.Contains("άντρας") OrElse v.Contains("άνδρας") Then Return "man"
+        If v.Contains("κορίτσι") Then Return "girl"
+        If v.Contains("αγόρι") Then Return "boy"
+        If v.Contains("παιδ") Then Return "child"
+        If v.Contains("γέρος") OrElse v.Contains("ηλικιωμένος") Then Return "old man"
+        If v.Contains("γριά") OrElse v.Contains("ηλικιωμένη") Then Return "old woman"
+        Return ""
     End Function
 
     ''' <summary>What to say when the chat model did not fill in the text: the words after "say" / ":" or in quotes.</summary>

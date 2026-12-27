@@ -153,6 +153,11 @@ Public Module VideoMaker
                   ThenBy(Function(m) If(m.Id = AppCore.Settings.ReadAloudModel, 0, 1)).FirstOrDefault()
     End Function
 
+    ''' <summary>The description a new voice is made from: who speaks ([woman], [old man]…) if asked, always clear and calm.</summary>
+    Public Function VoiceDescription(who As String) As String
+        Return If(String.IsNullOrWhiteSpace(who), "A clear, natural storyteller voice", who.Trim() & ", a clear, natural voice") & ", calm and steady"
+    End Function
+
     ''' <summary>The voice model that keeps one voice while the [cues] change its tone (VoxCPM2: a copied voice plus a style description), if downloaded.</summary>
     Public Function StyleModel() As AudioModel
         Return AudioStudio.Models().FirstOrDefault(Function(x) x.Id = "voxcpm2" AndAlso AudioStudio.IsInstalled(x))
@@ -187,7 +192,7 @@ Public Module VideoMaker
                 sampleText = Voice.WithoutCues(parts(0).Text)
                 If sampleText.Length > 200 Then sampleText = sampleText.Substring(0, 200)
                 Dim refWav = Await AudioStudio.GenerateAsync(New AudioStudio.AudioRequest With {
-                    .Model = m, .Text = "(A clear, natural storyteller voice, calm and steady)" & sampleText, .Seed = seed},
+                    .Model = m, .Text = "(" & VoiceDescription(Voice.VoiceCueIn(clean)) & ")" & sampleText, .Seed = seed},
                     Sub(p, t) progress?.Invoke(0, Localizer.T("🗣 Making the voice") & " — " & Localizer.T(t)), ct)
                 sample = Path.Combine(Path.GetTempPath(), $"localmind-stylevoice-{Guid.NewGuid():N}.wav")
                 File.Move(refWav, sample, True)

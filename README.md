@@ -39,6 +39,8 @@ voice and keeps it the same from the first word to the last, and you can save it
 Cues in brackets such as `[whisper]`, `[sad]` or `[pause]` set the tone. When they change in the middle of a text and
 VoxCPM2 is downloaded, each part gets its own tone while the voice stays the same; with Fish S2 Pro alone, the first
 cue sets the tone for the whole text.
+Type `[` in the chat box for a list of cues: who speaks (`[woman]`, `[old man]`…), tones (`[whisper]`, `[sad]`…) and
+breaks (`[pause]`). A voice cue at the start, or "say in a woman's voice: …", chooses who speaks.
 
 **From the chat.** You can ask for something like "make a picture of a lighthouse, then a video from it". The
 AI runs each step and unloads the chat model in between so the GPU has room. Every result shows up in the chat as

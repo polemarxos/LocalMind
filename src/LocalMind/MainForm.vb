@@ -180,6 +180,14 @@ Public Class MainForm
             Case "musicvideo-choice"
                 ' 🎬🎵 the choice at the start of a music video
                 Me.Post(Sub() AskMusicVideoMode("Midnight City", 214, 31, 3))
+            Case "cuelist"
+                ' (the [ list of speech cues, opened in the chat box)
+                Me.Post(Sub()
+                            txtInput.Text = If(Localizer.Language = "el", "πες αυτό: [", "say this: [")
+                            txtInput.SelectionStart = txtInput.TextLength
+                            txtInput.Focus()
+                            UpdateMentions()
+                        End Sub)
             Case "musicvideo-story", "musicvideo-sing"
                 ' 🎬🎵 the story before the video is made (an example story, pictures from Outputs)
                 Me.Post(Sub()

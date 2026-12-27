@@ -5,6 +5,8 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' @ in the chat box: a list of the 🎭 characters, 📍 locations and 🎙 saved voices pops up under the cursor; typing
 ''' narrows it, ↑ ↓ pick, Enter or Tab writes "@Name ", Esc closes it.
+''' [ in the chat box: the same list with the speech [cues] — 🧑 who speaks ([woman], [old man]…), 🎭 tones ([whisper],
+''' [sad]…) and ⏸ breaks ([pause]…) — so nobody has to remember them; picking one writes "[whisper] ".
 ''' </summary>
 Partial Class MainForm
 
@@ -16,6 +18,8 @@ Partial Class MainForm
         Public Property Name As String
         Public Property Icon As String
         Public Property Info As String
+        ''' <summary>What is written when picked (Nothing = "@Name ").</summary>
+        Public Property Insert As String
         Public Overrides Function ToString() As String
             Return Icon & " " & Name & If(String.IsNullOrEmpty(Info), "", "   ·  " & Info)
         End Function
@@ -75,6 +79,18 @@ Partial Class MainForm
                      Concat(items.Where(Function(x) Not key(x.Name).StartsWith(t, StringComparison.OrdinalIgnoreCase) AndAlso key(x.Name).IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0)).ToList()
     End Function
 
+    ''' <summary>The speech [cues] that start (or contain) what was typed after the [, in English or in the app's language.</summary>
+    Private Shared Function CueItems(typed As String) As List(Of MentionItem)
+        Dim t = If(typed, "").Trim()
+        Dim all = Voice.SpeechCues.Select(Function(c) New MentionItem With {
+                      .Name = c.Cue, .Icon = If(c.Group = "voice", "🧑", If(c.Group = "break", "⏸", "🎭")),
+                      .Info = Localizer.T(c.Info), .Insert = "[" & c.Cue & "] "}).ToList()
+        If t = "" Then Return all
+        Return all.Where(Function(x) x.Name.StartsWith(t, StringComparison.OrdinalIgnoreCase) OrElse x.Info.StartsWith(t, StringComparison.OrdinalIgnoreCase)).
+                   Concat(all.Where(Function(x) Not (x.Name.StartsWith(t, StringComparison.OrdinalIgnoreCase) OrElse x.Info.StartsWith(t, StringComparison.OrdinalIgnoreCase)) AndAlso
+                                                (x.Name.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0 OrElse x.Info.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0))).ToList()
+    End Function
+
     ''' <summary>Shows, narrows or hides the list as the user types.</summary>
     Private Sub UpdateMentions()
         If _mentionList Is Nothing Then Return
@@ -82,8 +98,15 @@ Partial Class MainForm
         Dim before = txtInput.Text.Substring(0, Math.Min(caret, txtInput.TextLength))
         ' an @ at the start or after a space / bracket / quote, and no space typed after it yet
         Dim m = Regex.Match(before, "(?:^|[\s(""'\u201C\u00AB])@([^\s@]{0,40})$")
-        If Not m.Success Then HideMentions() : Return
-        Dim items = MentionItems(m.Groups(1).Value)
+        Dim items As List(Of MentionItem)
+        If m.Success Then
+            items = MentionItems(m.Groups(1).Value)
+        Else
+            ' a [ not closed yet: the speech cues
+            m = Regex.Match(before, "(?:^|[\s(""'\u201C\u00AB\]])\[([^\[\]\r\n]{0,30})$")
+            If Not m.Success Then HideMentions() : Return
+            items = CueItems(m.Groups(1).Value)
+        End If
         If items.Count = 0 Then HideMentions() : Return
         _mentionStart = m.Groups(1).Index - 1
         _mentionList.BeginUpdate()
@@ -120,7 +143,7 @@ Partial Class MainForm
         If caret < start Then caret = start
         HideMentions()
         txtInput.Select(start, caret - start)
-        txtInput.SelectedText = "@" & it.Name & " "
+        txtInput.SelectedText = If(it.Insert, "@" & it.Name & " ")
         txtInput.Focus()
         HideMentions()
     End Sub

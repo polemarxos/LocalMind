@@ -545,6 +545,69 @@ Public Module Voice
     End Function
 
     ''' <summary>Joins PCM WAV files of the same format into one.</summary>
+    ''' <summary>A [cue] for the chat box's [ list: the word written, its group (voice, tone, break) and what it does.</summary>
+    Public NotInheritable Class SpeechCue
+        Public Property Cue As String
+        Public Property Group As String          ' "voice" (who speaks), "tone", "break"
+        Public Property Info As String
+    End Class
+
+    ''' <summary>The [cues] offered in the chat box when "[" is typed: who speaks, then tones, then breaks and sounds.</summary>
+    Public ReadOnly Property SpeechCues As IReadOnlyList(Of SpeechCue) = New List(Of SpeechCue) From {
+        New SpeechCue With {.Cue = "woman", .Group = "voice", .Info = "a woman speaks"},
+        New SpeechCue With {.Cue = "man", .Group = "voice", .Info = "a man speaks"},
+        New SpeechCue With {.Cue = "young woman", .Group = "voice", .Info = "a young woman speaks"},
+        New SpeechCue With {.Cue = "young man", .Group = "voice", .Info = "a young man speaks"},
+        New SpeechCue With {.Cue = "old woman", .Group = "voice", .Info = "an old woman speaks"},
+        New SpeechCue With {.Cue = "old man", .Group = "voice", .Info = "an old man speaks"},
+        New SpeechCue With {.Cue = "girl", .Group = "voice", .Info = "a girl speaks"},
+        New SpeechCue With {.Cue = "boy", .Group = "voice", .Info = "a boy speaks"},
+        New SpeechCue With {.Cue = "deep male voice", .Group = "voice", .Info = "a man with a deep voice"},
+        New SpeechCue With {.Cue = "soft female voice", .Group = "voice", .Info = "a woman with a soft voice"},
+        New SpeechCue With {.Cue = "narrator", .Group = "voice", .Info = "a storyteller's voice"},
+        New SpeechCue With {.Cue = "whisper", .Group = "tone", .Info = "whispering"},
+        New SpeechCue With {.Cue = "low voice", .Group = "tone", .Info = "quiet, low"},
+        New SpeechCue With {.Cue = "soft", .Group = "tone", .Info = "soft and gentle"},
+        New SpeechCue With {.Cue = "calm", .Group = "tone", .Info = "calm"},
+        New SpeechCue With {.Cue = "sad", .Group = "tone", .Info = "sad"},
+        New SpeechCue With {.Cue = "crying", .Group = "tone", .Info = "crying"},
+        New SpeechCue With {.Cue = "happy", .Group = "tone", .Info = "happy"},
+        New SpeechCue With {.Cue = "excited", .Group = "tone", .Info = "excited"},
+        New SpeechCue With {.Cue = "laughing", .Group = "tone", .Info = "laughing"},
+        New SpeechCue With {.Cue = "angry", .Group = "tone", .Info = "angry"},
+        New SpeechCue With {.Cue = "shouting", .Group = "tone", .Info = "shouting"},
+        New SpeechCue With {.Cue = "scared", .Group = "tone", .Info = "scared"},
+        New SpeechCue With {.Cue = "serious, warning", .Group = "tone", .Info = "serious, warning"},
+        New SpeechCue With {.Cue = "mysterious", .Group = "tone", .Info = "mysterious"},
+        New SpeechCue With {.Cue = "sarcastic", .Group = "tone", .Info = "sarcastic"},
+        New SpeechCue With {.Cue = "tender", .Group = "tone", .Info = "tender, loving"},
+        New SpeechCue With {.Cue = "cold, tired voice", .Group = "tone", .Info = "cold and tired"},
+        New SpeechCue With {.Cue = "deep, firm voice", .Group = "tone", .Info = "deep and firm"},
+        New SpeechCue With {.Cue = "slow storyteller voice", .Group = "tone", .Info = "a slow storyteller"},
+        New SpeechCue With {.Cue = "pause", .Group = "break", .Info = "a pause"},
+        New SpeechCue With {.Cue = "short pause", .Group = "break", .Info = "a short pause"},
+        New SpeechCue With {.Cue = "long pause", .Group = "break", .Info = "a long pause"},
+        New SpeechCue With {.Cue = "sigh", .Group = "break", .Info = "a sigh"},
+        New SpeechCue With {.Cue = "inhale", .Group = "break", .Info = "a breath in"}}
+
+    ' (who speaks: a [cue] naming a woman, man, girl, boy… — with an age or a voice word around it)
+    Private ReadOnly VoiceCueRx As New Regex("^(an? )?((young|old|older|elderly|middle-aged|little)\s+)?(woman|man|girl|boy|lady|gentleman|child|kid|female|male|narrator|γυναίκα|άντρας|άνδρας|κορίτσι|αγόρι|παιδί|γέρος|γριά|αφηγητής|αφηγήτρια)(\s+(voice|speaker|speaks|φωνή))?$|" &
+                                             "^(deep|soft|low|high|warm|calm|gentle|rough|husky)\s+(male|female|man's|woman's)\s+voice$|^(ανδρική|γυναικεία|παιδική)\s+φωνή$",
+                                             RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+
+    ''' <summary>Is this [cue] about who speaks ([woman], [old man], [deep male voice]…) rather than how?</summary>
+    Public Function IsVoiceCue(cue As String) As Boolean
+        Return VoiceCueRx.IsMatch(If(cue, "").Trim())
+    End Function
+
+    ''' <summary>Who speaks, from the first voice [cue] of the text ("" when none).</summary>
+    Public Function VoiceCueIn(text As String) As String
+        For Each m As Match In Regex.Matches(If(text, ""), "\[([^\[\]]+)\]")
+            If IsVoiceCue(m.Groups(1).Value) Then Return m.Groups(1).Value.Trim()
+        Next
+        Return ""
+    End Function
+
     ''' <summary>A part of a text with [cues]: its style (the cues joined, e.g. "sad, slow storyteller voice"), its words, and the pause before it.</summary>
     Public NotInheritable Class CuePart
         Public Property Style As String = ""
@@ -585,7 +648,8 @@ Public Module Voice
                 pendingPause += 0.35
             ElseIf low = "long pause" Then
                 pendingPause += 1.4
-            ElseIf cue.Length > 0 Then
+            ElseIf cue.Length > 0 AndAlso Not IsVoiceCue(cue) Then
+                ' (who speaks — [woman], [old man] — is the voice, not a tone of a part)
                 pendingStyles.Add(cue)
             End If
             pos = m.Index + m.Length
