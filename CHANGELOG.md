@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.37.4
+
+### Fixed
+- **Noise in voice clips.** Raising quiet clips to normal loudness also raised the voice model's own hiss. New voices
+  and one-voice-many-tones clips now get noise reduction (and the rumble under 70 Hz removed) before the volume is
+  raised.
+
+### Changed
+- **VoxCPM2 now uses its full-precision model** (BF16, 2.9 GB instead of the 1.6 GB Q8): a cleaner voice. It is
+  downloaded once when VoxCPM2 is next used; the old Q8 file can be deleted from Models\Audio.
+
 ## 2.37.3
 
 ### Fixed

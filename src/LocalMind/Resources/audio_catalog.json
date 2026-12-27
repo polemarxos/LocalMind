@@ -106,8 +106,8 @@
   "about": "Clones voices, or designs a new voice from a description like (a calm older man). 48 kHz audio.",
   "model": {
    "repo": "ggml-org/VoxCPM2-GGUF",
-   "path": "VoxCPM2-Q8_0.gguf",
-   "size": 1565764064
+   "path": "VoxCPM2-BF16.gguf",
+   "size": 2945414624
   },
   "mmproj": {
    "repo": "ggml-org/VoxCPM2-GGUF",

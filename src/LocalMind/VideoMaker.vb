@@ -159,7 +159,7 @@ Public Module VideoMaker
     End Function
 
     ''' <summary>
-    ''' Brings a voice clip to normal speech loudness (−16 LUFS, peaks under −1.5 dB): the voice models answer quietly,
+    ''' Cleans a voice clip (noise reduction) and brings it to normal speech loudness (−16 LUFS, peaks under −1.5 dB): the voice models answer quietly,
     ''' around −30 to −40 LUFS. Whispers stay quieter than the rest — the whole clip is raised, not each part.
     ''' </summary>
     Public Async Function EvenLoudnessAsync(wav As String, ct As CancellationToken) As Task
@@ -177,7 +177,8 @@ Public Module VideoMaker
     End Function
 
     Public Function LoudnessArgs(input As String, output As String) As String
-        Return $"-hide_banner -loglevel error -y -i ""{input}"" -af ""loudnorm=I=-16:TP=-1.5:LRA=11"" -ar 48000 -c:a pcm_s16le ""{output}"""
+        ' (noise taken down first — the model's own quiet hiss would be raised with the voice — then the rumble under 70 Hz)
+        Return $"-hide_banner -loglevel error -y -i ""{input}"" -af ""afftdn=nr=20:nf=-40:tn=1,highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11"" -ar 48000 -c:a pcm_s16le ""{output}"""
     End Function
 
     ''' <summary>The voice model that keeps one voice while the [cues] change its tone (VoxCPM2: a copied voice plus a style description), if downloaded.</summary>
