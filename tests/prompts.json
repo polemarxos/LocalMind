@@ -207,6 +207,56 @@
     {
       "prompt": "say hello to my friend Nick in your answer",
       "steps": []
+    },
+    {
+      "prompt": "say this: Good morning everyone",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "say: Welcome to the show",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "say this\nThe dead rise every night",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "read this: The meeting starts at nine",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "πες αυτό: Καλημέρα σε όλους",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "πες: Καλό βράδυ",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "διάβασε αυτό: Το πρωινό είναι έτοιμο",
+      "steps": [
+        "voice"
+      ]
+    },
+    {
+      "prompt": "what does say mean in this sentence: I say hello",
+      "steps": []
+    },
+    {
+      "prompt": "can you say why the sky is blue?",
+      "steps": []
     }
   ]
 }

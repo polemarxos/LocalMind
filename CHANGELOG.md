@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.33.2
+
+### Changed
+- **Shorter ways to make speech.** A message that starts with "say:", "say this:", "read this:", "πες:", "πες αυτό:"
+  or "διάβασε αυτό:" (or "say this" with the words on the next line) is now spoken aloud as a voice clip — no
+  recording needed. Questions like "can you say why…" still get a normal answer.
+
+
 ## 2.33.1
 
 ### Fixed

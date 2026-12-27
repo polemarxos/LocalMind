@@ -31,7 +31,9 @@ Public Module ChatAgent
                                            "(κλών|κλωνοπ|αντέγραψ|μιμήσ|μιμου)(?:[^.?!;\n]|\.(?=\d)){0,40}φων|(αυτή|ίδια|τη|την|του|της|μου)\s+(τη\s+)?φωνή",
                                            RegexOptions.IgnoreCase Or RegexOptions.Compiled)
     ' 🗣 speech with no sample: "say in a new voice: …", "read this aloud", "a voice clip of …", "πες με φωνή: …", "διάβασε φωναχτά"
-    Private ReadOnly AskSpeak As New Regex("\b(say|speak|read|narrate)\b(?:[^.?!\n]|\.(?=\d)){0,40}\b(aloud|out loud|(in|with) an? ([\p{L}-]+\s+){0,3}voice)\b|" &
+    Private ReadOnly AskSpeak As New Regex("^\s*(please\s+)?(say|speak|read|narrate)(\s+(this|that|it|these words|the following)(\s+(out|aloud|out loud))?)?\s*([:""\u201C\u00AB]|\r?\n)|" &
+                                           "^\s*(πες|διάβασε|μίλα|εκφώνησε)(\s+(αυτό|αυτά|το εξής|τα εξής|τα παρακάτω))?\s*([:""\u201C\u00AB]|\r?\n)|" &
+                                           "\b(say|speak|read|narrate)\b(?:[^.?!\n]|\.(?=\d)){0,40}\b(aloud|out loud|(in|with) an? ([\p{L}-]+\s+){0,3}voice)\b|" &
                                            "\bvoice\s*(clip|message|over|recording|file)\b|\btext[ -]to[ -]speech\b|\btts\b|" &
                                            "(πες|διάβασε|μίλα|εκφώνησε)(?:[^.?!;\n]|\.(?=\d)){0,40}(φωναχτά|δυνατά|με (μια |μία |καινούρια |καινούργια |νέα |άλλη )?φωνή)|(ηχητικό|φωνητικό)\s+(μήνυμα|κλιπ|αρχείο)",
                                            RegexOptions.IgnoreCase Or RegexOptions.Compiled)
@@ -1419,7 +1421,11 @@ Public Module ChatAgent
         Dim c = t.IndexOf(":"c)
         If c >= 0 AndAlso c < t.Length - 1 Then Return t.Substring(c + 1).Trim()
         Dim s = Regex.Match(t, "\b(say|says|saying|speak|read)\b\s+(.+)$|(πες|λέει|να πει|διάβασε)\s+(.+)$", RegexOptions.IgnoreCase Or RegexOptions.Singleline)
-        If s.Success Then Return If(s.Groups(2).Success AndAlso s.Groups(2).Value <> "", s.Groups(2).Value, s.Groups(4).Value).Trim()
+        If s.Success Then
+            Dim w = If(s.Groups(2).Success AndAlso s.Groups(2).Value <> "", s.Groups(2).Value, s.Groups(4).Value).Trim()
+            ' ("say this" + the words on the next line: only the words)
+            Return Regex.Replace(w, "^(this|that|it|these words|the following|αυτό|αυτά|το εξής|τα εξής|τα παρακάτω)(\s+(out|aloud|out loud))?\s*[:\r\n]+\s*", "", RegexOptions.IgnoreCase).Trim()
+        End If
         Return t
     End Function
 

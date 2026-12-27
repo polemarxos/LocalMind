@@ -658,6 +658,8 @@ Module HarnessMain
             Check(MusicVideo.WantsPerformance("make me a music video for this song with this picture.girl will sing and dance") AndAlso MusicVideo.WantsPerformance("η κοπέλα να τραγουδάει και να χορεύει") AndAlso
                   Not MusicVideo.WantsPerformance("make a music video for this song") AndAlso MusicVideo.StorySystemPrompt(10, 1).Contains("unless the user's wishes ask for it"),
                   "music video: singing and dancing asked for are shown")
+            Check(ChatAgent.WordsToSay("say this" & vbLf & "The dead rise every night") = "The dead rise every night" AndAlso ChatAgent.WordsToSay("say this: Good morning everyone") = "Good morning everyone" AndAlso
+                  ChatAgent.WordsToSay("πες αυτό: Καλημέρα σε όλους") = "Καλημέρα σε όλους", "voice: 'say this: …' speaks only the words after it")
             ' 🗣 Fish S2 Pro: a story with [cues] made in one go (each cue then changes the tone where it stands)
             Dim tale = "[sad, slow storyteller voice] Long ago the First Mage lost everyone he loved. So he began one great spell that would end death itself. " &
                        "[pause] [low voice] He died before he could say its last word. [low voice] The spell never stopped, and now the dead rise from their graves every night. " &
