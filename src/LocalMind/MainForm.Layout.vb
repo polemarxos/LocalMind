@@ -288,6 +288,16 @@ Partial Class MainForm
             _btnImage.ToolTipText = Localizer.T("Your next messages become pictures instead of text answers")
             items.Add(_btnImage)
         End If
+        If _btnMusic IsNot Nothing Then
+            _btnMusic.Text = ItemText("🎵 Music mode")
+            _btnMusic.ToolTipText = Localizer.T("Your next messages go straight to the music model: first line = style, the rest = lyrics")
+            items.Add(_btnMusic)
+        End If
+        If _btnVoice IsNot Nothing Then
+            _btnVoice.Text = ItemText("🗣 Voice mode")
+            _btnVoice.ToolTipText = Localizer.T("Your next messages are spoken exactly as written (type [ for cues, @ for a saved voice)")
+            items.Add(_btnVoice)
+        End If
         For Each it In items
             it.Margin = New Padding(0, 0, 4, 0)
             _composer.Items.Add(it)       ' moves it out of the top bar
@@ -372,6 +382,8 @@ Partial Class MainForm
         If _btnWeb IsNot Nothing Then _btnWeb.Text = ItemText(If(compact, "🌐", "🌐 Web search"))
         If _btnDocs IsNot Nothing Then _btnDocs.Text = ItemText(If(compact, "📚", "📚 My documents"))
         If _btnImage IsNot Nothing Then _btnImage.Text = ItemText(If(compact, "🖼", "🖼 Picture mode"))
+        If _btnMusic IsNot Nothing Then _btnMusic.Text = ItemText(If(compact, "🎵", "🎵 Music mode"))
+        If _btnVoice IsNot Nothing Then _btnVoice.Text = ItemText(If(compact, "🗣", "🗣 Voice mode"))
         If _btnTalk IsNot Nothing Then
             _btnTalk.Text = If(compact, "🎙", Localizer.T("🎙 Talk"))
             _btnTalk.Width = If(compact, 38, 78)

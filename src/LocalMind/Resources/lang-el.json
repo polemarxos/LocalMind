@@ -1696,5 +1696,14 @@
 "a short pause": "μικρή παύση",
 "a long pause": "μεγάλη παύση",
 "a sigh": "αναστεναγμός",
-"a breath in": "εισπνοή"
+"a breath in": "εισπνοή",
+"🎵 Music mode": "🎵 Λειτουργία μουσικής",
+"🗣 Voice mode": "🗣 Λειτουργία φωνής",
+"Your next messages go straight to the music model: first line = style, the rest = lyrics": "Τα επόμενα μηνύματα πηγαίνουν κατευθείαν στο μοντέλο μουσικής: πρώτη γραμμή = στυλ, οι υπόλοιπες = στίχοι",
+"Your next messages are spoken exactly as written (type [ for cues, @ for a saved voice)": "Τα επόμενα μηνύματα εκφωνούνται ακριβώς όπως γράφτηκαν (γράψε [ για ενδείξεις, @ για αποθηκευμένη φωνή)",
+"No music model is downloaded yet. Open the Model Manager to get one?": "Δεν έχει κατέβει ακόμη μοντέλο μουσικής. Να ανοίξει η Διαχείριση μοντέλων για να κατεβάσεις ένα;",
+"No voice model is downloaded yet. Open the Model Manager to get one?": "Δεν έχει κατέβει ακόμη μοντέλο φωνής. Να ανοίξει η Διαχείριση μοντέλων για να κατεβάσεις ένα;",
+"Music mode: your message goes straight to the music model (first line = style, the rest = lyrics)": "Λειτουργία μουσικής: το μήνυμα πηγαίνει κατευθείαν στο μοντέλο μουσικής (πρώτη γραμμή = στυλ, οι υπόλοιπες = στίχοι)",
+"Voice mode: your message is spoken exactly as written": "Λειτουργία φωνής: το μήνυμα εκφωνείται ακριβώς όπως γράφτηκε",
+"(Write what the voice should say.)": "(Γράψε τι να πει η φωνή.)"
 }

@@ -1356,6 +1356,38 @@ Public Module ChatAgent
         Return list
     End Function
 
+    ''' <summary>
+    ''' 🎵 Music mode, no chat model: the style and the lyrics from the message. "style: … lyrics: …" (or "στυλ:" /
+    ''' "στίχοι:") when written; else the first line is the style and the lines after it the lyrics; else the words
+    ''' before the first [verse] / [chorus]… tag. No lyrics = instrumental.
+    ''' </summary>
+    Public Function SplitSongText(text As String) As (Style As String, Lyrics As String)
+        Dim t = If(text, "").Replace(vbCrLf, vbLf).Trim()
+        Dim lab = Regex.Match(t, "^\s*(?:style|στυλ|στιλ|ύφος)\s*:\s*(.*?)\s*(?:\n|\s)(?:lyrics|στίχοι)\s*:\s*(.*)$", RegexOptions.IgnoreCase Or RegexOptions.Singleline)
+        If lab.Success Then Return (lab.Groups(1).Value.Trim(), lab.Groups(2).Value.Trim())
+        Dim nl = t.IndexOf(vbLf)
+        If nl > 0 Then Return (t.Substring(0, nl).Trim(), t.Substring(nl + 1).Trim())
+        Dim tag = Regex.Match(t, "\[(verse|chorus|intro|bridge|outro|pre-chorus|hook|ρεφρέν|κουπλέ)[^\]]*\]", RegexOptions.IgnoreCase)
+        If tag.Success AndAlso tag.Index > 0 Then Return (t.Substring(0, tag.Index).Trim(), t.Substring(tag.Index).Trim())
+        If tag.Success Then Return ("", t)
+        Return (t, "")
+    End Function
+
+    ''' <summary>🗣 Voice mode, no chat model: a saved voice named first ("@Anna Good morning") and the words to say, as written.</summary>
+    Public Function SplitVoiceText(text As String) As (VoiceName As String, Words As String)
+        Dim t = If(text, "").Trim()
+        Dim m = Regex.Match(t, "^@(\S+(?:\s\S+){0,3}?)(?=\s|$)")
+        If m.Success Then
+            ' (the longest name that is saved: "@Old Anna Hello" finds "Old Anna")
+            Dim parts = t.Substring(1).Split(" "c)
+            For n = Math.Min(4, parts.Length) To 1 Step -1
+                Dim name = String.Join(" ", parts.Take(n)).TrimEnd(":"c, ","c)
+                If VoiceLibrary.Find(name) IsNot Nothing Then Return (name, String.Join(" ", parts.Skip(n)).TrimStart(":"c, ","c, " "c).Trim())
+            Next
+        End If
+        Return (Nothing, t)
+    End Function
+
     Public Async Function MakeSongAsync(style As String, lyrics As String, status As Action(Of String), ct As CancellationToken) As Task(Of String)
         ' 🎵 the chat's music profile: its model, default style and the words always added
         Dim prof = ProfileLibrary.ForChatAudio("music")

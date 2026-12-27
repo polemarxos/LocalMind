@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.37.0
+
+### Added
+- **🎵 Music mode and 🗣 Voice mode** next to 🖼 Picture mode. The message goes straight to the music or voice
+  model, with no chat model in between (faster, nothing rewritten, the chat model never has to load).
+  - 🎵 The first line is the style, the lines after it the lyrics (or "style: … lyrics: …"); no lyrics makes an
+    instrumental. A recording attached sings the lyrics.
+  - 🗣 The message is spoken exactly as written, [cues] included. "@Name" first uses a saved voice, a recording
+    attached is copied, otherwise a new voice is made ([woman], [old man]… choose who speaks).
+  - One mode at a time; a mode whose model is not downloaded offers the Model Manager.
+
+
 ## 2.36.0
 
 ### Added

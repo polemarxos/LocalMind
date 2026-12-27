@@ -681,6 +681,17 @@ Module HarnessMain
                       sj("Profiles").Any(Function(x) x.Value(Of String)("Kind") = "voice" AndAlso x.Value(Of String)("Model") = "voxcpm2"),
                       $"{setupName}: VoxCPM2 is the recommended voice model")
             Next
+            ' 🎵 / 🗣 modes (no chat model): the message split as written
+            Dim sg1 = ChatAgent.SplitSongText("dark synthwave, female vocals" & vbLf & "[verse]" & vbLf & "Neon rain")
+            Dim sg2 = ChatAgent.SplitSongText("epic orchestral, choir [chorus] Rise again")
+            Dim sg3 = ChatAgent.SplitSongText("calm piano, rain sounds")
+            Dim sg4 = ChatAgent.SplitSongText("στυλ: λαϊκό, μπουζούκι στίχοι: Σ' αγαπώ")
+            Check(sg1.Style = "dark synthwave, female vocals" AndAlso sg1.Lyrics = "[verse]" & vbLf & "Neon rain" AndAlso sg2.Style = "epic orchestral, choir" AndAlso
+                  sg2.Lyrics = "[chorus] Rise again" AndAlso sg3.Style = "calm piano, rain sounds" AndAlso sg3.Lyrics = "" AndAlso
+                  sg4.Style = "λαϊκό, μπουζούκι" AndAlso sg4.Lyrics = "Σ' αγαπώ", "music mode: first line = style, the rest = lyrics (or before the first tag, or style: / lyrics:)")
+            Dim sv1 = ChatAgent.SplitVoiceText("[woman] [whisper] Good night.")
+            Check(sv1.VoiceName Is Nothing AndAlso sv1.Words = "[woman] [whisper] Good night." AndAlso ChatAgent.SplitVoiceText("@Nobody here hello").VoiceName Is Nothing,
+                  "voice mode: the words spoken as written; @ only for a saved voice")
             ' 🧑 who speaks
             Check(Voice.IsVoiceCue("woman") AndAlso Voice.IsVoiceCue("old man") AndAlso Voice.IsVoiceCue("deep male voice") AndAlso Voice.IsVoiceCue("a young woman") AndAlso
                   Voice.IsVoiceCue("γυναίκα") AndAlso Not Voice.IsVoiceCue("whisper") AndAlso Not Voice.IsVoiceCue("sad, slow storyteller voice") AndAlso

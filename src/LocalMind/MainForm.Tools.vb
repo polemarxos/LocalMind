@@ -51,6 +51,7 @@ Partial Class MainForm
         _btnStudio = btnStudio
         _miStudio = miStudio
         BuildImageUi(btnStudio, miStudio)
+        BuildAudioModeUi()
         _miAudio = New ToolStripMenuItem("Characters…")
         AddHandler _miAudio.Click, Sub() OpenCharacters()
         menuTools.DropDownItems.Insert(menuTools.DropDownItems.IndexOf(miStudio) + 1, _miAudio)
@@ -79,6 +80,9 @@ Partial Class MainForm
         _btnImage.Visible = img
         _miImageChat.Visible = img OrElse aud
         If Not img Then _btnImage.Checked = False
+        _btnMusic.Visible = aud
+        _btnVoice.Visible = aud
+        If Not aud Then _btnMusic.Checked = False : _btnVoice.Checked = False
         _btnAudio.Visible = img OrElse aud
         _miAudio.Visible = img OrElse aud
     End Sub

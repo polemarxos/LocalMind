@@ -1035,7 +1035,10 @@ Public Class MainForm
 
         txtInput.Clear()
         ClearAttachments()
-        If _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso BatchKindFor(userMsg, True) = BatchPictures.BatchKind.None AndAlso ZoomPlanFor(userMsg) Is Nothing AndAlso MusicVideoPlanFor(userMsg) Is Nothing Then
+        If AudioModeOn() <> "" AndAlso MusicVideoPlanFor(userMsg) Is Nothing Then
+            ' (🎵 / 🗣 mode: straight to the music or voice model, no chat model)
+            Await GenerateAudioDirectAsync(AudioModeOn(), text, userMsg)
+        ElseIf _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso BatchKindFor(userMsg, True) = BatchPictures.BatchKind.None AndAlso ZoomPlanFor(userMsg) Is Nothing AndAlso MusicVideoPlanFor(userMsg) Is Nothing Then
             Await GenerateImageAsync(text, userMsg)
         Else
             Await GenerateAsync()
@@ -1435,7 +1438,9 @@ Public Class MainForm
         _session.UpdatedAt = DateTime.Now
         AppCore.History.Save(_session)
         Await RebuildChatDisplayAsync()
-        If _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso newText.Length > 0 Then
+        If AudioModeOn() <> "" AndAlso newText.Length > 0 Then
+            Await GenerateAudioDirectAsync(AudioModeOn(), newText, msg)
+        ElseIf _btnImage IsNot Nothing AndAlso _btnImage.Checked AndAlso newText.Length > 0 Then
             Await GenerateImageAsync(newText, msg)
         Else
             Await GenerateAsync()
