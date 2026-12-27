@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.35.0
+
+### Changed
+- **VoxCPM2 is the recommended voice model** in the 8, 12 and 16 GB setups (instead of Fish Audio S2 Pro). It copies
+  voices, makes new ones, speaks Greek, and keeps one voice while [cues] change its tone. It fits in 8 GB.
+- **Greek texts get one voice with many tones too** (VoxCPM2), as English already did.
+
+### Fixed
+- **VoxCPM2 no longer reads [cues] aloud.** A text like "[whisper] Hello" now reaches it as "(whisper)Hello", the
+  style form it understands; [pause] is left out.
+
+
 ## 2.34.0
 
 ### Added

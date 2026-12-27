@@ -595,6 +595,20 @@ Public Module Voice
         Return parts
     End Function
 
+    ''' <summary>
+    ''' The text for VoxCPM2, which reads a style in round brackets at the start ("(whisper)Hello") and would speak square
+    ''' ones aloud: the [cues] become one style at the start ([pause]s dropped). A text that already starts with "(" is kept.
+    ''' </summary>
+    Public Function ForVox(text As String) As String
+        Dim t = If(text, "").Trim()
+        If t.StartsWith("(") OrElse Not t.Contains("["c) Then Return t
+        Dim styles = Regex.Matches(t, "\[([^\[\]]+)\]").Cast(Of Match)().Select(Function(m) m.Groups(1).Value.Trim()).
+                     Where(Function(c) c.Length > 0 AndAlso Not Regex.IsMatch(c, "^(short |long )?pause$", RegexOptions.IgnoreCase)).
+                     Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+        Dim words = WithoutCues(t)
+        Return If(styles.Count > 0, "(" & String.Join(", ", styles) & ")", "") & words
+    End Function
+
     ''' <summary>Does the tone change inside the text (more than one style of [cues])? One cue at the start does not count.</summary>
     Public Function HasMidCues(text As String) As Boolean
         Return SplitByCues(text).Select(Function(p) p.Style.ToLowerInvariant()).Distinct().Count() > 1

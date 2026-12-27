@@ -346,7 +346,8 @@ Public Module AudioStudio
             If req.Seconds > 0 Then a.Append($"-n {req.Seconds * 25} ")       ' 25 frames per second (40 ms)
             If m.Id.StartsWith("minimax") Then a.Append("-c 20480 ")
         Else
-            a.Append($"-p {Q(req.Text)} ")
+            ' (VoxCPM2 reads a style in round brackets and would speak [cues] aloud)
+            a.Append($"-p {Q(If(m.Id = "voxcpm2", Voice.ForVox(req.Text), req.Text))} ")
             If Not String.IsNullOrEmpty(req.Language) AndAlso m.Langs.Count > 1 Then a.Append($"--tts-lang {req.Language} ")
             If m.Clone AndAlso Not String.IsNullOrEmpty(req.SpeakerFile) AndAlso File.Exists(req.SpeakerFile) Then
                 a.Append($"--tts-speaker-file {Q(req.SpeakerFile)} ")

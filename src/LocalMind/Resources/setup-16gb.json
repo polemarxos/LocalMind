@@ -1,7 +1,7 @@
 {
   "Name": "16 GB graphics card",
   "Vram": 16,
-  "Version": 9,
+  "Version": 10,
   "Items": [
     {
       "Kind": "llm",
@@ -96,11 +96,11 @@
     },
     {
       "Kind": "audio",
-      "Id": "s2-pro",
+      "Id": "voxcpm2",
       "Repo": "",
       "Quant": "Auto",
       "Variant": "",
-      "Name": "Fish Audio S2 Pro",
+      "Name": "VoxCPM2",
       "About": "",
       "Url": "",
       "FileName": "",
@@ -188,9 +188,9 @@
   "Profiles": [
     {
       "Id": "72fd943581",
-      "Name": "Fish Audio",
+      "Name": "VoxCPM2",
       "Kind": "voice",
-      "Model": "s2-pro",
+      "Model": "voxcpm2",
       "Loras": [],
       "Triggers": "",
       "DefaultPrompt": "",
@@ -377,9 +377,9 @@
     },
     {
       "Id": "std-voice",
-      "Name": "Fish Audio voice",
+      "Name": "VoxCPM2 voice",
       "Kind": "voice",
-      "Model": "s2-pro",
+      "Model": "voxcpm2",
       "Loras": [],
       "Triggers": "",
       "DefaultPrompt": "",

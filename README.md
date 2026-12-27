@@ -32,7 +32,8 @@ models like Z-Image, FLUX.2 klein, Qwen-Image, Krea 2 and Wan 2.x. You can edit 
 and turn a picture into a video. Longer videos are made by extending and merging clips.
 
 **Music and voice.** Songs with vocals, speech in many languages (Greek included) and voice cloning from a short
-recording. A song can be sung in a cloned voice. Songs export to MP3 or MP4.
+recording. A song can be sung in a cloned voice. Songs export to MP3 or MP4. VoxCPM2 is the recommended voice model in
+the 8, 12 and 16 GB setups.
 No recording is needed for plain speech: "say this: Good morning" (or "πες αυτό: Καλημέρα") makes up a
 voice and keeps it the same from the first word to the last, and you can save it by name to use again.
 Cues in brackets such as `[whisper]`, `[sad]` or `[pause]` set the tone. When they change in the middle of a text and

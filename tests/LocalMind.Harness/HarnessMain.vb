@@ -671,6 +671,16 @@ Module HarnessMain
             Dim talePieces = Voice.Chunks(SpeechText.Plain(tale), Voice.PieceSize(s2))
             Check(s2 IsNot Nothing AndAlso talePieces.Count = 1 AndAlso talePieces(0).Contains("[whisper] I only call them") AndAlso Voice.Chunks(tale).Count > 3,
                   "voice: S2 Pro reads a whole story with its [cues] in one go (others in short pieces)", $"{talePieces.Count} piece(s)")
+            Check(Voice.ForVox("[whisper] Hello there.") = "(whisper)Hello there." AndAlso Voice.ForVox("[pause] [low voice] He died.") = "(low voice)He died." AndAlso
+                  Voice.ForVox("(sad, slow)Already styled.") = "(sad, slow)Already styled." AndAlso Voice.ForVox("No cues.") = "No cues." AndAlso
+                  Voice.ForVox("[ψιθυριστά] Καλημέρα σε όλους.") = "(ψιθυριστά)Καλημέρα σε όλους.",
+                  "voice: VoxCPM2 gets the [cues] as a style in round brackets (never spoken aloud)")
+            For Each setupName In {"setup-8gb.json", "setup-12gb.json", "setup-16gb.json"}
+                Dim sj = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "LocalMind", "Resources", setupName)))
+                Check(sj("Items").Any(Function(x) x.Value(Of String)("Id") = "voxcpm2") AndAlso Not sj.ToString().Contains("""s2-pro""") AndAlso
+                      sj("Profiles").Any(Function(x) x.Value(Of String)("Kind") = "voice" AndAlso x.Value(Of String)("Model") = "voxcpm2"),
+                      $"{setupName}: VoxCPM2 is the recommended voice model")
+            Next
             Dim taleParts = Voice.SplitByCues(SpeechText.Plain(tale))
             Check(taleParts.Count = 9 AndAlso taleParts(0).Style = "sad, slow storyteller voice" AndAlso taleParts(0).PauseBefore = 0 AndAlso
                   taleParts(1).Style = "low voice" AndAlso Math.Abs(taleParts(1).PauseBefore - 0.7) < 0.01 AndAlso taleParts(1).Text.EndsWith("from their graves every night.") AndAlso

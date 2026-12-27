@@ -158,10 +158,10 @@ Public Module VideoMaker
         Return AudioStudio.Models().FirstOrDefault(Function(x) x.Id = "voxcpm2" AndAlso AudioStudio.IsInstalled(x))
     End Function
 
-    ''' <summary>Should this text be spoken part by part in one voice with changing tones: [cues] in the middle, VoxCPM2 downloaded, not Greek.</summary>
+    ''' <summary>Should this text be spoken part by part in one voice with changing tones: [cues] in the middle and VoxCPM2 downloaded (Greek too).</summary>
     Public Function WantsStyledSpeech(words As String) As Boolean
         Dim clean = Voice.CleanForSpeech(words)
-        Return StyleModel() IsNot Nothing AndAlso Not Voice.IsGreek(clean) AndAlso Voice.HasMidCues(clean)
+        Return StyleModel() IsNot Nothing AndAlso Voice.HasMidCues(clean)
     End Function
 
     ''' <summary>
@@ -222,7 +222,7 @@ Public Module VideoMaker
                 keep = Path.Combine(Path.GetTempPath(), $"localmind-newvoice-{Guid.NewGuid():N}.wav")
                 File.Copy(sample, keep, True)
             End If
-            Return (out, keep, sampleText, "en", m.Name)
+            Return (out, keep, sampleText, If(Voice.IsGreek(clean), "el", "en"), m.Name)
         Finally
             For Each w In made
                 Try : File.Delete(w) : Catch : End Try

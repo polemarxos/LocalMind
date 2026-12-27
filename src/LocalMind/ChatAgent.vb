@@ -1631,7 +1631,7 @@ Public Module ChatAgent
                               String.Format(Localizer.T("(kept as ""{0}"" — say ""with the voice {0}: …"" to use it again, or ask for a new one and add ""save the voice as Anna"" to name it)"), name),
                               String.Format(Localizer.T("(saved — say ""with {0}'s voice"" next time)"), name))
         End If
-        If Not styled AndAlso Voice.HasMidCues(Voice.CleanForSpeech(words)) AndAlso VideoMaker.StyleModel() Is Nothing AndAlso Not Voice.IsGreek(words) Then
+        If Not styled AndAlso Voice.HasMidCues(Voice.CleanForSpeech(words)) AndAlso VideoMaker.StyleModel() Is Nothing Then
             note &= vbCrLf & vbCrLf & "_" & Localizer.T("(The [cues] in the middle barely change the tone with this model. Get VoxCPM2 in ⬇ Get models → Voice, and each [cue] will change the tone while the voice stays the same.)") & "_"
         End If
         Return $"[🗣 {EscapeAlt(words)}](https://outputs.localmind/{Uri.EscapeDataString(Path.GetFileName(made.Wav))})" & ExportLink(made.Wav) & vbCrLf & vbCrLf & note
